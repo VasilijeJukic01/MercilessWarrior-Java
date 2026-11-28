@@ -1,6 +1,5 @@
 package platformer.model.levels.interior;
 
-import com.google.gson.Gson;
 import platformer.animation.AssetManager;
 import platformer.core.GameContext;
 import platformer.debug.logger.Logger;
@@ -8,20 +7,15 @@ import platformer.debug.logger.Message;
 import platformer.model.gameObjects.ObjType;
 import platformer.model.levels.Level;
 import platformer.model.levels.LvlTriggerType;
-import platformer.model.levels.metadata.LevelMetadata;
+import platformer.model.levels.info.RoomData;
 import platformer.ui.transition.TransitionDirection;
-import platformer.utils.ImageUtils;
 
 import java.awt.*;
 import java.awt.geom.Rectangle2D;
-import java.awt.image.BufferedImage;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /**
- * Auto-discovers interior metadata from /meta/*.json and lazily loads interior Levels into a bounded LRU cache.
+ * Auto-discovers interior rooms from {@code /levels/*.json} where {@code interior == true} or {@code tileset == "Invisible"} and lazily loads them into cache.
  */
 public class InteriorManager {
 
@@ -29,7 +23,7 @@ public class InteriorManager {
 
     private GameContext context;
 
-    private final Map<String, LevelMetadata> interiorsMetadata = new HashMap<>();
+    private final Map<String, RoomData> interiorsData = new HashMap<>();
     private final Map<String, Level> interiorsCache = new LinkedHashMap<>(8, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, Level> eldest) {
@@ -50,22 +44,11 @@ public class InteriorManager {
     }
 
     private void discoverInteriors() {
-        Gson gson = new Gson();
-        for (String metaPath : AssetManager.getInstance().getAssetPaths("/meta/", ".json")) {
-            if (metaPath.equals("/meta/world_map.json") || metaPath.startsWith("/meta/blocks/")) continue;
-
-            String id = metaPath.substring("/meta/".length(), metaPath.length() - ".json".length());
-            String roomImgPath = "/images/levels/rooms/" + id + ".png";
-            if (!AssetManager.getInstance().hasAsset(roomImgPath)) continue;
-
-            try (InputStream is = AssetManager.getInstance().getResourceAsStream(metaPath);
-                 InputStreamReader reader = new InputStreamReader(is, StandardCharsets.UTF_8)) {
-                LevelMetadata meta = gson.fromJson(reader, LevelMetadata.class);
-                if (meta != null && ("Invisible".equalsIgnoreCase(meta.getTileset()) || Boolean.TRUE.equals(meta.getInterior()))) {
-                    interiorsMetadata.put(id, meta);
-                }
-            } catch (Exception e) {
-                Logger.getInstance().notify("Could not inspect interior metadata " + metaPath + ": " + e.getMessage(), Message.WARNING);
+        for (String levelPath : AssetManager.getInstance().getAssetPaths("/levels/", ".json")) {
+            String id = levelPath.substring("/levels/".length(), levelPath.length() - ".json".length());
+            RoomData data = RoomData.loadFromPath(levelPath);
+            if (data != null && data.isInteriorRoom()) {
+                interiorsData.put(id, data);
             }
         }
     }
@@ -74,13 +57,10 @@ public class InteriorManager {
         Level cached = interiorsCache.get(id);
         if (cached != null) return cached;
 
-        String path = "/images/levels/rooms/" + id + ".png";
-        BufferedImage img = ImageUtils.importImage(path, -1, -1);
-        if (img == null) return null;
+        RoomData data = interiorsData.get(id);
+        if (data == null) return null;
 
-        LevelMetadata meta = interiorsMetadata.get(id);
-        String tileset = (meta != null && meta.getTileset() != null) ? meta.getTileset() : "Invisible";
-        Level level = new Level(img, tileset);
+        Level level = new Level(data);
         interiorsCache.put(id, level);
         return level;
     }
@@ -96,7 +76,7 @@ public class InteriorManager {
             } catch (IllegalArgumentException ignored) {}
         }
 
-        if (interiorsMetadata.containsKey(id)) {
+        if (interiorsData.containsKey(id)) {
             final String targetId = id;
             final LvlTriggerType spawnType = targetSpawn;
 
@@ -110,29 +90,28 @@ public class InteriorManager {
                 this.currentInteriorId = targetId;
                 Level interiorLevel = getOrLoadInterior(targetId);
                 if (interiorLevel == null) {
-                    Logger.getInstance().notify("Failed to load interior image: " + targetId, Message.ERROR);
+                    Logger.getInstance().notify("Failed to load interior JSON: " + targetId, Message.ERROR);
                     return;
                 }
-                LevelMetadata meta = interiorsMetadata.get(targetId);
+                RoomData data = interiorLevel.getRoomData();
 
                 interiorLevel.gatherData();
-                if (meta != null && meta.getClearEnemiesFlag() != null && context.getWorldMemoryManager().hasFlag(meta.getClearEnemiesFlag())) {
+                if (data.getClearEnemiesFlag() != null && context.getWorldMemoryManager().hasFlag(data.getClearEnemiesFlag())) {
                     interiorLevel.getEnemiesMap().clear();
                 }
-                if (meta != null && meta.getClearLootFlag() != null && context.getWorldMemoryManager().hasFlag(meta.getClearLootFlag())) {
+                if (data.getClearLootFlag() != null && context.getWorldMemoryManager().hasFlag(data.getClearLootFlag())) {
                     interiorLevel.getObjectsMap().remove(ObjType.LOOT);
                 }
 
-                boolean hideCombatHud = (meta != null && meta.getHideCombatHud() != null) ? meta.getHideCombatHud() : "tavern".equalsIgnoreCase(targetId);
-                context.getWorldTransitionCoordinator().enterInterior(interiorLevel, meta, spawnType, hideCombatHud);
+                boolean hideCombatHud = (data.getHideCombatHud() != null) ? data.getHideCombatHud() : "tavern".equalsIgnoreCase(targetId);
+                context.getWorldTransitionCoordinator().enterInterior(interiorLevel, spawnType, hideCombatHud);
             };
 
             context.getGameState().getTransitionManager().startTransition(
                     TransitionDirection.FROM_BOTTOM,
                     loadCallback
             );
-        }
-        else {
+        } else {
             Logger.getInstance().notify("Interior not found: " + id, Message.ERROR);
         }
     }
@@ -172,7 +151,7 @@ public class InteriorManager {
     }
 
     public Set<String> getInteriorIds() {
-        return Collections.unmodifiableSet(interiorsMetadata.keySet());
+        return Collections.unmodifiableSet(interiorsData.keySet());
     }
 
     public void clearInteriorState() {

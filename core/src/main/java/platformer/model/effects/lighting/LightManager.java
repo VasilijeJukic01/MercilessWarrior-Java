@@ -9,11 +9,10 @@ import platformer.model.gameObjects.objects.*;
 import platformer.model.gameObjects.objects.Container;
 import platformer.model.gameObjects.objects.traps.*;
 import platformer.model.levels.Level;
+import platformer.model.levels.PlacedDecoration;
+import platformer.model.levels.info.RoomData;
 import platformer.model.levels.metadata.DecorationMetadata;
-import platformer.model.levels.metadata.LevelMetadata;
 import platformer.model.levels.metadata.LightMetadata;
-import platformer.model.levels.metadata.ObjectMetadata;
-import platformer.state.types.GameState;
 import platformer.utils.ImageUtils;
 
 import java.awt.*;
@@ -45,7 +44,6 @@ import static platformer.constants.Constants.*;
  *
  * @see TimeCycleManager
  * @see DecorationLightManager
- * @see GameState
  */
 public class LightManager {
 
@@ -426,30 +424,23 @@ public class LightManager {
         Graphics2D wG2d = staticRoomWhiteMap.createGraphics();
         Graphics2D cG2d = staticRoomColorMap.createGraphics();
         try {
-            int[][] decoData = currentLevel.getDecoData();
-            String tilesetName = currentLevel.getTilesetName();
-            for (int j = 0; j < decoData[0].length; j++) {
-                for (int i = 0; i < decoData.length; i++) {
-                    int decoIndex = decoData[i][j];
-                    if (decoIndex != -1) {
-                        DecorationMetadata decoMeta = context.getLevelManager().getDecorationMetadata(tilesetName, decoIndex);
-                        if (decoMeta != null) {
-                            String lookupId = decoMeta.getId();
-                            if (isRestored && DecorationLightManager.getInstance().getLightData(lookupId + "_LIVELY") != null) {
-                                lookupId = lookupId + "_LIVELY";
-                            }
-                            DecorationLightData lightData = DecorationLightManager.getInstance().getLightData(lookupId);
-                            if (lightData != null) {
-                                bakeSingleDecorationLight(wG2d, cG2d, lightData, decoMeta, i, j);
-                                hasStaticColoredLights = true;
-                            }
-                        }
-                    }
+            for (PlacedDecoration deco : currentLevel.getDecorations()) {
+                DecorationMetadata decoMeta = context.getLevelManager().getDecorationMetadata(deco.getResolvedTileset(), deco.getId());
+                if (decoMeta == null) continue;
+                String lookupId = decoMeta.getId();
+                if (isRestored && DecorationLightManager.getInstance().getLightData(lookupId + "_LIVELY") != null) {
+                    lookupId = lookupId + "_LIVELY";
+                }
+                DecorationLightData lightData = DecorationLightManager.getInstance().getLightData(lookupId);
+                if (lightData != null) {
+                    bakeSingleDecorationLight(wG2d, cG2d, lightData, decoMeta, deco);
+                    hasStaticColoredLights = true;
                 }
             }
-            LevelMetadata meta = context.getLevelManager().getCurrentLevelMetadata();
-            if (meta != null && meta.getLights() != null) {
-                for (LightMetadata light : meta.getLights()) {
+
+            RoomData roomData = currentLevel.getRoomData();
+            if (roomData != null && roomData.getLights() != null) {
+                for (LightMetadata light : roomData.getLights()) {
                     bakeMetadataLight(wG2d, cG2d, light);
                     hasStaticColoredLights = true;
                 }
@@ -473,13 +464,11 @@ public class LightManager {
     }
 
     /**
-     * Bakes a single decoration's white cutout mask and colored glow gradient into the room's static light buffers,
-     * accounting for any custom sub-tile offsets or scale multipliers defined in {@link platformer.model.levels.metadata.ObjectMetadata}.
+     * Bakes a single decoration's white cutout mask and colored glow gradient into the room's static light buffers.
      */
-    private void bakeSingleDecorationLight(Graphics2D wG2d, Graphics2D cG2d, DecorationLightData lightData, DecorationMetadata decoMeta, int tileX, int tileY) {
+    private void bakeSingleDecorationLight(Graphics2D wG2d, Graphics2D cG2d, DecorationLightData lightData, DecorationMetadata decoMeta, PlacedDecoration deco) {
         try {
-            ObjectMetadata objMeta = context.getLevelManager().getObjectMetadataAt(tileX, tileY);
-            double scaleMult = (objMeta != null) ? Math.max(Math.abs(objMeta.getScaleX()), Math.abs(objMeta.getScaleY())) : 1.0;
+            double scaleMult = Math.max(Math.abs(deco.getScaleX()), Math.abs(deco.getScaleY()));
             if (scaleMult <= 0) scaleMult = 1.0;
 
             int lmRadius = Math.max(2, (int) (lightData.getLightRadius() * SCALE * scaleMult) / LIGHTMAP_SCALE);
@@ -491,12 +480,11 @@ public class LightManager {
             BufferedImage coloredTex = lightTextureCache.computeIfAbsent(colorCacheKey, k -> createColoredLightTexture(lmDiameter, lightColor));
             BufferedImage whiteTex = lightTextureCache.computeIfAbsent(whiteCacheKey, k -> createLightTexture(lmDiameter, new float[]{0f, 1f}, new Color[]{Color.WHITE, new Color(1.0f, 1.0f, 1.0f, 0f)}));
 
-            int customOffX = (objMeta != null) ? (int) (objMeta.getOffsetX() / 2.0 * SCALE) : 0;
-            int customOffY = (objMeta != null) ? (int) (objMeta.getOffsetY() / 2.0 * SCALE) : 0;
+            int customOffX = (int) (deco.getOffsetX() / 2.0 * SCALE), customOffY = (int) (deco.getOffsetY() / 2.0 * SCALE);
             int offsetX = (int) (decoMeta.getXOffset() / 2.0 * SCALE) + customOffX, offsetY = (int) (decoMeta.getYOffset() / 2.0 * SCALE) + customOffY;
             int decoWid = (int) (decoMeta.getWid() / 2.0 * SCALE), decoHei = (int) (decoMeta.getHei() / 2.0 * SCALE);
-            int centerX = (tileX * TILES_SIZE + offsetX + decoWid / 2) / LIGHTMAP_SCALE;
-            int centerY = (tileY * TILES_SIZE + offsetY + decoHei / 2) / LIGHTMAP_SCALE;
+            int centerX = (deco.getX() * TILES_SIZE + offsetX + decoWid / 2) / LIGHTMAP_SCALE;
+            int centerY = (deco.getY() * TILES_SIZE + offsetY + decoHei / 2) / LIGHTMAP_SCALE;
 
             cG2d.drawImage(coloredTex, centerX - lmRadius, centerY - lmRadius, null);
             wG2d.drawImage(whiteTex, centerX - lmRadius, centerY - lmRadius, null);

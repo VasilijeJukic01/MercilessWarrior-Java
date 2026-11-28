@@ -13,7 +13,7 @@ import platformer.model.gameObjects.npc.NpcType;
 import platformer.model.levels.BiomeManager;
 import platformer.model.levels.Level;
 import platformer.model.levels.LvlTriggerType;
-import platformer.model.levels.metadata.LevelMetadata;
+import platformer.model.levels.info.RoomData;
 import platformer.physics.CollisionDetector;
 
 import java.awt.*;
@@ -98,11 +98,8 @@ public class WorldTransitionCoordinator {
         context.getSpellManager().reset();
     }
 
-    /**
-     * Binds an interior diorama level and applies interior lighting and HUD rules.
-     */
-    public void enterInterior(Level interiorLevel, LevelMetadata meta, LvlTriggerType spawnType, boolean hideCombatHud) {
-        context.getLevelManager().setInteriorLevel(interiorLevel, meta);
+    public void enterInterior(Level interiorLevel, LvlTriggerType spawnType, boolean hideCombatHud) {
+        context.getLevelManager().setInteriorLevel(interiorLevel);
         Point spawnPoint = interiorLevel.getPlayerSpawn(spawnType);
         bindLevel(interiorLevel, spawnPoint, false, false, true, hideCombatHud, false);
     }
@@ -161,8 +158,7 @@ public class WorldTransitionCoordinator {
         ensureSpawnClearOfFloor(player, level.getLvlData());
         if (resetPlayer) {
             player.reset();
-        }
-        else {
+        } else {
             player.clearTransitionMomentum();
             player.resetDirections();
             if (!CollisionDetector.isEntityOnFloor(player.getHitBox(), level.getLvlData())) {
@@ -178,17 +174,16 @@ public class WorldTransitionCoordinator {
             context.getEffectManager().setAmbientEffectsActive(false);
             context.getLightManager().overrideAmbientDarkness(150);
             context.getDecorationEffectManager().setActive(false);
-        }
-        else {
+        } else {
             context.getLightManager().releaseAmbientDarkness();
             context.getDecorationEffectManager().setActive(true);
             world.reinitializeParticles();
         }
 
         if (!isArena) {
-            LevelMetadata roomMeta = context.getLevelManager().getCurrentLevelMetadata();
-            Song biomeSong = BiomeManager.getInstance().resolveSong(roomMeta);
-            Ambience biomeAmb = BiomeManager.getInstance().resolveAmbience(roomMeta, isInterior);
+            RoomData roomData = context.getLevelManager().getCurrentRoomData();
+            Song biomeSong = BiomeManager.getInstance().resolveSong(roomData);
+            Ambience biomeAmb = BiomeManager.getInstance().resolveAmbience(roomData, isInterior);
             Audio.getInstance().getAudioPlayer().setLevelAudio(biomeSong, biomeAmb);
         }
 
@@ -213,8 +208,7 @@ public class WorldTransitionCoordinator {
         NpcType followerType = context.getQuestManager().getActiveFollowerType();
         if (followerType != null) {
             context.getObjectManager().spawnFollower(followerType, spawnPoint.x, spawnPoint.y);
-        }
-        else {
+        } else {
             context.getObjectManager().despawnFollower();
         }
     }

@@ -3,6 +3,8 @@ package platformer.model.gameObjects;
 import platformer.debug.Debug;
 import platformer.debug.DebugSettings;
 import platformer.model.AdvancedRenderable;
+import platformer.model.quests.QuestManager;
+import platformer.model.world.WorldMemoryManager;
 import platformer.physics.DamageSource;
 
 import java.awt.*;
@@ -29,6 +31,11 @@ public abstract class GameObject implements DamageSource, AdvancedRenderable<Gra
     protected int animTick, animIndex;
     protected boolean isOnGround;
 
+    // Optional inline spawn / visibility conditions from room JSON
+    protected String requiredFlag;
+    protected String excludeFlag;
+    protected String excludeQuestActive;
+
     public GameObject(ObjType objType, int xPos, int yPos) {
         this.objType = objType;
         this.xPos = xPos;
@@ -37,6 +44,35 @@ public abstract class GameObject implements DamageSource, AdvancedRenderable<Gra
 
     protected void initHitBox(double width, double height) {
         this.hitBox = new Rectangle2D.Double(xPos, yPos, width, height);
+    }
+
+    public void setSpawnConditions(String requiredFlag, String excludeFlag, String excludeQuestActive) {
+        this.requiredFlag = requiredFlag;
+        this.excludeFlag = excludeFlag;
+        this.excludeQuestActive = excludeQuestActive;
+    }
+
+    public boolean hasSpawnConditions() {
+        return (requiredFlag != null && !requiredFlag.isBlank())
+                || (excludeFlag != null && !excludeFlag.isBlank())
+                || (excludeQuestActive != null && !excludeQuestActive.isBlank());
+    }
+
+    /**
+     * Evaluates this object's inline conditional visibility against world memory and active/completed quests.
+     */
+    public boolean isSpawnConditionMet(WorldMemoryManager memory, QuestManager quests, boolean excludeIfQuestCompleted) {
+        if (requiredFlag != null && !requiredFlag.isBlank() && (memory == null || !memory.hasFlag(requiredFlag))) {
+            return false;
+        }
+        if (excludeFlag != null && !excludeFlag.isBlank() && memory != null && memory.hasFlag(excludeFlag)) {
+            return false;
+        }
+        if (excludeQuestActive != null && !excludeQuestActive.isBlank() && quests != null) {
+            if (quests.isQuestActive(excludeQuestActive)) return false;
+            if (excludeIfQuestCompleted && quests.isQuestCompleted(excludeQuestActive)) return false;
+        }
+        return true;
     }
 
     protected void updateAnimation() {
@@ -52,12 +88,6 @@ public abstract class GameObject implements DamageSource, AdvancedRenderable<Gra
 
     public abstract void update();
 
-    /**
-     * Update method that can be overridden to include level data.
-     * By default, it calls the parameterless update method.
-     *
-     * @param levelData The level data to update the game object with.
-     */
     public void update(int[][] levelData) {
         update();
     }
@@ -83,7 +113,7 @@ public abstract class GameObject implements DamageSource, AdvancedRenderable<Gra
     public void renderHitBox(Graphics g, int xLevelOffset, int yLevelOffset, Color color) {
         if (!DebugSettings.getInstance().isDebugMode()) return;
         g.setColor(color);
-        g.drawRect((int)hitBox.x-xLevelOffset, (int)hitBox.y-yLevelOffset, (int)hitBox.width, (int)hitBox.height);
+        g.drawRect((int) hitBox.x - xLevelOffset, (int) hitBox.y - yLevelOffset, (int) hitBox.width, (int) hitBox.height);
     }
 
     public void reset() {

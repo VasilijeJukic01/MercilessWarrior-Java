@@ -2,8 +2,8 @@ package platformer.model.levels.render;
 
 import platformer.model.levels.Level;
 import platformer.model.levels.LevelObjectManager;
+import platformer.model.levels.PlacedDecoration;
 import platformer.model.levels.metadata.DecorationMetadata;
-import platformer.model.levels.metadata.ObjectMetadata;
 import platformer.utils.ImageUtils;
 
 import java.awt.*;
@@ -11,13 +11,13 @@ import java.awt.geom.AffineTransform;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import static platformer.constants.Constants.*;
 
 /**
- * Handles rendering of level decorations, including viewport culling, pre-baked high-res spatial transforms,
- * and surface-accurate procedural wind sway animations (BOTTOM, BOTTOM_SLOW, TREE_CANOPY, TOP, UNDER_FRINGE, TOP_FRINGE, WALL_LEFT).
+ * Handles rendering of list-based level decorations, pre-baked high-res spatial transforms, and procedural wind sway.
  */
 public class DecorationRenderer {
 
@@ -54,84 +54,75 @@ public class DecorationRenderer {
         return tex;
     }
 
-    private String buildTransformKey(DecorationMetadata decoMeta, boolean useLively, double rot, double sx, double sy) {
+    private String buildTransformKey(String tileset, DecorationMetadata decoMeta, boolean useLively, double rot, double sx, double sy) {
         long qRot = Math.round(rot * 10.0);
         long qSx = Math.round(sx * 100.0);
         long qSy = Math.round(sy * 100.0);
-        return decoMeta.getId() + "_" + decoMeta.isFlipped() + "_" + useLively + "_" + qRot + "_" + qSx + "_" + qSy;
+        return tileset + ":" + decoMeta.getId() + "_" + decoMeta.isFlipped() + "_" + useLively + "_" + qRot + "_" + qSx + "_" + qSy;
     }
 
-    public void prewarmLevel(Level level, Map<Integer, DecorationMetadata> decoSet, ObjectMetadata[][] objMetaGrid, boolean useLively) {
-        if (level == null || decoSet == null) return;
-        int w = level.getLvlData().length;
-        int h = level.getLvlData()[0].length;
+    private DecorationMetadata lookupMeta(Map<String, Map<String, DecorationMetadata>> decorationSets, String tileset, String id) {
+        Map<String, DecorationMetadata> set = decorationSets.get(tileset);
+        return (set != null) ? set.get(id) : null;
+    }
 
-        for (int i = 0; i < w; i++) {
-            for (int j = 0; j < h; j++) {
-                int decoIdx = level.getDecoSpriteIndex(i, j);
-                if (decoIdx == -1) continue;
-                DecorationMetadata decoMeta = decoSet.get(decoIdx);
-                if (decoMeta == null) continue;
+    public void prewarmLevel(Level level, Map<String, Map<String, DecorationMetadata>> decorationSets, boolean useLively) {
+        if (level == null || decorationSets == null) return;
 
-                BufferedImage model = levelObjectManager.getModel(decoMeta.getId(), level.getTilesetName(), decoMeta.getFilename(), decoMeta.isFlipped(), useLively);
-                if (model == null) continue;
+        for (PlacedDecoration deco : level.getDecorations()) {
+            String tileset = deco.getResolvedTileset();
+            DecorationMetadata decoMeta = lookupMeta(decorationSets, tileset, deco.getId());
+            if (decoMeta == null) continue;
 
-                ObjectMetadata objMeta = (objMetaGrid != null && i < objMetaGrid.length && j < objMetaGrid[0].length) ? objMetaGrid[i][j] : null;
-                boolean hasCustomTransform = objMeta != null && (objMeta.getRotation() != 0.0 || objMeta.getScaleX() != 1.0 || objMeta.getScaleY() != 1.0);
-                if (hasCustomTransform && decoMeta.getSway() == null) {
-                    int wid = (int) (decoMeta.getWid() / 2.0 * SCALE);
-                    int hei = (int) (decoMeta.getHei() / 2.0 * SCALE);
-                    double rot = objMeta.getRotation();
-                    double sx = objMeta.getScaleX() != 0.0 ? objMeta.getScaleX() : 1.0;
-                    double sy = objMeta.getScaleY() != 0.0 ? objMeta.getScaleY() : 1.0;
-                    String key = buildTransformKey(decoMeta, useLively, rot, sx, sy);
-                    transformedCache.computeIfAbsent(key, k -> bakeTransformedImage(model, wid, hei, rot, sx, sy));
-                }
+            BufferedImage model = levelObjectManager.getModel(decoMeta.getId(), tileset, decoMeta.getFilename(), decoMeta.isFlipped(), useLively);
+            if (model == null) continue;
+
+            if (deco.hasCustomTransform() && decoMeta.getSway() == null) {
+                int wid = (int) (decoMeta.getWid() / 2.0 * SCALE);
+                int hei = (int) (decoMeta.getHei() / 2.0 * SCALE);
+                double rot = deco.getRotation();
+                double sx = deco.getScaleX();
+                double sy = deco.getScaleY();
+                String key = buildTransformKey(tileset, decoMeta, useLively, rot, sx, sy);
+                transformedCache.computeIfAbsent(key, k -> bakeTransformedImage(model, wid, hei, rot, sx, sy));
             }
         }
     }
 
-    public void renderLayer(Graphics g, Level level, Map<Integer, DecorationMetadata> decoSet, ObjectMetadata[][] objMetaGrid, int xLevelOffset, int yLevelOffset, int layer, boolean useLively) {
-        if (decoSet == null) return;
+    public void renderLayer(Graphics g, Level level, Map<String, Map<String, DecorationMetadata>> decorationSets, int xLevelOffset, int yLevelOffset, int layer, boolean useLively) {
+        if (decorationSets == null) return;
+        List<PlacedDecoration> layerDecos = level.getDecorationsForLayer(layer);
+        if (layerDecos.isEmpty()) return;
 
         double baseTime = System.currentTimeMillis() * 0.0020;
 
-        int marginTiles = 6;
-        int xStart = Math.max(0, (xLevelOffset / TILES_SIZE) - marginTiles);
-        int xEnd = Math.min(level.getLvlData().length, ((xLevelOffset + GAME_WIDTH) / TILES_SIZE) + marginTiles);
-        int yStart = Math.max(0, (yLevelOffset / TILES_SIZE) - marginTiles);
-        int yEnd = Math.min(level.getLvlData()[0].length, ((yLevelOffset + GAME_HEIGHT) / TILES_SIZE) + marginTiles);
+        for (int idx = 0; idx < layerDecos.size(); idx++) {
+            PlacedDecoration deco = layerDecos.get(idx);
+            String tileset = deco.getResolvedTileset();
+            DecorationMetadata decoMeta = lookupMeta(decorationSets, tileset, deco.getId());
+            if (decoMeta == null) continue;
 
-        for (int i = xStart; i < xEnd; i++) {
-            for (int j = yStart; j < yEnd; j++) {
-                if (level.getLayerSpriteIndex(i, j) != layer) continue;
+            int customOffX = (int) (deco.getOffsetX() / 2.0 * SCALE), customOffY = (int) (deco.getOffsetY() / 2.0 * SCALE);
+            int offsetX = (int) (decoMeta.getXOffset() / 2.0 * SCALE) + customOffX, offsetY = (int) (decoMeta.getYOffset() / 2.0 * SCALE) + customOffY;
+            int wid = (int) (decoMeta.getWid() / 2.0 * SCALE), hei = (int) (decoMeta.getHei() / 2.0 * SCALE);
+            int xPos = (TILES_SIZE * deco.getX() - xLevelOffset) + offsetX, yPos = (TILES_SIZE * deco.getY() - yLevelOffset) + offsetY;
 
-                DecorationMetadata decoMeta = decoSet.get(level.getDecoSpriteIndex(i, j));
-                if (decoMeta == null) continue;
-                ObjectMetadata objMeta = (objMetaGrid != null && i < objMetaGrid.length && j < objMetaGrid[0].length) ? objMetaGrid[i][j] : null;
-                int customOffX = (objMeta != null) ? (int) (objMeta.getOffsetX() / 2.0 * SCALE) : 0;
-                int customOffY = (objMeta != null) ? (int) (objMeta.getOffsetY() / 2.0 * SCALE) : 0;
-                int offsetX = (int) (decoMeta.getXOffset() / 2.0 * SCALE) + customOffX, offsetY = (int) (decoMeta.getYOffset() / 2.0 * SCALE) + customOffY;
-                int wid = (int) (decoMeta.getWid() / 2.0 * SCALE), hei = (int) (decoMeta.getHei() / 2.0 * SCALE);
-                int xPos = (TILES_SIZE * i - xLevelOffset) + offsetX, yPos = (TILES_SIZE * j - yLevelOffset) + offsetY;
+            boolean hasCustomTransform = deco.hasCustomTransform();
+            double maxScale = hasCustomTransform ? Math.max(1.0, Math.max(Math.abs(deco.getScaleX()), Math.abs(deco.getScaleY()))) : 1.0;
 
-                boolean hasCustomTransform = objMeta != null && (objMeta.getRotation() != 0.0 || objMeta.getScaleX() != 1.0 || objMeta.getScaleY() != 1.0);
-                double maxScale = hasCustomTransform ? Math.max(1.0, Math.max(Math.abs(objMeta.getScaleX()), Math.abs(objMeta.getScaleY()))) : 1.0;
+            if (!isVisible(xPos, yPos, (int) (wid * maxScale), (int) (hei * maxScale))) continue;
 
-                if (!isVisible(xPos, yPos, (int) (wid * maxScale), (int) (hei * maxScale))) continue;
+            BufferedImage model = levelObjectManager.getModel(decoMeta.getId(), tileset, decoMeta.getFilename(), decoMeta.isFlipped(), useLively);
+            if (model == null) continue;
 
-                BufferedImage model = levelObjectManager.getModel(decoMeta.getId(), level.getTilesetName(), decoMeta.getFilename(), decoMeta.isFlipped(), useLively);
-                if (model == null) continue;
-
-                if (level.isDecorationCut(i, j)) {
-                    drawCutStubble(g, model, xPos, yPos, wid, hei);
-                    continue;
-                }
-
-                if (decoMeta.getSway() != null) drawSwaying(g, model, decoMeta, objMeta, i, j, xPos, yPos, wid, hei, baseTime, level);
-                else if (hasCustomTransform) drawCachedTransformed(g, model, decoMeta, objMeta, xPos, yPos, wid, hei, useLively);
-                else g.drawImage(model, xPos, yPos, wid, hei, null);
+            if (deco.isCut()) {
+                drawCutStubble(g, model, xPos, yPos, wid, hei);
+                continue;
             }
+
+            if (decoMeta.getSway() != null) drawSwaying(g, model, decoMeta, deco, xPos, yPos, wid, hei, baseTime);
+            else if (hasCustomTransform) drawCachedTransformed(g, model, tileset, decoMeta, deco, xPos, yPos, wid, hei, useLively);
+            else g.drawImage(model, xPos, yPos, wid, hei, null);
         }
     }
 
@@ -139,12 +130,12 @@ public class DecorationRenderer {
         return x + wid >= -192 && x <= GAME_WIDTH + 192 && y + hei >= -192 && y <= GAME_HEIGHT + 192;
     }
 
-    private void drawCachedTransformed(Graphics g, BufferedImage model, DecorationMetadata decoMeta, ObjectMetadata objMeta, int xPos, int yPos, int wid, int hei, boolean useLively) {
-        double rot = objMeta.getRotation();
-        double sx = objMeta.getScaleX() != 0.0 ? objMeta.getScaleX() : 1.0;
-        double sy = objMeta.getScaleY() != 0.0 ? objMeta.getScaleY() : 1.0;
+    private void drawCachedTransformed(Graphics g, BufferedImage model, String tileset, DecorationMetadata decoMeta, PlacedDecoration deco, int xPos, int yPos, int wid, int hei, boolean useLively) {
+        double rot = deco.getRotation();
+        double sx = deco.getScaleX();
+        double sy = deco.getScaleY();
 
-        String key = buildTransformKey(decoMeta, useLively, rot, sx, sy);
+        String key = buildTransformKey(tileset, decoMeta, useLively, rot, sx, sy);
         BufferedImage baked = transformedCache.computeIfAbsent(key, k -> bakeTransformedImage(model, wid, hei, rot, sx, sy));
 
         int centerX = xPos + wid / 2;
@@ -177,19 +168,16 @@ public class DecorationRenderer {
         return out;
     }
 
-    private void drawSwaying(Graphics g, BufferedImage model, DecorationMetadata decoMeta, ObjectMetadata objMeta, int i, int j, int xPos, int yPos, int wid, int hei, double baseTime, Level level) {
+    private void drawSwaying(Graphics g, BufferedImage model, DecorationMetadata decoMeta, PlacedDecoration deco, int xPos, int yPos, int wid, int hei, double baseTime) {
         Graphics2D g2d = (Graphics2D) g.create();
         g2d.translate(xPos + wid / 2.0, yPos + hei / 2.0);
 
-        if (objMeta != null) {
-            if (objMeta.getRotation() != 0.0) g2d.rotate(Math.toRadians(objMeta.getRotation()));
-            double sx = objMeta.getScaleX() != 0.0 ? objMeta.getScaleX() : 1.0;
-            double sy = objMeta.getScaleY() != 0.0 ? objMeta.getScaleY() : 1.0;
-            if (sx != 1.0 || sy != 1.0) g2d.scale(sx, sy);
-        }
+        if (deco.getRotation() != 0.0) g2d.rotate(Math.toRadians(deco.getRotation()));
+        double sx = deco.getScaleX();
+        double sy = deco.getScaleY();
+        if (sx != 1.0 || sy != 1.0) g2d.scale(sx, sy);
 
-        double extraBend = level.getDecorationBend(i, j);
-        applySwayAndDraw(g2d, model, decoMeta, wid, hei, i, j, baseTime, extraBend);
+        applySwayAndDraw(g2d, model, decoMeta, wid, hei, deco.getX(), deco.getY(), baseTime, deco.getBend());
         g2d.dispose();
     }
 

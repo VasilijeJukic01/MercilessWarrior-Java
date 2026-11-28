@@ -9,8 +9,8 @@ import platformer.debug.logger.Logger;
 import platformer.debug.logger.Message;
 import platformer.model.effects.TimeCycleManager;
 import platformer.model.levels.Level;
+import platformer.model.levels.PlacedDecoration;
 import platformer.model.levels.metadata.DecorationMetadata;
-import platformer.model.levels.metadata.ObjectMetadata;
 import platformer.utils.ImageUtils;
 
 import java.awt.*;
@@ -142,51 +142,38 @@ public class DecorationEffectManager {
         Level level = context.getLevelManager().getCurrentLevel();
         if (level == null) return;
 
-        int[][] decoData = level.getDecoData();
-        String tilesetName = level.getTilesetName();
         String currentLevelId = context.getLevelManager().getCurrentLevelId();
         boolean isRestored = context.getWorldMemoryManager() != null
                 && context.getWorldMemoryManager().hasFlag("RESTORED_" + currentLevelId);
 
-        for (int i = 0; i < decoData.length; i++) {
-            for (int j = 0; j < decoData[0].length; j++) {
-                int decoIndex = decoData[i][j];
-                if (decoIndex == -1) continue;
+        for (PlacedDecoration deco : level.getDecorations()) {
+            DecorationMetadata decoMeta = context.getLevelManager().getDecorationMetadata(deco.getResolvedTileset(), deco.getId());
+            if (decoMeta == null || decoMeta.getId() == null) continue;
 
-                DecorationMetadata decoMeta = context.getLevelManager().getDecorationMetadata(tilesetName, decoIndex);
-                if (decoMeta == null || decoMeta.getId() == null) continue;
-
-                String lookupId = decoMeta.getId();
-                List<DecorationEffectSpec> specs;
-                if (isRestored && registry.containsKey(lookupId + "_LIVELY")) {
-                    specs = registry.get(lookupId + "_LIVELY");
-                }
-                else {
-                    specs = registry.get(lookupId);
-                }
-                if (specs == null || specs.isEmpty()) continue;
-
-                ObjectMetadata objMeta = context.getLevelManager().getObjectMetadataAt(i, j);
-                double scaleX = (objMeta != null && objMeta.getScaleX() != 0.0) ? Math.abs(objMeta.getScaleX()) : 1.0;
-                double scaleY = (objMeta != null && objMeta.getScaleY() != 0.0) ? Math.abs(objMeta.getScaleY()) : 1.0;
-                int customOffX = (objMeta != null) ? (int) (objMeta.getOffsetX() / 2.0 * SCALE) : 0;
-                int customOffY = (objMeta != null) ? (int) (objMeta.getOffsetY() / 2.0 * SCALE) : 0;
-
-                double baseW = (decoMeta.getWid() / 2.0) * SCALE;
-                double baseH = (decoMeta.getHei() / 2.0) * SCALE;
-                double drawW = baseW * scaleX;
-                double drawH = baseH * scaleY;
-
-                double centerX = (i * TILES_SIZE) + (decoMeta.getXOffset() / 2.0) * SCALE + customOffX + (baseW / 2.0);
-                double centerY = (j * TILES_SIZE) + (decoMeta.getYOffset() / 2.0) * SCALE + customOffY + (baseH / 2.0);
-                double worldX = centerX - (drawW / 2.0);
-                double worldY = centerY - (drawH / 2.0);
-
-                int hash = Math.abs((i * 73856093) ^ (j * 19349663));
-                double jitter = 0.80 + ((hash & 0xFF) / 255.0) * 0.40;
-
-                activeEmitters.add(new ActiveEmitter(worldX, worldY, drawW, drawH, specs, jitter));
+            String lookupId = decoMeta.getId();
+            List<DecorationEffectSpec> specs;
+            if (isRestored && registry.containsKey(lookupId + "_LIVELY")) {
+                specs = registry.get(lookupId + "_LIVELY");
             }
+            else specs = registry.get(lookupId);
+            if (specs == null || specs.isEmpty()) continue;
+
+            double scaleX = Math.abs(deco.getScaleX()), scaleY = Math.abs(deco.getScaleY());
+            int customOffX = (int) (deco.getOffsetX() / 2.0 * SCALE);
+            int customOffY = (int) (deco.getOffsetY() / 2.0 * SCALE);
+
+            double baseW = (decoMeta.getWid() / 2.0) * SCALE, baseH = (decoMeta.getHei() / 2.0) * SCALE;
+            double drawW = baseW * scaleX, drawH = baseH * scaleY;
+
+            double centerX = (deco.getX() * TILES_SIZE) + (decoMeta.getXOffset() / 2.0) * SCALE + customOffX + (baseW / 2.0);
+            double centerY = (deco.getY() * TILES_SIZE) + (decoMeta.getYOffset() / 2.0) * SCALE + customOffY + (baseH / 2.0);
+            double worldX = centerX - (drawW / 2.0);
+            double worldY = centerY - (drawH / 2.0);
+
+            int hash = Math.abs((deco.getX() * 73856093) ^ (deco.getY() * 19349663));
+            double jitter = 0.80 + ((hash & 0xFF) / 255.0) * 0.40;
+
+            activeEmitters.add(new ActiveEmitter(worldX, worldY, drawW, drawH, specs, jitter));
         }
     }
 
@@ -219,8 +206,7 @@ public class DecorationEffectManager {
         int cap = Math.max(20, (int) (MAX_ACTIVE_PARTICLES * density));
         if (particles.size() < cap) {
             for (ActiveEmitter emitter : activeEmitters) {
-                if (emitter.worldX + emitter.width < viewLeft || emitter.worldX > viewRight
-                        || emitter.worldY + emitter.height < viewTop || emitter.worldY > viewBottom) {
+                if (emitter.worldX + emitter.width < viewLeft || emitter.worldX > viewRight || emitter.worldY + emitter.height < viewTop || emitter.worldY > viewBottom) {
                     continue;
                 }
                 for (DecorationEffectSpec spec : emitter.specs) {

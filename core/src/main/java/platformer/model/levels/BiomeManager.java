@@ -8,7 +8,7 @@ import platformer.audio.types.Ambience;
 import platformer.audio.types.Song;
 import platformer.debug.logger.Logger;
 import platformer.debug.logger.Message;
-import platformer.model.levels.metadata.LevelMetadata;
+import platformer.model.levels.info.RoomData;
 
 import java.awt.*;
 import java.io.InputStream;
@@ -21,7 +21,7 @@ import java.util.Map;
 import static platformer.constants.FilePaths.BIOMES_PATH;
 
 /**
- * Loads biome definitions from /meta/biomes.json and resolves music, ambience, tint, and weather with optional per-room overrides from {@link LevelMetadata}.
+ * Loads biome definitions from /meta/biomes.json and resolves music, ambience, tint, and weather with optional per-room overrides from {@link RoomData}.
  */
 public class BiomeManager {
 
@@ -87,8 +87,8 @@ public class BiomeManager {
         return biomes.getOrDefault(biomeId.toUpperCase(), biomes.getOrDefault("FOREST", defaultBiome));
     }
 
-    public Song resolveSong(LevelMetadata meta) {
-        String songName = (meta != null && meta.getMusic() != null && !meta.getMusic().isBlank()) ? meta.getMusic() : getBiome(meta != null ? meta.getBiome() : null).getSong();
+    public Song resolveSong(RoomData data) {
+        String songName = (data != null && data.getMusic() != null && !data.getMusic().isBlank()) ? data.getMusic() : getBiome(data != null ? data.getBiome() : null).getSong();
         if (songName == null || songName.equalsIgnoreCase("NONE")) return null;
         try {
             return Song.valueOf(songName.toUpperCase());
@@ -97,9 +97,9 @@ public class BiomeManager {
         }
     }
 
-    public Ambience resolveAmbience(LevelMetadata meta, boolean isInterior) {
+    public Ambience resolveAmbience(RoomData data, boolean isInterior) {
         if (isInterior) return null;
-        String ambName = (meta != null && meta.getAmbience() != null && !meta.getAmbience().isBlank()) ? meta.getAmbience() : getBiome(meta != null ? meta.getBiome() : null).getAmbience();
+        String ambName = (data != null && data.getAmbience() != null && !data.getAmbience().isBlank()) ? data.getAmbience() : getBiome(data != null ? data.getBiome() : null).getAmbience();
         if (ambName == null || ambName.equalsIgnoreCase("NONE")) return null;
         try {
             return Ambience.valueOf(ambName.toUpperCase());
@@ -108,12 +108,12 @@ public class BiomeManager {
         }
     }
 
-    public Color resolveAmbientTint(LevelMetadata meta) {
-        return getBiome(meta != null ? meta.getBiome() : null).getTintColor();
+    public Color resolveAmbientTint(RoomData data) {
+        return getBiome(data != null ? data.getBiome() : null).getTintColor();
     }
 
-    public boolean isStormMode(LevelMetadata meta) {
-        if (meta != null && meta.getStormMode() != null) return meta.getStormMode();
-        return getBiome(meta != null ? meta.getBiome() : null).isStormMode();
+    public boolean isStormMode(RoomData data) {
+        if (data != null && data.getStormMode() != null) return data.getStormMode();
+        return getBiome(data != null ? data.getBiome() : null).isStormMode();
     }
 }

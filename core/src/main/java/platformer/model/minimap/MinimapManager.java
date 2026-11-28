@@ -5,7 +5,7 @@ import platformer.debug.logger.Logger;
 import platformer.debug.logger.Message;
 import platformer.model.levels.Level;
 import platformer.model.levels.LevelManager;
-import platformer.model.levels.metadata.LevelMetadata;
+import platformer.model.levels.info.RoomData;
 import platformer.model.levels.metadata.MinimapIconMetadata;
 import platformer.model.levels.metadata.WorldMapMetadata;
 import platformer.model.minimap.astar.AStarPathfinding;
@@ -16,27 +16,24 @@ import platformer.utils.ImageUtils;
 
 import java.awt.*;
 import java.awt.geom.Point2D;
-import java.awt.image.*;
+import java.awt.image.BufferedImage;
 import java.util.*;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.stream.IntStream;
 
 import static platformer.constants.AnimConstants.MINIMAP_FLASH_ANIM_SPEED;
 import static platformer.constants.AnimConstants.MINIMAP_ICON_SIZE;
 import static platformer.constants.Constants.*;
-import static platformer.constants.FilePaths.*;
+import static platformer.constants.FilePaths.MINIMAP;
+import static platformer.constants.FilePaths.MINIMAP_ICONS;
 
 /**
- * MinimapManager handles minimap operations such as finding player spawn, level positions and updating player position.
+ * MinimapManager handles minimap operations such as finding player spawn, level positions, fog of war, and pathfinding.
  */
 public class MinimapManager {
 
     public record QuestMinimapMarker(Point position, String questName, String objectiveDescription) { }
 
     private GameContext context;
-    private int[][] minimapGray;
 
     private BufferedImage minimapImage;
     private BufferedImage[] minimapIcons;
@@ -80,7 +77,6 @@ public class MinimapManager {
         this.minimap = new BufferedImage(minimapImage.getWidth(), minimapImage.getHeight(), BufferedImage.TYPE_INT_ARGB);
         this.levelPositions = new LinkedHashMap<>();
         loadMinimapIcons();
-        this.minimapGray = ImageUtils.toGrayscale(minimapImage);
         colorizeMinimap();
         updateMinimap();
         this.visualMinimap = buildSmoothVisualMinimap(minimapImage);
@@ -111,23 +107,8 @@ public class MinimapManager {
 
         // Lookup coordinates in world_map.json
         Point configuredPos = context.getLevelManager().getConfiguredMinimapPosition(levelId);
-        if (configuredPos != null) {
-            levelPositions.put(levelId, configuredPos);
-            return configuredPos;
-        }
-
-        // Fallback to SAD image matching
-        BufferedImage levelImage = ImageUtils.importImage(LEVEL_SPRITES.replace("$", levelId), -1, -1);
-        if (levelImage == null) {
-            levelPositions.put(levelId, null);
-            return null;
-        }
-
-        int width = levelImage.getWidth() / 3;
-        BufferedImage img = levelImage.getSubimage(0, 0, width, levelImage.getHeight());
-        Point position = findImageOnMinimap(img);
-        levelPositions.put(levelId, position);
-        return position;
+        levelPositions.put(levelId, configuredPos);
+        return configuredPos;
     }
 
     private void colorizeMinimap() {
@@ -196,69 +177,6 @@ public class MinimapManager {
             }
         }
         return dst;
-    }
-
-    /**
-     * Finds the position of a level image on the minimap using the Sum of Absolute Differences (SAD) technique.
-     * <p>
-     * Time complexity: O(W_minimap × H_minimap × W_level × H_level).
-     * <p>
-     * @param levelImage The smaller image (level) to locate on the larger image (minimap).
-     * @return The top-left position of the level image on the minimap if found.
-     */
-    public Point findImageOnMinimap(BufferedImage levelImage) {
-        int levelWidth = levelImage.getWidth(), levelHeight = levelImage.getHeight();
-        int minimapHeight = minimapGray.length, minimapWidth = minimapGray[0].length;
-
-        int[][] levelGray = ImageUtils.toGrayscale(levelImage);
-
-        // Thread-safe SAD Tracking
-        AtomicInteger minSAD = new AtomicInteger(Integer.MAX_VALUE);
-        AtomicReference<Point> bestMatch = new AtomicReference<>(null);
-
-        // Parallelized Sliding Window
-        IntStream.range(0, minimapHeight - levelHeight + 1).parallel().forEach(y -> {
-            for (int x = 0; x <= minimapWidth - levelWidth; x++) {
-                // Computing SAD for the current window
-                int sad = computeSAD(minimapGray, levelGray, x, y, levelWidth, levelHeight, minSAD.get());
-                if (sad < minSAD.get()) {
-                    minSAD.set(sad);
-                    bestMatch.set(new Point(x, y));
-                }
-            }
-        });
-
-        return bestMatch.get();
-    }
-
-    /**
-     * Computes the Sum of Absolute Differences (SAD) for a specific window in the minimap.
-     * SAD is a pixel-by-pixel comparison metric (measures the difference between two images by summing the absolute differences of their pixel values).
-     *
-     * @param minimapGray Grayscale representation of the minimap image.
-     * @param levelGray Grayscale representation of the level image.
-     * @param startX Top-left X coordinate of the current window in the minimap.
-     * @param startY Top-left Y coordinate of the current window in the minimap.
-     * @param levelWidth Width of the level image.
-     * @param levelHeight Height of the level image.
-     * @param currentMinSAD Current minimum SAD (for early stopping).
-     * @return The SAD value for the current window.
-     */
-    private int computeSAD(int[][] minimapGray, int[][] levelGray, int startX, int startY, int levelWidth, int levelHeight, int currentMinSAD) {
-        int sad = 0;
-        for (int j = 0; j < levelHeight; j++) {
-            for (int i = 0; i < levelWidth; i++) {
-                int minimapPixel = minimapGray[startY + j][startX + i];
-                int levelPixel = levelGray[j][i];
-                // Computing the absolute difference
-                int dx = Math.abs(minimapPixel - levelPixel);
-                sad += dx;
-
-                // Early stopping
-                if (sad > currentMinSAD) return Integer.MAX_VALUE;
-            }
-        }
-        return sad;
     }
 
     /**
@@ -472,9 +390,9 @@ public class MinimapManager {
                 if (targetRoomId == null || targetRoomId.isBlank()) continue;
                 Point roomPos = context.getLevelManager().getConfiguredMinimapPosition(targetRoomId);
                 if (roomPos != null) {
-                    Level lvl = context.getLevelManager().getLevel(targetRoomId);
-                    int defaultX = (lvl != null) ? lvl.getLevelTilesWidth() / 2 : 20;
-                    int defaultY = (lvl != null) ? lvl.getLevelTilesHeight() / 2 : 12;
+                    RoomData rData = context.getLevelManager().getRoomData(targetRoomId);
+                    int defaultX = (rData != null) ? rData.getWidth() / 2 : 20;
+                    int defaultY = (rData != null) ? rData.getHeight() / 2 : 12;
                     int tx = obj.getTargetX() != null ? obj.getTargetX() : defaultX;
                     int ty = obj.getTargetY() != null ? obj.getTargetY() : defaultY;
                     markers.add(new QuestMinimapMarker(new Point(roomPos.x + tx, roomPos.y + ty), quest.getName(), obj.getDescription()));
@@ -558,10 +476,10 @@ public class MinimapManager {
         String roomId = iconRoomCache.computeIfAbsent(icon.position(), this::findOwningRoomId);
         if (roomId == null) return true;
 
-        LevelMetadata meta = context.getLevelManager().getLevelMetadata(roomId);
-        if (meta == null || meta.getMinimapIcons() == null) return true;
+        RoomData roomData = context.getLevelManager().getRoomData(roomId);
+        if (roomData == null || roomData.getMinimapIcons() == null) return true;
         boolean bossFightActive = context.getGameState() != null && context.getGameState().getBossInterface() != null && context.getGameState().getBossInterface().isActive() && roomId.equals(context.getLevelManager().getCurrentLevelId());
-        for (MinimapIconMetadata rule : meta.getMinimapIcons()) {
+        for (MinimapIconMetadata rule : roomData.getMinimapIcons()) {
             if (rule.getType() == icon.type()) {
                 if (!rule.isConditionMet(context.getWorldMemoryManager(), context.getQuestManager(), bossFightActive)) {
                     return false;
@@ -581,8 +499,9 @@ public class MinimapManager {
             String levelId = entry.getKey();
             Point roomPos = getOrFindLevelPosition(levelId);
             if (roomPos == null) continue;
-            Level lvl = context.getLevelManager().getLevel(levelId);
-            int w = (lvl != null) ? lvl.getLevelTilesWidth() : 45, h = (lvl != null) ? lvl.getLevelTilesHeight() : 30;
+            RoomData rData = context.getLevelManager().getRoomData(levelId);
+            int w = (rData != null) ? rData.getWidth() : 45;
+            int h = (rData != null) ? rData.getHeight() : 30;
             if (iconPos.x >= roomPos.x && iconPos.x < roomPos.x + w && iconPos.y >= roomPos.y && iconPos.y < roomPos.y + h) {
                 int cx = roomPos.x + w / 2;
                 int cy = roomPos.y + h / 2;
@@ -616,7 +535,7 @@ public class MinimapManager {
 
     private Point getPlayerIntegerLocation() {
         if (playerLocation == null) return null;
-        return new Point((int)Math.round(playerLocation.x), (int)Math.round(playerLocation.y));
+        return new Point((int) Math.round(playerLocation.x), (int) Math.round(playerLocation.y));
     }
 
     public Point getPinnedLocation() {

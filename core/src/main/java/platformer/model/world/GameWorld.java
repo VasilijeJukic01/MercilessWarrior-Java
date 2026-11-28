@@ -15,7 +15,7 @@ import platformer.model.gameObjects.ObjectManager;
 import platformer.model.levels.BiomeManager;
 import platformer.model.levels.LevelManager;
 import platformer.model.levels.LvlTriggerType;
-import platformer.model.levels.metadata.LevelMetadata;
+import platformer.model.levels.info.RoomData;
 import platformer.model.projectiles.ProjectileManager;
 import platformer.model.quests.QuestManager;
 import platformer.model.spells.SpellManager;
@@ -79,15 +79,15 @@ public class GameWorld {
     }
 
     public void reinitializeParticles() {
-        LevelMetadata metadata = levelManager.getCurrentLevelMetadata();
-        boolean particlesEnabled = metadata == null || metadata.getAmbientParticlesEnabled() == null || metadata.getAmbientParticlesEnabled();
+        RoomData roomData = levelManager.getCurrentRoomData();
+        boolean particlesEnabled = roomData == null || roomData.getAmbientParticlesEnabled() == null || roomData.getAmbientParticlesEnabled();
         effectManager.setAmbientEffectsActive(particlesEnabled);
 
         if (particlesEnabled) {
             int levelWidth = levelManager.getCurrentLevel().getLevelTilesWidth() * TILES_SIZE;
             int levelHeight = levelManager.getCurrentLevel().getLevelTilesHeight() * TILES_SIZE;
             effectManager.reinitializeAmbientParticles(levelWidth, levelHeight);
-            boolean isStormPeak = BiomeManager.getInstance().isStormMode(metadata);
+            boolean isStormPeak = BiomeManager.getInstance().isStormMode(roomData);
             effectManager.setStormPeakMode(isStormPeak);
         }
     }
@@ -177,7 +177,8 @@ public class GameWorld {
 
     private void renderBackground(int xLevelOffset, int yLevelOffset, Graphics g) {
         BufferedImage bg = levelManager.getCurrentBackground();
-        if (levelManager.getCurrentLevelMetadata() != null && "Invisible".equals(levelManager.getCurrentLevelMetadata().getTileset())) {
+        RoomData roomData = levelManager.getCurrentRoomData();
+        if (roomData != null && "Invisible".equalsIgnoreCase(roomData.getEffectiveTileset())) {
             int levelW = levelManager.getCurrentLevel().getLevelTilesWidth() * TILES_SIZE;
             int levelH = levelManager.getCurrentLevel().getLevelTilesHeight() * TILES_SIZE;
             g.drawImage(bg, -xLevelOffset, -yLevelOffset, levelW, levelH, null);

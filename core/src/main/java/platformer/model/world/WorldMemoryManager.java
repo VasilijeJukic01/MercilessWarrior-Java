@@ -16,7 +16,7 @@ import platformer.model.gameObjects.ObjType;
 import platformer.model.gameObjects.npc.NpcType;
 import platformer.model.gameObjects.objects.Brick;
 import platformer.model.levels.Level;
-import platformer.model.levels.metadata.LevelMetadata;
+import platformer.model.levels.info.RoomData;
 
 import java.util.*;
 
@@ -96,8 +96,8 @@ public class WorldMemoryManager {
             lancers.removeIf(boss -> permanentFlags.contains(createBossFlag(levelId, EnemyType.LANCER)));
         }
 
-        LevelMetadata meta = context.getLevelManager().getCurrentLevelMetadata();
-        if (meta != null && meta.getClearEnemiesFlag() != null && hasFlag(meta.getClearEnemiesFlag())) {
+        RoomData roomData = level.getRoomData();
+        if (roomData != null && roomData.getClearEnemiesFlag() != null && hasFlag(roomData.getClearEnemiesFlag())) {
             level.getEnemiesMap().clear();
         }
     }

@@ -20,9 +20,6 @@ import platformer.model.gameObjects.objects.traps.*;
 import platformer.model.inventory.item.ShopItem;
 import platformer.model.levels.Level;
 import platformer.model.levels.Trigger;
-import platformer.model.levels.metadata.GameObjectMetadata;
-import platformer.model.levels.metadata.LevelMetadata;
-import platformer.model.levels.metadata.NpcMetadata;
 import platformer.model.projectiles.ProjectileFactory;
 import platformer.model.quests.QuestManager;
 import platformer.model.spells.SpellManager;
@@ -44,8 +41,7 @@ import static platformer.constants.Constants.*;
 import static platformer.physics.CollisionDetector.canLauncherSeeEntity;
 
 /**
- * This class manages all the game objects in the game.
- * It handles the loading, updating, rendering and interactions between game objects and the player.
+ * Manages all game objects in the active level: loading, inline condition visibility, updating, rendering, and interactions.
  */
 @SuppressWarnings({"unchecked", "SameParameterValue"})
 public class ObjectManager {
@@ -100,7 +96,6 @@ public class ObjectManager {
         this.classCache.clear();
         rebuildAllObjectsCache();
         configureObjects();
-        applyNpcMetadata();
         applyObjectMetadata();
         if (activeFollower != null) {
             activeFollower.setLevelTriggers(level.getTriggers());
@@ -139,74 +134,26 @@ public class ObjectManager {
         });
     }
 
-    private void applyNpcMetadata() {
-        NpcType activeFollowerType = context.getWorldMemoryManager() != null ? context.getWorldMemoryManager().getActiveFollower() : null;
-
-        for (Npc npc : getObjects(Npc.class)) {
-            if (npc.getNpcType() == NpcType.RORIC) continue;
-            npc.setAlive(npc.getNpcType() != activeFollowerType);
-        }
-
-        LevelMetadata meta = context.getLevelManager().getCurrentLevelMetadata();
-        if (meta == null || meta.getNpcs() == null) return;
-
-        WorldMemoryManager memory = context.getWorldMemoryManager();
-        QuestManager quests = context.getQuestManager();
-        int[][] lvlData = context.getLevelManager().getCurrentLevel().getLvlData();
-        for (NpcMetadata npcMeta : meta.getNpcs()) {
-            Npc existing = getNpcByType(npcMeta.getType());
-            if (!npcMeta.isConditionMet(memory, quests) || npcMeta.getType() == activeFollowerType) {
-                if (existing != null) existing.setAlive(false);
-                continue;
-            }
-            if (existing != null) existing.setAlive(true);
-            else if (npcMeta.getX() != null && npcMeta.getY() != null) {
-                spawnNpcFromMetadata(npcMeta, lvlData);
-            }
-        }
-    }
-
     /**
-     * Evaluates conditional visibility rules for game objects defined in the current level's metadata.
+     * Evaluates inline conditional visibility rules on all NPCs and conditional GameObjects in the current room.
      */
     public void applyObjectMetadata() {
-        LevelMetadata meta = context.getLevelManager().getCurrentLevelMetadata();
-        if (meta == null || meta.getObjects() == null) return;
-
         WorldMemoryManager memory = context.getWorldMemoryManager();
         QuestManager quests = context.getQuestManager();
-        for (GameObjectMetadata objMeta : meta.getObjects()) {
-            List<GameObject> matchingObjects = objectsMap.get(objMeta.getType());
-            if (matchingObjects == null) continue;
+        NpcType activeFollowerType = (memory != null) ? memory.getActiveFollower() : null;
 
-            boolean shouldBeActive = objMeta.isConditionMet(memory, quests);
-            for (GameObject obj : matchingObjects) {
-                int objTileX = (int) (obj.getHitBox().x / TILES_SIZE);
-                int objTileY = (int) (obj.getHitBox().y / TILES_SIZE);
-                if (objMeta.matchesObject(objTileX, objTileY)) {
-                    obj.setAlive(shouldBeActive);
-                    if (obj instanceof Door door && objMeta.getDestination() != null) {
-                        door.setDestination(objMeta.getDestination());
-                    }
-                    if (obj instanceof Board board) {
-                        if (objMeta.getDialogueId() != null) board.setDialogueKey(objMeta.getDialogueId());
-                        if (objMeta.getPromptLabel() != null) board.setPromptLabel(objMeta.getPromptLabel());
-                        if (objMeta.getInvisible() != null) board.setInvisible(objMeta.getInvisible());
-                    }
-                }
+        for (Npc npc : getObjects(Npc.class)) {
+            if (npc.getNpcType() == NpcType.RORIC && !npc.hasSpawnConditions()) continue;
+            boolean visible = (npc.getNpcType() != activeFollowerType) && npc.isSpawnConditionMet(memory, quests, true);
+            npc.setAlive(visible);
+        }
+
+        for (GameObject obj : cachedAllObjects) {
+            if (obj instanceof Npc) continue;
+            if (obj.hasSpawnConditions()) {
+                obj.setAlive(obj.isSpawnConditionMet(memory, quests, false));
             }
         }
-    }
-
-    private void spawnNpcFromMetadata(NpcMetadata npcMeta, int[][] lvlData) {
-        int px = npcMeta.getX() * TILES_SIZE;
-        int py = npcMeta.getY() * TILES_SIZE;
-        Npc npc = new Npc(ObjType.NPC, px, py, npcMeta.getType());
-        double groundY = CollisionDetector.getGroundY(px, py, lvlData);
-        npc.getHitBox().x = px;
-        npc.getHitBox().y = groundY - npc.getHitBox().height;
-        if (npcMeta.getDirection() != null) npc.setDirection(npcMeta.getDirection());
-        addGameObject(npc);
     }
 
     // Intersection Handler

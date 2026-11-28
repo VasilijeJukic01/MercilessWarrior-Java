@@ -15,10 +15,10 @@ public final class FilePaths {
     public static final String PLAYER_ABILITY_SHEET = "/images/player/AbilitiesSheet.png";
 
     // Levels
-    public static final String LEVEL_SPRITES = "/images/levels/rooms/$.png";
+    public static final String LEVEL_DATA = "/levels/$.json";
     public static final String WORLD_MAP_META = "/meta/world_map.json";
     public static final String TILESET_META = "/meta/blocks/tilesets.json";
-    public static final String DECORATION_META ="/meta/blocks/decoration_sets.json";
+    public static final String DECORATION_META = "/meta/blocks/decoration_sets.json";
     public static final String DECORATION_SPRITES = "/images/levels/levelObjects/";
     public static final String MINIMAP = "/images/levels/minimap/minimap.png";
     public static final String MINIMAP_ICONS = "/images/levels/minimap/MapIcons.png";
@@ -90,7 +90,7 @@ public final class FilePaths {
     public static final String MITCH_SHEET = "/images/objs/npc/MitchSprite.png";
     public static final String ANDELLIA_SHEET = "/images/objs/npc/AndelliaSprite.png";
     public static final String EERYN_SHEET = "/images/objs/npc/EerynSprite.png";
-    public static final String AVATAR_PATH= "/images/avatars/$.png";
+    public static final String AVATAR_PATH = "/images/avatars/$.png";
 
     // Spells
     public static final String LIGHTNING_SHEET = "/images/spells/LightningSprite.png";

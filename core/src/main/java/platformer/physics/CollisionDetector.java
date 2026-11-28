@@ -1,9 +1,10 @@
 package platformer.physics;
 
 import platformer.model.entities.Direction;
+import platformer.model.projectiles.Projectile;
 import platformer.model.projectiles.types.GoblinBomb;
 import platformer.model.projectiles.types.LightningBall;
-import platformer.model.projectiles.Projectile;
+import platformer.constants.Constants;
 
 import java.awt.*;
 import java.awt.geom.Rectangle2D;
@@ -12,7 +13,7 @@ import static platformer.constants.Constants.*;
 
 /**
  * A dedicated class for handling collision detection against the static level geometry.
- * This class centralizes all the logic for checking whether an entity can move to a certain position, is on the floor, touching a wall, or has a clear line of sight.
+ * Any tile index {@code >= 0} in {@code levelData} is solid; {@code -1} ({@link Constants#EMPTY_TILE}) is empty air.
  */
 public final class CollisionDetector {
 
@@ -63,8 +64,7 @@ public final class CollisionDetector {
         int yAIndex = Math.max(0, (int) (yA / TILES_SIZE));
         int yBIndex = Math.min(levelData[0].length - 1, (int) (yB / TILES_SIZE));
         for (int i = yAIndex; i <= yBIndex; i++) {
-            int value = levelData[xIndex][i];
-            if (value > EMPTY_TILE && value < MAX_TILE_VALUE) return true;
+            if (levelData[xIndex][i] > EMPTY_TILE) return true;
         }
         return false;
     }
@@ -76,8 +76,7 @@ public final class CollisionDetector {
         int xAIndex = Math.max(0, (int) (xA / TILES_SIZE));
         int xBIndex = Math.min(levelData.length - 1, (int) (xB / TILES_SIZE));
         for (int i = xAIndex; i <= xBIndex; i++) {
-            int value = levelData[i][yIndex];
-            if (value > EMPTY_TILE && value < MAX_TILE_VALUE) return true;
+            if (levelData[i][yIndex] > EMPTY_TILE) return true;
         }
         return false;
     }
@@ -94,9 +93,7 @@ public final class CollisionDetector {
         if (xTile < 0 || xTile >= levelData.length || yTile < 0 || yTile >= levelData[0].length) {
             return true;
         }
-        int value = levelData[xTile][yTile];
-        if (value == EMPTY_TILE) return false;
-        return (value >= 0 && value < MAX_TILE_VALUE);
+        return levelData[xTile][yTile] > EMPTY_TILE;
     }
 
     /**

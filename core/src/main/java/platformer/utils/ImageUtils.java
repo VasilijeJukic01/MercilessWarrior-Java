@@ -67,11 +67,10 @@ public final class ImageUtils {
             BufferedImage image = ImageIO.read(new ByteArrayInputStream(imageBytes));
             if (image == null) return null;
             if (w == -1 && h == -1) {
-                return name.contains("/levels/rooms/") || name.contains("/minimap/") ? image : toCompatibleImage(image);
+                return name.contains("/minimap/") ? image : toCompatibleImage(image);
             }
             return resizeImage(image, w, h);
         } catch (Exception e) {
-            if (name.contains("/levels/level")) return null;
             Logger.getInstance().notify("Importing image failed. Name: " + name, Message.ERROR);
         }
         return null;
