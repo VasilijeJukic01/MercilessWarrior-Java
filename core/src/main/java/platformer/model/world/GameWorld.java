@@ -5,10 +5,10 @@ import platformer.core.GameClock;
 import platformer.core.GameContext;
 import platformer.model.combat.ClashManager;
 import platformer.model.effects.EffectManager;
-import platformer.model.effects.decorations.DecorationEffectManager;
-import platformer.model.effects.lighting.LightManager;
 import platformer.model.effects.RainManager;
 import platformer.model.effects.TimeCycleManager;
+import platformer.model.effects.decorations.DecorationEffectManager;
+import platformer.model.effects.lighting.LightManager;
 import platformer.model.entities.enemies.EnemyManager;
 import platformer.model.entities.player.Player;
 import platformer.model.gameObjects.ObjectManager;
@@ -215,9 +215,9 @@ public class GameWorld {
 
     public void reset() {
         worldMemoryManager.reset();
+        objectManager.reset();
         enemyManager.reset();
         player.reset();
-        objectManager.reset();
         clearTransientEffects();
         reinitializeParticles();
     }

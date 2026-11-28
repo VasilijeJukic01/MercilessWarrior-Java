@@ -137,6 +137,8 @@ public class Lava extends GameObject implements Interactable {
     private BufferedImage poolBuffer;
     private BufferedImage staticMask;
     private boolean geometryBuilt = false;
+    private boolean bufferDirty = true;
+    private int fluidRenderTick = 0;
 
     private double waveTime = 0.0;
     private boolean playerSubmerged = false;
@@ -178,6 +180,7 @@ public class Lava extends GameObject implements Interactable {
 
     private void buildGeometry(int[][] levelData) {
         geometryBuilt = true;
+        bufferDirty = true;
         surfaceSegments.clear();
         hitBoxStrips.clear();
         lightAnchorPoints.clear();
@@ -455,6 +458,12 @@ public class Lava extends GameObject implements Interactable {
         if (slashCooldown > 0) slashCooldown--;
         waveTime += 0.010;
 
+        fluidRenderTick++;
+        if (fluidRenderTick >= 3) {
+            fluidRenderTick = 0;
+            bufferDirty = true;
+        }
+
         for (SurfaceSegment seg : surfaceSegments) {
             Iterator<MagmaPulse> it = seg.pulses.iterator();
             while (it.hasNext()) {
@@ -547,6 +556,7 @@ public class Lava extends GameObject implements Interactable {
                     if (seg != null) {
                         double localX = Math.max(6 * SCALE, Math.min(seg.pixelWidth - 6 * SCALE, px - (xPos + seg.localLeftX)));
                         seg.pulses.add(new MagmaPulse(localX + dir * (6 * SCALE), dir, RIPPLE_TRAVEL_SPEED, -(3.5 * SCALE), 0.982, 15 * SCALE));
+                        bufferDirty = true;
                         if (effectManager != null) {
                             effectManager.spawnDustParticles(px, seg.worldSurfaceY, 4, DustType.PLAYER_BURN, -dir, player);
                         }
@@ -581,6 +591,7 @@ public class Lava extends GameObject implements Interactable {
         seg.pulses.add(new MagmaPulse(localX - startOffset, -1, RIPPLE_TRAVEL_SPEED, waveHeight, 0.985, waveRadius));
         seg.pulses.add(new MagmaPulse(localX + startOffset, 1, RIPPLE_TRAVEL_SPEED, waveHeight, 0.985, waveRadius));
 
+        bufferDirty = true;
         if (withSparks && effectManager != null) {
             effectManager.spawnDustParticles(worldX, seg.worldSurfaceY, 10, DustType.IMPACT_SPARK, 0, null);
             effectManager.spawnDustParticles(worldX, seg.worldSurfaceY, 8, DustType.PLAYER_BURN, 0, null);
@@ -643,8 +654,34 @@ public class Lava extends GameObject implements Interactable {
 
         if (poolBuffer == null || poolBuffer.getWidth() != bufW || poolBuffer.getHeight() != bufH) {
             poolBuffer = ImageUtils.createCompatibleImage(bufW, bufH);
+            bufferDirty = true;
         }
 
+        if (bufferDirty) {
+            bufferDirty = false;
+            redrawPoolBuffer();
+        }
+
+        g.drawImage(poolBuffer, screenX, screenY, null);
+
+        if (emberX.length > 0) {
+            Graphics2D g2d = (Graphics2D) g.create();
+            g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            for (int i = 0; i < emberX.length; i++) {
+                int ex = (int) (emberX[i] - xLevelOffset);
+                int ey = (int) (emberY[i] - yLevelOffset);
+                int alpha = Math.max(0, Math.min(255, (int) (emberAlpha[i] * 240)));
+                int es = Math.max(2, (int) (1.8 * SCALE));
+                g2d.setColor(new Color(255, 180, 40, alpha));
+                g2d.fillOval(ex, ey, es, es);
+            }
+            g2d.dispose();
+        }
+
+        hitBoxRenderer(g, xLevelOffset, yLevelOffset, Color.MAGENTA);
+    }
+
+    private void redrawPoolBuffer() {
         double minSurfaceY = topHeadroom + surfaceYOffset;
         if (!surfaceSegments.isEmpty()) {
             minSurfaceY = bufH;
@@ -704,24 +741,6 @@ public class Lava extends GameObject implements Interactable {
             bG2d.drawImage(staticMask, 0, 0, null);
         }
         bG2d.dispose();
-
-        g.drawImage(poolBuffer, screenX, screenY, null);
-
-        if (emberX.length > 0) {
-            Graphics2D g2d = (Graphics2D) g.create();
-            g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            for (int i = 0; i < emberX.length; i++) {
-                int ex = (int) (emberX[i] - xLevelOffset);
-                int ey = (int) (emberY[i] - yLevelOffset);
-                int alpha = Math.max(0, Math.min(255, (int) (emberAlpha[i] * 240)));
-                int es = Math.max(2, (int) (1.8 * SCALE));
-                g2d.setColor(new Color(255, 180, 40, alpha));
-                g2d.fillOval(ex, ey, es, es);
-            }
-            g2d.dispose();
-        }
-
-        hitBoxRenderer(g, xLevelOffset, yLevelOffset, Color.MAGENTA);
     }
 
     /**

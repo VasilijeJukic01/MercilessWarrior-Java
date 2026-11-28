@@ -33,8 +33,9 @@ public class Level {
     // Items
     private final Map<EnemyType, List<Enemy>> enemiesMap = new HashMap<>();
     private final Map<ObjType, List<GameObject>> objectsMap = new HashMap<>();
-    private final Set<Point> cutDecorations = new HashSet<>();
-    private final Map<Point, Double> decorationBends = new HashMap<>();
+    private boolean[][] cutDecorations;
+    private double[][] decorationBends;
+    private final List<Point> activeBendPoints = new ArrayList<>();
 
     private final List<Trigger> triggers = new ArrayList<>();
     private final Map<LvlTriggerType, List<Point>> spawnPoints = new HashMap<>();
@@ -54,6 +55,8 @@ public class Level {
     // Init
     private void init() {
         int panelWidth = levelImg.getWidth() / 3;
+        this.cutDecorations = new boolean[panelWidth][levelImg.getHeight()];
+        this.decorationBends = new double[panelWidth][levelImg.getHeight()];
         this.lvlData = getLevelData(panelWidth);
         this.decoData = getDecoData(false, panelWidth);
         this.layerData = getDecoData(true, panelWidth);
@@ -68,11 +71,17 @@ public class Level {
         reset();
         for (int i = 0; i < panelWidth; i++) {
             for (int j = 0; j < levelImg.getHeight(); j++) {
-                Color colorP1 = new Color(levelImg.getRGB(i, j));
-                Color colorP3 = new Color(levelImg.getRGB(i + panelWidth * 2, j));
+                int rgbP1 = levelImg.getRGB(i, j);
+                int gP1 = (rgbP1 >> 8) & 0xFF;
+                int bP1 = rgbP1 & 0xFF;
 
-                getEnemyData(i, j, colorP1.getGreen());
-                getObjectData(i, j, colorP1.getBlue(), colorP3, waterGrid, lavaGrid);
+                int rgbP3 = levelImg.getRGB(i + panelWidth * 2, j);
+                int rP3 = (rgbP3 >> 16) & 0xFF;
+                int gP3 = (rgbP3 >> 8) & 0xFF;
+                int bP3 = rgbP3 & 0xFF;
+
+                getEnemyData(i, j, gP1);
+                getObjectData(i, j, bP1, rP3, gP3, bP3, waterGrid, lavaGrid);
             }
         }
         getTriggerData(panelWidth);
@@ -87,63 +96,66 @@ public class Level {
         if (enemy != null) addEnemy(enemy);
     }
 
-    private void getObjectData(int i, int j, int valueB, Color colorP3, boolean[][] waterGrid, boolean[][] lavaGrid) {
+    private void getObjectData(int i, int j, int valueB, int p3r, int p3g, int p3b, boolean[][] waterGrid, boolean[][] lavaGrid) {
         if (valueB >= ObjType.MAX.ordinal()) return;
         switch (ObjType.values()[valueB]) {
             case HEAL_POTION:
             case STAMINA_POTION:
-                addGameObject(new Potion(ObjType.values()[valueB], (int)((i+0.5)*TILES_SIZE), j*TILES_SIZE));
+                addGameObject(new Potion(ObjType.values()[valueB], (int) ((i + 0.5) * TILES_SIZE), j * TILES_SIZE));
                 break;
             case BOX:
             case BARREL:
-                addGameObject(new Container(ObjType.values()[valueB], i*TILES_SIZE, j*TILES_SIZE));
+                addGameObject(new Container(ObjType.values()[valueB], i * TILES_SIZE, j * TILES_SIZE));
                 break;
             case ARROW_TRAP_LEFT:
             case ARROW_TRAP_RIGHT:
-                addGameObject(new ArrowLauncher(ObjType.values()[valueB], i*TILES_SIZE, j*TILES_SIZE)); break;
+                addGameObject(new ArrowLauncher(ObjType.values()[valueB], i * TILES_SIZE, j * TILES_SIZE));
+                break;
             case SHOP:
-                addGameObject(new Shop(ObjType.values()[valueB], i*TILES_SIZE, j*TILES_SIZE)); break;
+                addGameObject(new Shop(ObjType.values()[valueB], i * TILES_SIZE, j * TILES_SIZE));
+                break;
             case BLOCKER:
-                addGameObject(new Blocker(ObjType.values()[valueB], (int)((i-1.75)*TILES_SIZE), (j-1)*TILES_SIZE)); break;
+                addGameObject(new Blocker(ObjType.values()[valueB], (int) ((i - 1.75) * TILES_SIZE), (j - 1) * TILES_SIZE));
+                break;
             case SAVE_TOTEM:
-                addGameObject(new SaveTotem(ObjType.values()[valueB], i*TILES_SIZE, j*TILES_SIZE));
+                addGameObject(new SaveTotem(ObjType.values()[valueB], i * TILES_SIZE, j * TILES_SIZE));
                 break;
             case SMASH_TRAP:
-                addGameObject(new SmashTrap(ObjType.values()[valueB], i*TILES_SIZE, j*TILES_SIZE));
+                addGameObject(new SmashTrap(ObjType.values()[valueB], i * TILES_SIZE, j * TILES_SIZE));
                 break;
             case CANDLE:
-                addGameObject(new Candle(ObjType.values()[valueB], i*TILES_SIZE, j*TILES_SIZE));
+                addGameObject(new Candle(ObjType.values()[valueB], i * TILES_SIZE, j * TILES_SIZE));
                 break;
             case TABLE:
-                addGameObject(new Table(ObjType.values()[valueB], i*TILES_SIZE, (j + 1)*TILES_SIZE));
+                addGameObject(new Table(ObjType.values()[valueB], i * TILES_SIZE, (j + 1) * TILES_SIZE));
                 break;
             case BOARD:
-                addGameObject(new Board(ObjType.values()[valueB], i*TILES_SIZE, j*TILES_SIZE));
+                addGameObject(new Board(ObjType.values()[valueB], i * TILES_SIZE, j * TILES_SIZE));
                 break;
             case LAVA:
                 lavaGrid[i][j] = true;
                 break;
             case BRICK:
-                addGameObject(new Brick(ObjType.values()[valueB], i*TILES_SIZE, j*TILES_SIZE));
+                addGameObject(new Brick(ObjType.values()[valueB], i * TILES_SIZE, j * TILES_SIZE));
                 break;
             case JUMP_PAD:
-                addGameObject(new JumpPad(ObjType.values()[valueB], i*TILES_SIZE, j*TILES_SIZE));
+                addGameObject(new JumpPad(ObjType.values()[valueB], i * TILES_SIZE, j * TILES_SIZE));
                 break;
             case SPIKE_UP:
             case SPIKE_DOWN:
             case SPIKE_LEFT:
             case SPIKE_RIGHT:
-                addGameObject(new Spike(ObjType.values()[valueB], i*TILES_SIZE, j*TILES_SIZE));
+                addGameObject(new Spike(ObjType.values()[valueB], i * TILES_SIZE, j * TILES_SIZE));
                 break;
             case HERB:
                 addGameObject(new Herb(ObjType.HERB, i * TILES_SIZE, j * TILES_SIZE));
                 break;
             case DOOR:
                 String dest = "exit";
-                if (colorP3.getRed() == 254 && colorP3.getGreen() == 254) {
-                    dest = getInteriorName(colorP3.getBlue());
+                if (p3r == 254 && p3g == 254) {
+                    dest = getInteriorName(p3b);
                 }
-                addGameObject(new Door(ObjType.DOOR, i*TILES_SIZE, j*TILES_SIZE, dest));
+                addGameObject(new Door(ObjType.DOOR, i * TILES_SIZE, j * TILES_SIZE, dest));
                 break;
             case WATER:
                 waterGrid[i][j] = true;
@@ -160,7 +172,8 @@ public class Level {
             case SAW_TRAP:
                 addGameObject(new SawTrap(i * TILES_SIZE, j * TILES_SIZE));
                 break;
-            default: break;
+            default:
+                break;
         }
     }
 
@@ -186,10 +199,13 @@ public class Level {
         int[][] data = new int[panelWidth][levelImg.getHeight()];
         for (int i = 0; i < panelWidth; i++) {
             for (int j = 0; j < levelImg.getHeight(); j++) {
-                Color color = new Color(levelImg.getRGB(i, j));
-                int value = color.getRed();
+                int rgb = levelImg.getRGB(i, j);
+                int r = (rgb >> 16) & 0xFF;
+                int g = (rgb >> 8) & 0xFF;
+                int b = rgb & 0xFF;
+                int value = r;
                 if (value >= 49) value = -1;
-                if (color.getBlue() == 255 && color.getGreen() == 255) value += 255;
+                if (b == 255 && g == 255) value += 255;
                 data[i][j] = value;
             }
         }
@@ -209,8 +225,8 @@ public class Level {
         int[][] data = new int[panelWidth][levelImg.getHeight()];
         for (int i = panelWidth; i < panelWidth * 2; i++) {
             for (int j = 0; j < levelImg.getHeight(); j++) {
-                Color color = new Color(levelImg.getRGB(i, j));
-                int value = layer ? color.getGreen() : color.getBlue();
+                int rgb = levelImg.getRGB(i, j);
+                int value = layer ? ((rgb >> 8) & 0xFF) : (rgb & 0xFF);
                 if ((value >= 200 && !layer) || (value > 4 && layer)) value = -1;
                 data[i - panelWidth][j] = value;
             }
@@ -227,10 +243,10 @@ public class Level {
     private void getTriggerData(int panelWidth) {
         for (int i = panelWidth * 2; i < levelImg.getWidth(); i++) {
             for (int j = 0; j < levelImg.getHeight(); j++) {
-                Color color = new Color(levelImg.getRGB(i, j));
-                int r = color.getRed();
-                int g = color.getGreen();
-                int b = color.getBlue();
+                int rgb = levelImg.getRGB(i, j);
+                int r = (rgb >> 16) & 0xFF;
+                int g = (rgb >> 8) & 0xFF;
+                int b = rgb & 0xFF;
 
                 // Standard Triggers (R=254, G=254)
                 if (b < LvlTriggerType.MAX.ordinal() && r == 254 && g == 254) {
@@ -342,26 +358,42 @@ public class Level {
 
     // Cutting
     public void markDecorationCut(int tileX, int tileY) {
-        cutDecorations.add(new Point(tileX, tileY));
+        if (tileX >= 0 && tileY >= 0 && tileX < cutDecorations.length && tileY < cutDecorations[0].length) {
+            cutDecorations[tileX][tileY] = true;
+        }
     }
 
     public boolean isDecorationCut(int tileX, int tileY) {
-        return cutDecorations.contains(new Point(tileX, tileY));
+        return tileX >= 0 && tileY >= 0 && tileX < cutDecorations.length && tileY < cutDecorations[0].length && cutDecorations[tileX][tileY];
     }
 
-    public void setDecorationBend(Point pt, double bend) {
-        decorationBends.put(pt, bend);
+    public void setDecorationBend(int tileX, int tileY, double bend) {
+        if (tileX < 0 || tileY < 0 || tileX >= decorationBends.length || tileY >= decorationBends[0].length) return;
+        if (decorationBends[tileX][tileY] == 0.0 && bend != 0.0) {
+            activeBendPoints.add(new Point(tileX, tileY));
+        }
+        decorationBends[tileX][tileY] = bend;
     }
 
     public double getDecorationBend(int tileX, int tileY) {
-        if (decorationBends.isEmpty()) return 0.0;
-        return decorationBends.getOrDefault(new Point(tileX, tileY), 0.0);
+        if (tileX < 0 || tileY < 0 || tileX >= decorationBends.length || tileY >= decorationBends[0].length) return 0.0;
+        return decorationBends[tileX][tileY];
+    }
+
+    public void decayUnusedBends(Set<Point> activelyPushedTiles) {
+        activeBendPoints.removeIf(pt -> {
+            if (activelyPushedTiles.contains(pt)) return false;
+            double decayed = decorationBends[pt.x][pt.y] * 0.93;
+            if (Math.abs(decayed) < 0.004) {
+                decorationBends[pt.x][pt.y] = 0.0;
+                return true;
+            }
+            decorationBends[pt.x][pt.y] = decayed;
+            return false;
+        });
     }
 
     // Other
-    /**
-     * Sets the offset values for the level based on the width and height of the level image.
-     */
     public void setOffset() {
         this.levelTilesWidth = levelImg.getWidth() / 3;
         this.xMaxTilesOffset = levelTilesWidth - TILES_WIDTH;
@@ -375,9 +407,14 @@ public class Level {
         enemiesMap.clear();
         objectsMap.clear();
         triggers.clear();
-        cutDecorations.clear();
-        decorationBends.clear();
         spawnPoints.clear();
+        activeBendPoints.clear();
+        if (cutDecorations != null) {
+            for (boolean[] col : cutDecorations) Arrays.fill(col, false);
+        }
+        if (decorationBends != null) {
+            for (double[] col : decorationBends) Arrays.fill(col, 0.0);
+        }
     }
 
     // Getters
@@ -420,11 +457,6 @@ public class Level {
     public int getLevelTilesHeight() {
         return levelTilesHeight;
     }
-
-    public Map<Point, Double> getDecorationBends() {
-        return decorationBends;
-    }
-
 
     /**
      * Finds the SaveTotem object in this level and returns the ground spawn position for the player.

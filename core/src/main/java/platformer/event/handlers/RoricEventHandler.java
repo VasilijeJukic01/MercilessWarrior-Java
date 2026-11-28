@@ -5,6 +5,7 @@ import platformer.audio.Audio;
 import platformer.audio.types.Sound;
 import platformer.core.GameContext;
 import platformer.event.EventBus;
+import platformer.event.EventHandler;
 import platformer.event.events.BossDefeatedEvent;
 import platformer.event.events.roric.RoricCloneEvent;
 import platformer.event.events.roric.RoricEffectEvent;
@@ -18,13 +19,11 @@ import platformer.model.entities.enemies.Enemy;
 import platformer.model.entities.enemies.boss.Roric;
 import platformer.model.entities.enemies.boss.roric.RoricClone;
 import platformer.model.entities.enemies.boss.roric.RoricPhaseManager;
-import platformer.event.EventHandler;
 import platformer.model.entities.player.Player;
 import platformer.model.gameObjects.ObjType;
 import platformer.model.gameObjects.npc.Npc;
 import platformer.model.gameObjects.npc.NpcType;
 import platformer.physics.CollisionDetector;
-import platformer.state.types.GameState;
 import platformer.state.types.PlayingState;
 
 import java.awt.*;
@@ -43,7 +42,6 @@ import static platformer.constants.Constants.SCALE;
  *
  * @see Roric
  * @see RoricPhaseManager
- * @see GameState
  * @see EventHandler
  */
 public class RoricEventHandler implements EventHandler {
@@ -60,15 +58,11 @@ public class RoricEventHandler implements EventHandler {
     private boolean isPhaseThreeActive = false;
     private final long[] phaseThreeTimings = { 94500, 95300, 96100, 97800, 99400, 101100, 101800, 102600 };
     private int phaseThreeShotIndex = 0;
-    private long fightStartTime = 0;
 
     // Finale Phase
     private boolean isFinaleActive = false;
     private final long[] finaleFlashTimings = { 132600, 134200, 135800, 137400, 139100, 140700, 142400, 144100, 145700, 147400, 149100, 150800, 152400, 154000, 155600, 157200, 159000 };
     private int finaleFlashIndex = 0;
-
-    private boolean isPaused = false;
-    private long pauseStartTime = 0;
 
     // Victory Phase
     private SequenceState currSequence = SequenceState.INACTIVE;
@@ -100,9 +94,6 @@ public class RoricEventHandler implements EventHandler {
     public void onPhaseChange(RoricPhaseChangeEvent event) {
         Roric roric = context.getEnemyManager().getRoricInstance();
         if (roric != null) {
-            if (this.fightStartTime == 0 && roric.getPhaseManager().getFightStartTime() != 0) {
-                this.fightStartTime = roric.getPhaseManager().getFightStartTime();
-            }
             roric.getAttackHandler().interruptAndIdle();
         }
         handlePhaseChange(event.newPhase());
@@ -144,24 +135,21 @@ public class RoricEventHandler implements EventHandler {
             processVictorySequence();
             return;
         }
-        // Normal Mechanics
-        if (isPhaseThreeActive) {
-            long elapsedTime = System.currentTimeMillis() - fightStartTime;
-            if (phaseThreeShotIndex < phaseThreeTimings.length && elapsedTime >= phaseThreeTimings[phaseThreeShotIndex]) {
-                context.getLightManager().setCurrentAmbientAlpha(0);
-                phaseThreeShotIndex++;
-            }
+
+        Roric roric = context.getEnemyManager().getRoricInstance();
+        long elapsedTime = (roric != null) ? roric.getPhaseManager().getFightElapsedMs() : 0;
+
+        if (isPhaseThreeActive && phaseThreeShotIndex < phaseThreeTimings.length && elapsedTime >= phaseThreeTimings[phaseThreeShotIndex]) {
+            context.getLightManager().setCurrentAmbientAlpha(0);
+            phaseThreeShotIndex++;
         }
         if (celestialAuraActive && roricInstance != null) {
             effectManager.spawnDustParticles(roricInstance.getHitBox().getCenterX(), roricInstance.getHitBox().getCenterY(), 3, DustType.CELESTIAL_AURA, 0, roricInstance);
         }
-        if (isFinaleActive) {
-            long elapsedTime = System.currentTimeMillis() - fightStartTime;
-            if (finaleFlashIndex < finaleFlashTimings.length && elapsedTime >= finaleFlashTimings[finaleFlashIndex]) {
-                context.getLightManager().setAlphaWithFilter(0, new Color(100, 255, 120, 100));
-                screenEffectsManager.triggerShake(30, 20.0);
-                finaleFlashIndex++;
-            }
+        if (isFinaleActive && finaleFlashIndex < finaleFlashTimings.length && elapsedTime >= finaleFlashTimings[finaleFlashIndex]) {
+            context.getLightManager().setAlphaWithFilter(0, new Color(100, 255, 120, 100));
+            screenEffectsManager.triggerShake(30, 20.0);
+            finaleFlashIndex++;
         }
     }
 
@@ -272,7 +260,7 @@ public class RoricEventHandler implements EventHandler {
             float fadeVol = ogMusicVol * (1.0f - progress);
             Audio.getInstance().getAudioPlayer().setMusicVolume(Math.max(0, fadeVol));
 
-            int greenAlpha = (int)(255 * (1.0f - progress));
+            int greenAlpha = (int) (255 * (1.0f - progress));
             context.getLightManager().setAlphaWithFilter(0, new Color(0, 255, 100, greenAlpha));
 
             if (sequenceTimer >= FADE_DURATION) {
@@ -297,7 +285,7 @@ public class RoricEventHandler implements EventHandler {
     private void spawnRoricNpcForDialogue() {
         Player player = context.getPlayer();
         int offsetX = (int) (120 * SCALE);
-        int spawnX = (player.getFlipSign() == 1) ? (int)player.getHitBox().x + offsetX : (int)player.getHitBox().x - offsetX;
+        int spawnX = (player.getFlipSign() == 1) ? (int) player.getHitBox().x + offsetX : (int) player.getHitBox().x - offsetX;
 
         Npc roricNpc = new Npc(ObjType.NPC, spawnX, 0, NpcType.RORIC);
         double floorY = CollisionDetector.getGroundY(roricNpc.getHitBox().getCenterX(), player.getHitBox().y, context.getLevelManager().getCurrentLevel().getLvlData());
@@ -306,7 +294,7 @@ public class RoricEventHandler implements EventHandler {
         if (player.getHitBox().x < roricNpc.getHitBox().x) roricNpc.setDirection(Direction.RIGHT);
         else roricNpc.setDirection(Direction.LEFT);
 
-        EventBus.getInstance().publish(new RoricTeleportEvent(new Point((int)roricNpc.getHitBox().getCenterX(), (int)roricNpc.getHitBox().getCenterY()), true));
+        EventBus.getInstance().publish(new RoricTeleportEvent(new Point((int) roricNpc.getHitBox().getCenterX(), (int) roricNpc.getHitBox().getCenterY()), true));
         roricNpc.increaseDialogueIndicator();
         context.getObjectManager().addGameObject(roricNpc);
         context.getDialogueManager().activateDialogue("NpcRoric", roricNpc);
@@ -321,28 +309,10 @@ public class RoricEventHandler implements EventHandler {
             currSequence = SequenceState.INACTIVE;
             Npc roricNpc = context.getObjectManager().getNpcByType(NpcType.RORIC);
             if (roricNpc != null) {
-                EventBus.getInstance().publish(new RoricTeleportEvent(new Point((int)roricNpc.getHitBox().getCenterX(), (int)roricNpc.getHitBox().getCenterY()), false));
+                EventBus.getInstance().publish(new RoricTeleportEvent(new Point((int) roricNpc.getHitBox().getCenterX(), (int) roricNpc.getHitBox().getCenterY()), false));
                 roricNpc.setAlive(false);
             }
             EventBus.getInstance().publish(new BossDefeatedEvent(context.getEnemyManager().getRoricInstance()));
-        }
-    }
-
-    @Override
-    public void pause() {
-        if (fightStartTime != 0 && !isPaused) {
-            isPaused = true;
-            pauseStartTime = System.currentTimeMillis();
-        }
-    }
-
-    @Override
-    public void unpause() {
-        if (fightStartTime != 0 && isPaused) {
-            long pauseDuration = System.currentTimeMillis() - pauseStartTime;
-            fightStartTime += pauseDuration;
-            isPaused = false;
-            pauseStartTime = 0;
         }
     }
 
@@ -352,11 +322,8 @@ public class RoricEventHandler implements EventHandler {
         isFinaleActive = false;
         phaseThreeShotIndex = 0;
         finaleFlashIndex = 0;
-        fightStartTime = 0;
         celestialAuraActive = false;
         roricInstance = null;
-        isPaused = false;
-        pauseStartTime = 0;
         currSequence = SequenceState.INACTIVE;
         sequenceTimer = 0;
         dialogueOpened = false;

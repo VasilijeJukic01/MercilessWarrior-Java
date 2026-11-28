@@ -52,6 +52,8 @@ public class Game implements Runnable {
 
     public void start() {
         this.gameFrame.setVisible(true);
+        this.gameFrame.toFront();
+        this.gameFrame.getGamePanel().requestFocusInWindow();
         if (!this.gameThread.isAlive()) {
             this.gameThread.start();
         }

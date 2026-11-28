@@ -8,8 +8,6 @@ import platformer.debug.logger.Message;
 import platformer.event.EventBus;
 import platformer.event.events.EnemyDefeatedEvent;
 import platformer.event.events.effects.HitStopEvent;
-import platformer.event.events.ui.GamePausedEvent;
-import platformer.event.events.ui.GameResumedEvent;
 import platformer.model.effects.ScreenEffectsManager;
 import platformer.model.effects.particles.DustType;
 import platformer.model.entities.Direction;
@@ -31,7 +29,6 @@ import platformer.model.projectiles.types.Arrow;
 import platformer.model.projectiles.types.Fireball;
 import platformer.model.spells.types.Flame;
 import platformer.state.types.PlayingState;
-import platformer.utils.CollectionUtils;
 
 import java.awt.*;
 import java.awt.geom.Rectangle2D;
@@ -51,6 +48,8 @@ public class EnemyManager {
     private ScreenEffectsManager screenEffectsManager;
 
     private Map<EnemyType, List<Enemy>> enemies = new HashMap<>();
+    private final List<Enemy> cachedAllEnemies = new ArrayList<>();
+    private final List<Enemy> unmodifiableEnemies = Collections.unmodifiableList(cachedAllEnemies);
     private final Map<EnemyType, EnemyRenderer<? extends Enemy>> enemyRenderers = new EnumMap<>(EnemyType.class);
     private final Map<Enemy, Integer> spellHitTimers = new HashMap<>();
     private final List<RoricClone> roricClones = new ArrayList<>();
@@ -95,9 +94,13 @@ public class EnemyManager {
 
     public void loadEnemies(Level level) {
         this.enemies = level.getEnemiesMap();
+        this.cachedAllEnemies.clear();
+        for (List<Enemy> list : this.enemies.values()) {
+            if (list != null) this.cachedAllEnemies.addAll(list);
+        }
         this.combatDirector.reset();
         processedDeaths.clear();
-        for (Enemy enemy : getAllEnemies()) {
+        for (Enemy enemy : cachedAllEnemies) {
             enemy.setCombatDirector(combatDirector);
             enemy.evaluateFearState(context != null ? context.getWorldMemoryManager() : null);
         }
@@ -286,11 +289,9 @@ public class EnemyManager {
                 return;
             }
         }
-        for (List<Enemy> enemyList : enemies.values()) {
-            for (Enemy enemy : enemyList) {
-                if (enemy.isAlive() && enemy.getEnemyAction() != Anim.DEATH && object.intersects(enemy.getHitBox())) {
-                    enemy.hit(BalanceManager.getInstance().getCombat().getTrapInstantKillDamage(), false, false);
-                }
+        for (Enemy enemy : getAllEnemies()) {
+            if (enemy.isAlive() && enemy.getEnemyAction() != Anim.DEATH && object.intersects(enemy.getHitBox())) {
+                enemy.hit(BalanceManager.getInstance().getCombat().getTrapInstantKillDamage(), false, false);
             }
         }
     }
@@ -460,37 +461,32 @@ public class EnemyManager {
         roricClones.add(clone);
     }
 
-    public void pauseRoricTimer() {
-        Roric roric = getRoricInstance();
-        if (roric != null) roric.getPhaseManager().pauseFightTimer();
-    }
-
-    public void unpauseRoricTimer() {
-        Roric roric = getRoricInstance();
-        if (roric != null) roric.getPhaseManager().unpauseFightTimer();
-    }
-
-    public void onGamePaused(GamePausedEvent event) {
-        pauseRoricTimer();
-    }
-
-    public void onGameResumed(GameResumedEvent event) {
-        unpauseRoricTimer();
-    }
-
     // Reset
     public void reset() {
         combatDirector.reset();
-        enemies.values().stream()
-                .flatMap(List::stream)
-                .forEach(Enemy::reset);
         spellHitTimers.clear();
         roricClones.clear();
         processedDeaths.clear();
+        resetEnemies();
+    }
+
+    private void resetEnemies() {
+        if (context != null && context.getLevelManager() != null && context.getLevelManager().getCurrentLevel() != null) {
+            loadEnemies(context.getLevelManager().getCurrentLevel());
+        }
+        else {
+            cachedAllEnemies.clear();
+            for (List<Enemy> list : enemies.values()) {
+                if (list != null) {
+                    list.forEach(Enemy::reset);
+                    cachedAllEnemies.addAll(list);
+                }
+            }
+        }
     }
 
     public List<Enemy> getAllEnemies() {
-        return CollectionUtils.getAllItems(enemies);
+        return unmodifiableEnemies;
     }
 
     public Roric getRoricInstance() {
@@ -524,6 +520,7 @@ public class EnemyManager {
         enemy.setCombatDirector(combatDirector);
         enemy.evaluateFearState(context != null ? context.getWorldMemoryManager() : null);
         enemies.computeIfAbsent(type, k -> new ArrayList<>()).add(enemy);
+        cachedAllEnemies.add(enemy);
         return enemy;
     }
 }

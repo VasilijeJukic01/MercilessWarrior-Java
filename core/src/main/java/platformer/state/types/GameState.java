@@ -13,6 +13,7 @@ import platformer.core.initializer.GameInitializer;
 import platformer.core.mode.GameMode;
 import platformer.debug.logger.Logger;
 import platformer.debug.logger.Message;
+import platformer.event.EventHandler;
 import platformer.event.events.ui.GamePausedEvent;
 import platformer.event.events.ui.GameResumedEvent;
 import platformer.model.effects.ScreenEffectsManager;
@@ -21,7 +22,6 @@ import platformer.model.gameObjects.ObjectManager;
 import platformer.model.levels.LevelManager;
 import platformer.model.world.GameFlowManager;
 import platformer.model.world.GameWorld;
-import platformer.event.EventHandler;
 import platformer.model.world.MultiplayerHandler;
 import platformer.state.AbstractState;
 import platformer.state.State;
@@ -41,16 +41,6 @@ import java.util.List;
 
 /**
  * The central state for active gameplay, serving as the main hub for all in-game systems and interactions.
- * <p>
- * This class orchestrates the entire gameplay loop.
- * It uses the {@link GameInitializer} to construct and wire the complete object graph of the game world, all held within the {@link GameContext}.
- *
- * @see State
- * @see GameWorld
- * @see GameContext
- * @see GameInitializer
- * @see PlayingState
- * @see OverlayManager
  */
 @Getter
 public class GameState extends AbstractState implements State {
@@ -73,6 +63,9 @@ public class GameState extends AbstractState implements State {
     private boolean isMultiplayer;
     @Setter private boolean isRespawning;
     @Setter private boolean isDarkPhase;
+
+    // Input safety lock after transitions/rests
+    private int inputLockTicks = 0;
 
     // Debug
     private long lastUpdateErrorLogMs = 0;
@@ -105,6 +98,7 @@ public class GameState extends AbstractState implements State {
 
     @Override
     public synchronized void update() {
+        if (inputLockTicks > 0) inputLockTicks--;
         screenEffectsManager.update();
         flowManager.update();
         transitionManager.update();
@@ -278,7 +272,7 @@ public class GameState extends AbstractState implements State {
 
     @Override
     public void keyPressed(KeyEvent e) {
-        if (transitionManager.isActive()) return;
+        if (inputLockTicks > 0 || transitionManager.isActive()) return;
         if (context.getCutsceneManager().isActive() && state != PlayingState.DIALOGUE) return;
         if (isMultiplayer && overlayManager.getChatOverlay().isActive()) {
             overlayManager.getChatOverlay().keyPressed(e);
@@ -290,7 +284,7 @@ public class GameState extends AbstractState implements State {
 
     @Override
     public void keyReleased(KeyEvent e) {
-        if (transitionManager.isActive()) return;
+        if (inputLockTicks > 0 || transitionManager.isActive()) return;
         if (context.getCutsceneManager().isActive() && state != PlayingState.DIALOGUE) return;
         if (isMultiplayer && e.getKeyCode() == KeyEvent.VK_BACK_QUOTE) {
             overlayManager.getChatOverlay().toggle();
@@ -323,18 +317,11 @@ public class GameState extends AbstractState implements State {
     }
 
     /**
-     * Flushes all pending AWT input events (mouse and keyboard) from the event queue.
-     * Crucial for preventing stale input from being processed after a state change or a temporary input lock.
+     * Thread-safely locks keyboard input briefly and clears held keys after room transitions or resting.
      */
     public void flushAWTEventQueue() {
-        try {
-            EventQueue q = Toolkit.getDefaultToolkit().getSystemEventQueue();
-            AWTEvent event;
-            while ((event = q.peekEvent()) != null) {
-                if (event instanceof KeyEvent || event instanceof MouseEvent) q.getNextEvent();
-                else break;
-            }
-        } catch (Exception ignored) {}
+        this.inputLockTicks = 8;
+        if (stateController != null) stateController.resetKeys();
     }
 
     // Facade

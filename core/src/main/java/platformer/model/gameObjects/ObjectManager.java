@@ -30,7 +30,6 @@ import platformer.model.world.WorldMemoryManager;
 import platformer.physics.CollisionDetector;
 import platformer.state.types.PlayingState;
 import platformer.storage.StorageStrategy;
-import platformer.utils.CollectionUtils;
 
 import java.awt.*;
 import java.awt.geom.Rectangle2D;
@@ -83,6 +82,7 @@ public class ObjectManager {
 
     // Cache
     private final Map<Class<?>, List<? extends GameObject>> classCache = new ConcurrentHashMap<>();
+    private final List<GameObject> cachedAllObjects = new ArrayList<>();
 
     // Debug
     private long lastRenderErrorLogMs = 0;
@@ -98,6 +98,7 @@ public class ObjectManager {
         if (!level.isInitialized()) level.gatherData();
         this.objectsMap = level.getObjectsMap();
         this.classCache.clear();
+        rebuildAllObjectsCache();
         configureObjects();
         applyNpcMetadata();
         applyObjectMetadata();
@@ -597,6 +598,13 @@ public class ObjectManager {
         });
     }
 
+    private void rebuildAllObjectsCache() {
+        cachedAllObjects.clear();
+        for (List<GameObject> list : objectsMap.values()) {
+            if (list != null) cachedAllObjects.addAll(list);
+        }
+    }
+
     private void resetFollowers() {
         NpcType followerType = context.getQuestManager().getActiveFollowerType();
         if (followerType != null) {
@@ -608,7 +616,7 @@ public class ObjectManager {
 
     // Hashmap operations
     private List<GameObject> getAllObjects() {
-        return CollectionUtils.getAllItems(objectsMap);
+        return cachedAllObjects;
     }
 
     public <T extends GameObject> List<T> getObjects(Class<T> objectType) {
@@ -623,6 +631,7 @@ public class ObjectManager {
     public void addGameObject(GameObject gameObject) {
         ObjType type = gameObject.getObjType();
         objectsMap.computeIfAbsent(type, k -> new ArrayList<>()).add(gameObject);
+        cachedAllObjects.add(gameObject);
         classCache.clear();
     }
 

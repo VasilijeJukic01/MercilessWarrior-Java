@@ -7,6 +7,7 @@ import platformer.model.entities.player.PlayerAction;
 import platformer.model.gameObjects.GameObject;
 import platformer.model.gameObjects.Interactable;
 import platformer.model.gameObjects.ObjType;
+import platformer.utils.ImageUtils;
 
 import java.awt.*;
 import java.awt.geom.Path2D;
@@ -71,6 +72,8 @@ public class Water extends GameObject implements Interactable {
     private final int[] bubbleSize;
 
     private BufferedImage poolBuffer;
+    private boolean bufferDirty = true;
+    private int fluidRenderTick = 0;
 
     private double waveTime = 0.0;
     private boolean edgeChecked = false;
@@ -132,6 +135,12 @@ public class Water extends GameObject implements Interactable {
     public void update() {
         if (slashCooldown > 0) slashCooldown--;
         waveTime += 0.016;
+
+        fluidRenderTick++;
+        if (fluidRenderTick >= 3) {
+            fluidRenderTick = 0;
+            bufferDirty = true;
+        }
 
         // Advance active wave pulses
         Iterator<WavePulse> it = activePulses.iterator();
@@ -243,13 +252,14 @@ public class Water extends GameObject implements Interactable {
         double waveRadius = 22.0 * SCALE;
         double waveHeight = -depth * 0.75;
         activePulses.add(new WavePulse(localX - startOffset, -1, RIPPLE_TRAVEL_SPEED, waveHeight, 0.993, waveRadius));
-        activePulses.add(new WavePulse(localX + startOffset,  1, RIPPLE_TRAVEL_SPEED, waveHeight, 0.993, waveRadius));
+        activePulses.add(new WavePulse(localX + startOffset, 1, RIPPLE_TRAVEL_SPEED, waveHeight, 0.993, waveRadius));
 
         // Secondary trailing trough behind each outward wave so you see a full crest + trough rolling out
         double trailOffset = PLAYER_HB_WID * 0.15;
         activePulses.add(new WavePulse(localX - trailOffset, -1, RIPPLE_TRAVEL_SPEED * 0.82, depth * 0.45, 0.991, waveRadius * 0.85));
-        activePulses.add(new WavePulse(localX + trailOffset,  1, RIPPLE_TRAVEL_SPEED * 0.82, depth * 0.45, 0.991, waveRadius * 0.85));
+        activePulses.add(new WavePulse(localX + trailOffset, 1, RIPPLE_TRAVEL_SPEED * 0.82, depth * 0.45, 0.991, waveRadius * 0.85));
 
+        bufferDirty = true;
         if (withParticles) spawnTwinSplashArcs(worldX, hitBox.y, 11);
     }
 
@@ -259,6 +269,7 @@ public class Water extends GameObject implements Interactable {
         // Push a bow-wave crest ahead of the player and a small dip behind
         activePulses.add(new WavePulse(localX + moveDir * (6 * SCALE), moveDir, RIPPLE_TRAVEL_SPEED, height, 0.990, 16.0 * SCALE));
         activePulses.add(new WavePulse(localX - moveDir * (6 * SCALE), -moveDir, RIPPLE_TRAVEL_SPEED * 0.75, -height * 0.65, 0.988, 14.0 * SCALE));
+        bufferDirty = true;
     }
 
     private double evaluateSurfaceDisplacement(double localX) {
@@ -351,9 +362,20 @@ public class Water extends GameObject implements Interactable {
         }
 
         if (poolBuffer == null || poolBuffer.getWidth() != bufW || poolBuffer.getHeight() != bufH) {
-            poolBuffer = new BufferedImage(bufW, bufH, BufferedImage.TYPE_INT_ARGB);
+            poolBuffer = ImageUtils.createCompatibleImage(bufW, bufH);
+            bufferDirty = true;
         }
 
+        if (bufferDirty) {
+            bufferDirty = false;
+            redrawPoolBuffer(padLeft, topHeadroom, bufW, bufH);
+        }
+
+        g.drawImage(poolBuffer, screenX, screenY, null);
+        hitBoxRenderer(g, xLevelOffset, yLevelOffset, Color.CYAN);
+    }
+
+    private void redrawPoolBuffer(int padLeft, int topHeadroom, int bufW, int bufH) {
         double baseSurfaceY = surfaceYOffset + topHeadroom;
         double stepX = (double) bufW / (numSamples - 1);
         double minSurfaceY = baseSurfaceY;
@@ -422,9 +444,6 @@ public class Water extends GameObject implements Interactable {
 
         applyAlphaFeatherMask(bG2d, bufW, bufH);
         bG2d.dispose();
-
-        g.drawImage(poolBuffer, screenX, screenY, null);
-        hitBoxRenderer(g, xLevelOffset, yLevelOffset, Color.CYAN);
     }
 
     /**

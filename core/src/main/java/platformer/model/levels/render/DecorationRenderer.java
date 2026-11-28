@@ -23,13 +23,13 @@ public class DecorationRenderer {
 
     private static final int MAX_TRANSFORMED_CACHE = 256;
 
+    private final LevelObjectManager levelObjectManager;
     private final Map<String, BufferedImage> transformedCache = new LinkedHashMap<>(64, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, BufferedImage> eldest) {
             return size() > MAX_TRANSFORMED_CACHE;
         }
     };
-    private final LevelObjectManager levelObjectManager;
     private final BufferedImage underGlowTexture;
 
     public DecorationRenderer(LevelObjectManager levelObjectManager) {
@@ -54,14 +54,17 @@ public class DecorationRenderer {
         return tex;
     }
 
-    /**
-     * Pre-decodes and pre-bakes all decorations and rotated/scaled variants in the room during the transition wipe.
-     */
-    public void prewarmLevel(Level level, Map<Integer, DecorationMetadata> decoSet, Map<Point, ObjectMetadata> objMetaMap, boolean useLively) {
+    private String buildTransformKey(DecorationMetadata decoMeta, boolean useLively, double rot, double sx, double sy) {
+        long qRot = Math.round(rot * 10.0);
+        long qSx = Math.round(sx * 100.0);
+        long qSy = Math.round(sy * 100.0);
+        return decoMeta.getId() + "_" + decoMeta.isFlipped() + "_" + useLively + "_" + qRot + "_" + qSx + "_" + qSy;
+    }
+
+    public void prewarmLevel(Level level, Map<Integer, DecorationMetadata> decoSet, ObjectMetadata[][] objMetaGrid, boolean useLively) {
         if (level == null || decoSet == null) return;
         int w = level.getLvlData().length;
         int h = level.getLvlData()[0].length;
-        boolean hasMeta = objMetaMap != null && !objMetaMap.isEmpty();
 
         for (int i = 0; i < w; i++) {
             for (int j = 0; j < h; j++) {
@@ -73,7 +76,7 @@ public class DecorationRenderer {
                 BufferedImage model = levelObjectManager.getModel(decoMeta.getId(), level.getTilesetName(), decoMeta.getFilename(), decoMeta.isFlipped(), useLively);
                 if (model == null) continue;
 
-                ObjectMetadata objMeta = hasMeta ? objMetaMap.get(new Point(i, j)) : null;
+                ObjectMetadata objMeta = (objMetaGrid != null && i < objMetaGrid.length && j < objMetaGrid[0].length) ? objMetaGrid[i][j] : null;
                 boolean hasCustomTransform = objMeta != null && (objMeta.getRotation() != 0.0 || objMeta.getScaleX() != 1.0 || objMeta.getScaleY() != 1.0);
                 if (hasCustomTransform && decoMeta.getSway() == null) {
                     int wid = (int) (decoMeta.getWid() / 2.0 * SCALE);
@@ -81,18 +84,17 @@ public class DecorationRenderer {
                     double rot = objMeta.getRotation();
                     double sx = objMeta.getScaleX() != 0.0 ? objMeta.getScaleX() : 1.0;
                     double sy = objMeta.getScaleY() != 0.0 ? objMeta.getScaleY() : 1.0;
-                    String key = decoMeta.getId() + "_" + decoMeta.isFlipped() + "_" + useLively + "_" + rot + "_" + sx + "_" + sy;
+                    String key = buildTransformKey(decoMeta, useLively, rot, sx, sy);
                     transformedCache.computeIfAbsent(key, k -> bakeTransformedImage(model, wid, hei, rot, sx, sy));
                 }
             }
         }
     }
 
-    public void renderLayer(Graphics g, Level level, Map<Integer, DecorationMetadata> decoSet, Map<Point, ObjectMetadata> objMetaMap, int xLevelOffset, int yLevelOffset, int layer, boolean useLively) {
+    public void renderLayer(Graphics g, Level level, Map<Integer, DecorationMetadata> decoSet, ObjectMetadata[][] objMetaGrid, int xLevelOffset, int yLevelOffset, int layer, boolean useLively) {
         if (decoSet == null) return;
 
         double baseTime = System.currentTimeMillis() * 0.0020;
-        boolean hasMetaInLevel = objMetaMap != null && !objMetaMap.isEmpty();
 
         int marginTiles = 6;
         int xStart = Math.max(0, (xLevelOffset / TILES_SIZE) - marginTiles);
@@ -106,7 +108,7 @@ public class DecorationRenderer {
 
                 DecorationMetadata decoMeta = decoSet.get(level.getDecoSpriteIndex(i, j));
                 if (decoMeta == null) continue;
-                ObjectMetadata objMeta = hasMetaInLevel ? objMetaMap.get(new Point(i, j)) : null;
+                ObjectMetadata objMeta = (objMetaGrid != null && i < objMetaGrid.length && j < objMetaGrid[0].length) ? objMetaGrid[i][j] : null;
                 int customOffX = (objMeta != null) ? (int) (objMeta.getOffsetX() / 2.0 * SCALE) : 0;
                 int customOffY = (objMeta != null) ? (int) (objMeta.getOffsetY() / 2.0 * SCALE) : 0;
                 int offsetX = (int) (decoMeta.getXOffset() / 2.0 * SCALE) + customOffX, offsetY = (int) (decoMeta.getYOffset() / 2.0 * SCALE) + customOffY;
@@ -142,7 +144,7 @@ public class DecorationRenderer {
         double sx = objMeta.getScaleX() != 0.0 ? objMeta.getScaleX() : 1.0;
         double sy = objMeta.getScaleY() != 0.0 ? objMeta.getScaleY() : 1.0;
 
-        String key = decoMeta.getId() + "_" + decoMeta.isFlipped() + "_" + useLively + "_" + rot + "_" + sx + "_" + sy;
+        String key = buildTransformKey(decoMeta, useLively, rot, sx, sy);
         BufferedImage baked = transformedCache.computeIfAbsent(key, k -> bakeTransformedImage(model, wid, hei, rot, sx, sy));
 
         int centerX = xPos + wid / 2;
@@ -320,12 +322,5 @@ public class DecorationRenderer {
         double primaryWave = Math.sin(baseTime * speed + phase);
         double gustWave = Math.sin(baseTime * (speed * 1.65) + phase * 0.5);
         return (primaryWave * 0.7 + gustWave * 0.3) * (baseAmplitude * ampScale);
-    }
-
-    private String buildTransformKey(DecorationMetadata decoMeta, boolean useLively, double rot, double sx, double sy) {
-        long qRot = Math.round(rot * 10.0);
-        long qSx = Math.round(sx * 100.0);
-        long qSy = Math.round(sy * 100.0);
-        return decoMeta.getId() + "_" + decoMeta.isFlipped() + "_" + useLively + "_" + qRot + "_" + qSx + "_" + qSy;
     }
 }

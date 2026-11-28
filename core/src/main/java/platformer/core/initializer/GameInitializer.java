@@ -139,8 +139,6 @@ public class GameInitializer {
         eventBus.register(OverlayChangeEvent.class, context.getOverlayManager()::onOverlayChange);
 
         // Pause & Resume Listeners
-        eventBus.register(GamePausedEvent.class, context.getEnemyManager()::onGamePaused);
-        eventBus.register(GameResumedEvent.class, context.getEnemyManager()::onGameResumed);
         eventBus.register(GamePausedEvent.class, gameState::onGamePaused);
         eventBus.register(GameResumedEvent.class, gameState::onGameResumed);
 
