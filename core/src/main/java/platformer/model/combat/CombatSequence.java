@@ -13,6 +13,10 @@ public interface CombatSequence {
         return false;
     }
 
+    default boolean disablesPlayerDash() {
+        return false;
+    }
+
     default boolean onAttackInput() {
         return false;
     }

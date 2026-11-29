@@ -54,6 +54,7 @@ public class Roric extends Enemy {
 
     private RoricState state = RoricState.IDLE;
     private boolean start = false;
+    private boolean inCombatSequence = false;
     private boolean isVisible = true;
 
     // Phase 3
@@ -361,6 +362,7 @@ public class Roric extends Enemy {
         this.phaseManager.reset();
         this.afterimageTrail.clear();
         this.sniperTelegraphActive = false;
+        this.inCombatSequence = false;
         this.start = false;
         this.inAir = false;
         this.airSpeed = 0;
@@ -417,6 +419,10 @@ public class Roric extends Enemy {
         this.sniperTelegraphActive = active;
         this.sniperAimAngle = aimAngle;
         this.sniperTelegraphProgress = progress;
+    }
+
+    public boolean isInCombatSequence() {
+        return inCombatSequence;
     }
 
     public boolean isSniperTelegraphActive() {
@@ -491,6 +497,10 @@ public class Roric extends Enemy {
         cooldown[Cooldown.ATTACK.ordinal()] = value;
     }
 
+    public void setInCombatSequence(boolean inCombatSequence) {
+        this.inCombatSequence = inCombatSequence;
+    }
+
     /**
      * A configuration object that encapsulates a complete set of physical constants for Roric's behavior.
      * <p>
@@ -516,10 +526,10 @@ public class Roric extends Enemy {
             2.4 * SCALE
     );
     private static final PhysicsProfile FINALE_PHYSICS = new PhysicsProfile(
-            0.016 * SCALE,
-            0.025 * SCALE,
-            -3.0 * SCALE,
-            1.5 * SCALE
+            0.065 * SCALE,
+            0.095 * SCALE,
+            -5.6 * SCALE,
+            3.4 * SCALE
     );
 
     private PhysicsProfile getCurrentPhysics() {

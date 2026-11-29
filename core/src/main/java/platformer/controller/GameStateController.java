@@ -57,6 +57,7 @@ public class GameStateController {
             player.queueJumpBuffer();
         });
         initAction(pressActions, "Dash", () -> {
+            if (context.getCombatSequenceManager() != null && context.getCombatSequenceManager().isDashDisabled()) return;
             boolean canDash = player.checkAction(PlayerAction.CAN_DASH);
             if (canDash) player.getActionHandler().doDash();
         });

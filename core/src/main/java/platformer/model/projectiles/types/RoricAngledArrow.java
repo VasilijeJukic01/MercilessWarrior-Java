@@ -22,17 +22,16 @@ import static platformer.physics.CollisionDetector.isSolid;
 public class RoricAngledArrow extends Projectile {
 
     private static final int TRAIL_COUNT = 8;
-    private static final double DEFAULT_GRAVITY = 0.008 * SCALE;
+    private static final double AERIAL_SPEED_BOOST = 1.32;
 
     private final BufferedImage image;
     private final Direction creatorDirection;
     private final boolean spawnsTrapOnImpact;
     private final boolean sniperShot;
-    private final double gravity;
 
     private double centerX, centerY;
-    private double vx, vy;
-    private double currentAngle;
+    private final double vx, vy;
+    private final double currentAngle;
 
     private final double[] trailX = new double[TRAIL_COUNT];
     private final double[] trailY = new double[TRAIL_COUNT];
@@ -49,11 +48,10 @@ public class RoricAngledArrow extends Projectile {
         this.spawnsTrapOnImpact = spawnsTrap;
         this.creatorDirection = creatorDirection;
         this.sniperShot = speedMultiplier > 1.2;
-        this.gravity = sniperShot ? 0.0 : DEFAULT_GRAVITY;
         this.centerX = xPos;
         this.centerY = yPos;
         this.currentAngle = angle;
-        double spd = ANGLED_ARROW_SPEED * speedMultiplier;
+        double spd = ANGLED_ARROW_SPEED * (sniperShot ? speedMultiplier : AERIAL_SPEED_BOOST * speedMultiplier);
         this.vx = Math.cos(angle) * spd;
         this.vy = Math.sin(angle) * spd;
         double hbSize = 10.0 * SCALE;
@@ -69,10 +67,8 @@ public class RoricAngledArrow extends Projectile {
         trailHead = (trailHead + 1) % TRAIL_COUNT;
         if (trailCount < TRAIL_COUNT) trailCount++;
 
-        vy += gravity;
         centerX += vx;
         centerY += vy;
-        currentAngle = Math.atan2(vy, vx);
 
         hitBox.x = centerX - hitBox.width * 0.5;
         hitBox.y = centerY - hitBox.height * 0.5;
@@ -98,14 +94,14 @@ public class RoricAngledArrow extends Projectile {
         g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
         Color trailCol = sniperShot ? new Color(175, 255, 120) : (spawnsTrapOnImpact ? new Color(210, 255, 95) : new Color(85, 255, 165));
-        double maxThick = (sniperShot ? 4.0 : 2.8) * SCALE;
+        double maxThick = (sniperShot ? 4.0 : 3.0) * SCALE;
 
         for (int i = 0; i < trailCount - 1; i++) {
             int idxA = (trailHead - 1 - i + TRAIL_COUNT) % TRAIL_COUNT;
             int idxB = (trailHead - 2 - i + TRAIL_COUNT) % TRAIL_COUNT;
             float ratio = 1.0f - ((float) i / TRAIL_COUNT);
             g2d.setStroke(new BasicStroke((float) Math.max(1.2, maxThick * ratio), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g2d.setColor(new Color(trailCol.getRed(), trailCol.getGreen(), trailCol.getBlue(), (int) (ratio * 175)));
+            g2d.setColor(new Color(trailCol.getRed(), trailCol.getGreen(), trailCol.getBlue(), (int) (ratio * 185)));
             g2d.drawLine((int) (trailX[idxA] - xLevelOffset), (int) (trailY[idxA] - yLevelOffset), (int) (trailX[idxB] - xLevelOffset), (int) (trailY[idxB] - yLevelOffset));
         }
 
@@ -115,7 +111,7 @@ public class RoricAngledArrow extends Projectile {
         g2d.rotate(currentAngle);
         g2d.drawImage(image, -ARROW_WID / 2, -ARROW_HEI / 2, ARROW_WID, ARROW_HEI, null);
 
-        int tipR = Math.max(2, scale(sniperShot ? 4.8 : 3.2));
+        int tipR = Math.max(2, scale(sniperShot ? 4.8 : 3.4));
         g2d.setColor(new Color(trailCol.getRed(), trailCol.getGreen(), trailCol.getBlue(), 195));
         g2d.fillOval(ARROW_WID / 2 - tipR, -tipR, tipR * 2, tipR * 2);
         g2d.setColor(new Color(245, 255, 235, 240));

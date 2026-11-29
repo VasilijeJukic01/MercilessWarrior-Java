@@ -27,6 +27,9 @@ public class RoricPhaseManager {
     public static final long PHASE_5_START_TIME = 132 * 1000L;
     public static final long PHASE_6_START_TIME = 162 * 1000L;
 
+    private static final long FINALE_SKYBEAM_INTERVAL_MS = 2800L;
+    private static final long FINALE_INITIAL_GRACE_MS = 2200L;
+
     private RoricShuffleBag phaseOneBag;
     private RoricShuffleBag phaseTwoBag;
     private RoricShuffleBag phaseThreeBag;
@@ -60,7 +63,7 @@ public class RoricPhaseManager {
         this.phaseTwoBag = new RoricShuffleBag(buildAttacks(baseAttacks, RoricState.JUMPING, RoricState.ARROW_STRIKE, RoricState.PHANTOM_BARRAGE, RoricState.SKYFALL_BARRAGE));
         this.phaseThreeBag = new RoricShuffleBag(List.of(RoricState.ARROW_ATTACK));
         this.phaseFourBag = new RoricShuffleBag(List.of(RoricState.CELESTIAL_RAIN));
-        this.phaseFiveBag = new RoricShuffleBag(buildAttacks(baseAttacks, RoricState.PHANTOM_BARRAGE, RoricState.JUMPING));
+        this.phaseFiveBag = new RoricShuffleBag(buildAttacks(baseAttacks, RoricState.ARROW_STRIKE, RoricState.PHANTOM_BARRAGE, RoricState.JUMPING));
     }
 
     /**
@@ -98,30 +101,25 @@ public class RoricPhaseManager {
         long elapsedTime = getFightElapsedMs();
         RoricPhase oldPhase = currentPhase;
 
-        if (elapsedTime >= PHASE_6_START_TIME) {
-            currentPhase = RoricPhase.VICTORY;
-        }
-        else if (elapsedTime >= PHASE_5_START_TIME) {
-            currentPhase = RoricPhase.FINALE;
-        }
-        else if (elapsedTime >= PHASE_4_START_TIME) {
-            currentPhase = RoricPhase.STORM;
-        }
-        else if (elapsedTime >= PHASE_3_START_TIME) {
-            currentPhase = RoricPhase.BRIDGE;
-        }
-        else if (elapsedTime >= PHASE_2_START_TIME) {
-            currentPhase = RoricPhase.ASSAULT;
-        }
+        if (elapsedTime >= PHASE_6_START_TIME) currentPhase = RoricPhase.VICTORY;
+        else if (elapsedTime >= PHASE_5_START_TIME) currentPhase = RoricPhase.FINALE;
+        else if (elapsedTime >= PHASE_4_START_TIME) currentPhase = RoricPhase.STORM;
+        else if (elapsedTime >= PHASE_3_START_TIME) currentPhase = RoricPhase.BRIDGE;
+        else if (elapsedTime >= PHASE_2_START_TIME) currentPhase = RoricPhase.ASSAULT;
         else currentPhase = RoricPhase.INTRO;
 
         if (oldPhase != currentPhase) {
             phaseStartMs = elapsedTime;
+            if (currentPhase == RoricPhase.FINALE) {
+                lastSkybeamSpawnMs = elapsedTime - (FINALE_SKYBEAM_INTERVAL_MS - FINALE_INITIAL_GRACE_MS);
+            }
             EventBus.getInstance().publish(new RoricPhaseChangeEvent(currentPhase));
         }
 
         if (currentPhase == RoricPhase.FINALE) {
-            if (elapsedTime - lastSkybeamSpawnMs >= 1750) {
+            RoricState st = roric.getState();
+            boolean suppressSkybeam = roric.isInCombatSequence() || st == RoricState.ARROW_RAIN || st == RoricState.PHANTOM_BARRAGE;
+            if (!suppressSkybeam && elapsedTime - lastSkybeamSpawnMs >= FINALE_SKYBEAM_INTERVAL_MS) {
                 if (roric.getSpellManager() != null) {
                     roric.getSpellManager().spawnSkyBeam();
                 }
@@ -153,10 +151,7 @@ public class RoricPhaseManager {
      * @return true if a trap should be spawned, false otherwise.
      */
     public boolean shouldAerialAttackDropTrap() {
-        if (currentPhase == RoricPhase.ASSAULT) {
-            return random.nextBoolean();
-        }
-        else if (currentPhase == RoricPhase.FINALE) {
+        if (currentPhase == RoricPhase.ASSAULT || currentPhase == RoricPhase.FINALE) {
             return random.nextBoolean();
         }
         return false;
@@ -167,16 +162,16 @@ public class RoricPhaseManager {
     }
 
     public double getCooldownModifier() {
-        if (currentPhase == RoricPhase.FINALE) return 0.50;
-        if (currentPhase == RoricPhase.ASSAULT) return 0.38;
-        return 0.44;
+        if (currentPhase == RoricPhase.FINALE) return 0.72;
+        if (currentPhase == RoricPhase.ASSAULT) return 0.58;
+        return 0.68;
     }
 
     public double getAnimationSpeedModifier() {
-        if (currentPhase == RoricPhase.FINALE) return 0.80;
-        if (currentPhase == RoricPhase.ASSAULT) return 0.76;
+        if (currentPhase == RoricPhase.FINALE) return 0.84;
+        if (currentPhase == RoricPhase.ASSAULT) return 0.78;
         if (currentPhase == RoricPhase.BRIDGE) return 0.78;
-        return 0.82;
+        return 0.84;
     }
 
     public double getArrowSpeedMultiplier() {

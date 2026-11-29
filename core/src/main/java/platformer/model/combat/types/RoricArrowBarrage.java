@@ -152,6 +152,7 @@ public class RoricArrowBarrage implements CombatSequence {
             context.getGameState().getStateController().resetKeys();
         }
 
+        roric.setInCombatSequence(true);
         roric.getAttackHandler().interruptAndIdle();
         roric.setVisible(true);
         roric.setInAir(true);
@@ -574,6 +575,7 @@ public class RoricArrowBarrage implements CombatSequence {
         if (roric != null) {
             roric.getHitBox().y = arenaFloorY - roric.getHitBox().height - 1;
             roric.setInAir(false);
+            roric.setInCombatSequence(false);
             roric.setAirSpeed(0);
             roric.setXSpeed(0);
             roric.setState(RoricState.IDLE);
@@ -827,6 +829,7 @@ public class RoricArrowBarrage implements CombatSequence {
             context.getScreenEffectsManager().setLetterboxActive(false);
             context.getLightManager().releaseAmbientDarkness();
         }
+        if (roric != null) roric.setInCombatSequence(false);
         this.state = State.INACTIVE;
         this.roric = null;
         this.cooldownTicks = 0;

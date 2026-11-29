@@ -59,11 +59,18 @@ public class RoricAttackHandler {
     private int lastStormStage = 1;
     private static final int CELESTIAL_RAIN_DURATION = 5600;
 
-    // Attack Variation State
-    private static final double BLADE_STRIKE_TELEPORT_COOLDOWN = 3.8;
+    // 3-Step Shadow-Step Feint & Dash-Slash state
+    private int strikePhase = 0;
+    private int strikeVariant = 0;
+    private double diveStartX, diveStartY, diveTargetX, diveTargetY;
+    private int strikePhaseTick = 0;
+    private int strikeSide = 1;
+    private double strikeDashTargetX = 0;
+    private boolean bladeStrikeSoundPlayed = false;
+    private boolean finaleBlitzTrigger = false;
+
     private boolean beamChargeEventPublished = false;
     private boolean beamFiredThisAttack = false;
-    private boolean bladeStrikeSoundPlayed = false;
     private boolean introTetherTrigger = false;
     private boolean assaultBarrageTrigger = false;
 
@@ -130,11 +137,16 @@ public class RoricAttackHandler {
             EventBus.getInstance().publish(new RoricBarrageRequestedEvent(roric, true));
             return;
         }
+        if (!finaleBlitzTrigger && phaseManager.getCurrentPhase() == RoricPhaseManager.RoricPhase.FINALE && phaseManager.getFightElapsedMs() >= 145000L && roric.getState() == RoricState.IDLE && !roric.isInAir()) {
+            finaleBlitzTrigger = true;
+            EventBus.getInstance().publish(new RoricBarrageRequestedEvent(roric, RoricBarrageRequestedEvent.Mode.FINALE_BLITZ));
+            return;
+        }
 
         switch (roric.getState()) {
             case IDLE -> handleIdleState(levelData);
             case JUMPING -> handleJumpingState();
-            case ARROW_STRIKE -> handleBladeStrikeAttack(player);
+            case ARROW_STRIKE -> handleBladeStrikeAttack(levelData, player);
             case AERIAL_ATTACK -> {
                 if (!roric.isInAir()) {
                     finishAnimation();
@@ -189,15 +201,7 @@ public class RoricAttackHandler {
                 roric.setState(RoricState.PHANTOM_BARRAGE);
                 roric.setEnemyAction(Anim.BLOCK);
             }
-            case ARROW_STRIKE -> {
-                teleportCloseToPlayer(levelData, player, 1.3);
-                targetPlayer(player);
-                roric.setState(RoricState.ARROW_STRIKE);
-                roric.setAttackCooldown(BLADE_STRIKE_TELEPORT_COOLDOWN * phaseManager.getCooldownModifier());
-                roric.setEnemyAction(Anim.IDLE);
-                roric.setAttackCheck(false);
-                bladeStrikeSoundPlayed = false;
-            }
+            case ARROW_STRIKE -> startShadowStepBladeStrike(levelData, player);
             case ARROW_ATTACK -> repositionForRangedAttack(RoricState.ARROW_ATTACK, levelData, player);
             case SKYFALL_BARRAGE -> {
                 roric.setState(RoricState.SKYFALL_BARRAGE);
@@ -208,10 +212,228 @@ public class RoricAttackHandler {
         }
     }
 
-    /**
-     * Handles Roric's jumping state. If he has sufficient air speed, he transitions to the AERIAL_ATTACK state.
-     * This is where he can perform aerial maneuvers and attacks.
-     */
+    private void startShadowStepBladeStrike(int[][] levelData, Player player) {
+        this.strikeSide = random.nextBoolean() ? 1 : -1;
+        this.strikeVariant = random.nextBoolean() ? 0 : 1;
+        this.strikePhase = 0;
+        this.strikePhaseTick = 0;
+        this.bladeStrikeSoundPlayed = false;
+        roric.setState(RoricState.ARROW_STRIKE);
+        roric.setAttackCheck(false);
+        teleportToAmbushSide(levelData, player, strikeVariant == 0 ? 6.2 : 5.2);
+        roric.setEnemyAction(Anim.IDLE);
+    }
+
+    private void teleportToAmbushSide(int[][] levelData, Player player, double distTiles) {
+        double minX = 2.8 * TILES_SIZE;
+        double maxX = (levelData.length - 4.0) * TILES_SIZE;
+        double pX = player.getHitBox().x;
+        double desired = pX + (strikeSide * distTiles * TILES_SIZE);
+        double targetX;
+        if (desired >= minX && desired <= maxX) targetX = desired;
+        else {
+            strikeSide = -strikeSide;
+            double alt = pX + (strikeSide * distTiles * TILES_SIZE);
+            targetX = Math.max(minX, Math.min(maxX, alt));
+        }
+
+        double groundY = getGroundY(targetX, 4.0 * TILES_SIZE, levelData);
+        double floorY = groundY - roric.getHitBox().height - 1;
+        performTeleport(targetX, floorY);
+        roric.setInAir(false);
+        roric.setAirSpeed(0);
+        roric.setXSpeed(0);
+        targetPlayer(player);
+    }
+
+    private void handleBladeStrikeAttack(int[][] levelData, Player player) {
+        if (player == null || levelData == null) return;
+        if (strikeVariant == 1 && strikePhase < 4) {
+            handleCrossThroughSkyDrop(levelData, player);
+            return;
+        }
+
+        switch (strikePhase) {
+            case 0 -> {
+                strikePhaseTick++;
+                targetPlayer(player);
+                if (strikePhaseTick >= 20) {
+                    strikePhase = 1;
+                    strikePhaseTick = 0;
+                    double dirToPlayer = (player.getHitBox().getCenterX() >= roric.getHitBox().getCenterX()) ? 1.0 : -1.0;
+                    double stopX = player.getHitBox().x - dirToPlayer * (2.6 * TILES_SIZE);
+                    double cand = roric.getHitBox().x + dirToPlayer * (3.0 * TILES_SIZE);
+                    strikeDashTargetX = (dirToPlayer > 0) ? Math.min(cand, stopX) : Math.max(cand, stopX);
+                    roric.setEnemyAction(Anim.RUN);
+                }
+            }
+            case 1 -> {
+                if (stepFeintDash(levelData, 4.4 * SCALE, 26)) {
+                    strikeSide = -strikeSide;
+                    teleportToAmbushSide(levelData, player, 4.2);
+                    roric.setEnemyAction(Anim.IDLE);
+                    strikePhase = 2;
+                    strikePhaseTick = 0;
+                }
+            }
+            case 2 -> {
+                strikePhaseTick++;
+                targetPlayer(player);
+                if (strikePhaseTick >= 20) {
+                    strikePhase = 3;
+                    strikePhaseTick = 0;
+                    double dirToPlayer = (player.getHitBox().getCenterX() >= roric.getHitBox().getCenterX()) ? 1.0 : -1.0;
+                    double stopX = player.getHitBox().x - dirToPlayer * (2.1 * TILES_SIZE);
+                    double cand = roric.getHitBox().x + dirToPlayer * (2.0 * TILES_SIZE);
+                    strikeDashTargetX = (dirToPlayer > 0) ? Math.min(cand, stopX) : Math.max(cand, stopX);
+                    roric.setEnemyAction(Anim.RUN);
+                }
+            }
+            case 3 -> {
+                if (stepFeintDash(levelData, 4.8 * SCALE, 22)) {
+                    strikeSide = -strikeSide;
+                    teleportToAmbushSide(levelData, player, 2.5);
+                    roric.setEnemyAction(Anim.IDLE);
+                    strikePhase = 4;
+                    strikePhaseTick = 0;
+                }
+            }
+            case 4 -> {
+                strikePhaseTick++;
+                targetPlayer(player);
+                if (strikePhaseTick >= 34) {
+                    strikePhase = 5;
+                    strikePhaseTick = 0;
+                    targetPlayer(player);
+                    roric.setEnemyAction(Anim.ATTACK_1);
+                    roric.setAttackCheck(false);
+                    bladeStrikeSoundPlayed = false;
+                }
+            }
+            case 5 -> {
+                if (roric.getAnimIndex() >= 1 && roric.getAnimIndex() <= 5 && !roric.isAttackCheck()) {
+                    if (roric.tryParryIntoBarrage(player)) return;
+                }
+                if (roric.getAnimIndex() >= 3 && roric.getAnimIndex() <= 5) {
+                    double dirSign = (roric.getDirection() == Direction.RIGHT) ? 1.0 : -1.0;
+                    double step = dirSign * (1.35 * SCALE);
+                    double minGap = (roric.getHitBox().width + player.getHitBox().width) * 0.5 + (6.0 * SCALE);
+                    double dist = Math.abs(player.getHitBox().getCenterX() - roric.getHitBox().getCenterX());
+                    if (dist > minGap && canMoveHere(roric.getHitBox().x + step, roric.getHitBox().y, roric.getHitBox().width, roric.getHitBox().height, levelData)) {
+                        roric.getHitBox().x += step;
+                    }
+                }
+                if (roric.getAnimIndex() == 5 && !bladeStrikeSoundPlayed) {
+                    bladeStrikeSoundPlayed = true;
+                    roric.getAudioHandler().playBladeStrike();
+                }
+                if (roric.getAnimIndex() >= 5 && roric.getAnimIndex() <= 8 && !roric.isAttackCheck()) {
+                    roric.checkEntityHit(roric.getAttackBox(), player);
+                    roric.setAttackCheck(true);
+                }
+            }
+            default -> {}
+        }
+    }
+
+    private void handleCrossThroughSkyDrop(int[][] levelData, Player player) {
+        double minX = 2.8 * TILES_SIZE;
+        double maxX = (levelData.length - 4.0) * TILES_SIZE;
+        switch (strikePhase) {
+            case 0 -> {
+                strikePhaseTick++;
+                targetPlayer(player);
+                if (strikePhaseTick >= 20) {
+                    strikePhase = 1;
+                    strikePhaseTick = 0;
+                    double pastX = player.getHitBox().x - (strikeSide * 3.8 * TILES_SIZE);
+                    strikeDashTargetX = Math.max(minX, Math.min(maxX, pastX));
+                    roric.setEnemyAction(Anim.RUN);
+                }
+            }
+            case 1 -> {
+                if (stepFeintDash(levelData, 5.4 * SCALE, 34)) {
+                    double floorY = getGroundY(player.getHitBox().getCenterX(), 4.0 * TILES_SIZE, levelData) - roric.getHitBox().height - 1;
+                    double skyX = Math.max(minX, Math.min(maxX, player.getHitBox().x + strikeSide * (1.2 * TILES_SIZE)));
+                    double skyY = Math.max(TILES_SIZE * 2.5, floorY - (4.0 * TILES_SIZE));
+                    performTeleport(skyX, skyY);
+                    isFloating = true;
+                    roric.setInAir(true);
+                    roric.setAirSpeed(0);
+                    roric.setXSpeed(0);
+                    targetPlayer(player);
+                    roric.setCinematicPose(Anim.JUMP_FALL, 5, roric.getDirection(), true);
+                    strikePhase = 2;
+                    strikePhaseTick = 0;
+                }
+            }
+            case 2 -> {
+                strikePhaseTick++;
+                targetPlayer(player);
+                if (strikePhaseTick % 4 == 0) {
+                    EventBus.getInstance().publish(new RoricEffectEvent(roric, RoricEffectEvent.RoricEffectType.REPOSITIONING));
+                }
+                if (strikePhaseTick >= 24) {
+                    double floorY = getGroundY(player.getHitBox().getCenterX(), 4.0 * TILES_SIZE, levelData) - roric.getHitBox().height - 1;
+                    double landCand = player.getHitBox().x + (strikeSide * 2.5 * TILES_SIZE);
+                    if (landCand < minX || landCand > maxX) {
+                        landCand = Math.max(minX, Math.min(maxX, player.getHitBox().x - (strikeSide * 2.5 * TILES_SIZE)));
+                    }
+                    diveStartX = roric.getHitBox().x;
+                    diveStartY = roric.getHitBox().y;
+                    diveTargetX = landCand;
+                    diveTargetY = floorY;
+                    roric.setCinematicPose(Anim.JUMP_FALL, 11, roric.getDirection(), true);
+                    strikePhase = 3;
+                    strikePhaseTick = 0;
+                }
+            }
+            case 3 -> {
+                strikePhaseTick++;
+                double t = Math.min(1.0, strikePhaseTick / 16.0);
+                double eased = t * t;
+                roric.getHitBox().x = diveStartX + (diveTargetX - diveStartX) * t;
+                roric.getHitBox().y = diveStartY + (diveTargetY - diveStartY) * eased;
+                if (strikePhaseTick % 2 == 0) {
+                    EventBus.getInstance().publish(new RoricEffectEvent(roric, RoricEffectEvent.RoricEffectType.REPOSITIONING));
+                }
+                if (strikePhaseTick >= 16) {
+                    isFloating = false;
+                    roric.setInAir(false);
+                    roric.setAirSpeed(0);
+                    roric.setXSpeed(0);
+                    EventBus.getInstance().publish(new RoricEffectEvent(roric, RoricEffectEvent.RoricEffectType.LAND));
+                    roric.setEnemyAction(Anim.IDLE);
+                    targetPlayer(player);
+                    strikePhase = 4;
+                    strikePhaseTick = 0;
+                }
+            }
+            default -> {}
+        }
+    }
+
+    private boolean stepFeintDash(int[][] levelData, double speed, int maxTicks) {
+        strikePhaseTick++;
+        if (strikePhaseTick % 3 == 0) {
+            EventBus.getInstance().publish(new RoricEffectEvent(roric, RoricEffectEvent.RoricEffectType.REPOSITIONING));
+        }
+
+        double diff = strikeDashTargetX - roric.getHitBox().x;
+        if (Math.abs(diff) <= speed || strikePhaseTick >= maxTicks) {
+            if (canMoveHere(strikeDashTargetX, roric.getHitBox().y, roric.getHitBox().width, roric.getHitBox().height, levelData)) {
+                roric.getHitBox().x = strikeDashTargetX;
+            }
+            return true;
+        }
+        double step = Math.signum(diff) * speed;
+        if (canMoveHere(roric.getHitBox().x + step, roric.getHitBox().y, roric.getHitBox().width, roric.getHitBox().height, levelData)) {
+            roric.getHitBox().x += step;
+            return false;
+        }
+        return true;
+    }
+
     private void handleJumpingState() {
         if (queuedActionAfterJump == null) {
             if (roric.getAirSpeed() >= 0 && !isFloating && !aerialAttackPerformedThisJump) {
@@ -221,36 +443,6 @@ public class RoricAttackHandler {
                 roric.setState(RoricState.AERIAL_ATTACK);
                 aerialAttackPerformedThisJump = true;
             }
-        }
-    }
-
-    /**
-     * Handles the logic for the Blade Strike attack. The attack hitbox becomes active only during
-     * specific animation frames (5 through 8) to synchronize with the visual sword swing.
-     * The `attackCheck` flag ensures damage is applied only once per swing.
-     *
-     * @param player The player entity to check for hits.
-     */
-    private void handleBladeStrikeAttack(Player player) {
-        if (roric.getCooldown()[0] > 0) return;
-        if (roric.getEnemyAction() != Anim.ATTACK_1) {
-            targetPlayer(player);
-            roric.setEnemyAction(Anim.ATTACK_1);
-            roric.setAttackCheck(false);
-            bladeStrikeSoundPlayed = false;
-        }
-        if (roric.getAnimIndex() >= 1 && roric.getAnimIndex() <= 6 && !roric.isAttackCheck()) {
-            if (roric.tryParryIntoBarrage(player)) {
-                return;
-            }
-        }
-        if (roric.getAnimIndex() == 5 && !bladeStrikeSoundPlayed) {
-            bladeStrikeSoundPlayed = true;
-            roric.getAudioHandler().playBladeStrike();
-        }
-        if (roric.getAnimIndex() >= 5 && roric.getAnimIndex() <= 8 && !roric.isAttackCheck()) {
-            roric.checkEntityHit(roric.getAttackBox(), player);
-            roric.setAttackCheck(true);
         }
     }
 
@@ -270,12 +462,12 @@ public class RoricAttackHandler {
                 boolean dropTrap = phaseManager.shouldAerialAttackDropTrap();
                 RoricPhaseManager.RoricPhase phase = phaseManager.getCurrentPhase();
 
-                if (spellManager != null && (phase == RoricPhaseManager.RoricPhase.ASSAULT || phase == RoricPhaseManager.RoricPhase.FINALE) && random.nextDouble() < 0.35) {
+                if (spellManager != null && phase == RoricPhaseManager.RoricPhase.ASSAULT && random.nextDouble() < 0.35) {
                     roric.getAudioHandler().playBeamFire();
                     EventBus.getInstance().publish(new RoricTeleportEvent(new Point((int) roric.getHitBox().getCenterX(), (int) roric.getHitBox().getCenterY()), false));
                     roric.setVisible(false);
                     isFloating = false;
-                    twinOrbVanishTimer = 235;
+                    twinOrbVanishTimer = 265;
                     spellManager.activateSweepingRoricBeam();
                 }
                 else if (phase == RoricPhaseManager.RoricPhase.FINALE || phase == RoricPhaseManager.RoricPhase.ASSAULT || random.nextDouble() < 0.55) {
@@ -359,15 +551,16 @@ public class RoricAttackHandler {
      */
     private void handleRepositioning(Player player) {
         boolean finishedReposition = false;
+        double speed = (phaseManager.getCurrentPhase() == RoricPhaseManager.RoricPhase.FINALE) ? (REPOSITION_SPEED * 1.65) : REPOSITION_SPEED;
         if (isRepositioning) {
             EventBus.getInstance().publish(new RoricEffectEvent(roric, RoricEffectEvent.RoricEffectType.REPOSITIONING));
         }
         if (roric.getHitBox().x < repositionTargetX) {
-            roric.getHitBox().x += REPOSITION_SPEED;
+            roric.getHitBox().x += speed;
             if (roric.getHitBox().x >= repositionTargetX) finishedReposition = true;
         }
         else {
-            roric.getHitBox().x -= REPOSITION_SPEED;
+            roric.getHitBox().x -= speed;
             if (roric.getHitBox().x <= repositionTargetX) finishedReposition = true;
         }
 
@@ -384,7 +577,7 @@ public class RoricAttackHandler {
      */
     private void handleArrowAttack() {
         if (roric.getAnimIndex() == 9 && !roric.isAttackCheck()) {
-            RoricArrow.Mode mode = (random.nextDouble() < 0.45) ? RoricArrow.Mode.RICOCHET : RoricArrow.Mode.STANDARD;
+            RoricArrow.Mode mode = (random.nextDouble() < 0.45) ? RoricArrow.Mode.SURGE : RoricArrow.Mode.STANDARD;
             roric.getAudioHandler().playArrowShot();
             ProjectileFactory.createRoricArrow(roric, phaseManager.getArrowSpeedMultiplier(), mode);
             roric.setAttackCheck(true);
@@ -421,34 +614,36 @@ public class RoricAttackHandler {
             if (player == null) return;
 
             double arenaW = levelData.length * TILES_SIZE;
-            double groundY = getGroundY(arenaW / 2.0, 4.0 * TILES_SIZE, levelData);
-            double leftSideX = 2.8 * TILES_SIZE;
-            double rightSideX = (levelData.length - 4.4) * TILES_SIZE;
-            int spawnY = (int) (groundY - TILES_SIZE * 2);
+            double groundY = getGroundY(arenaW * 0.5, 4.0 * TILES_SIZE, levelData);
+            double skyY = Math.max(TILES_SIZE * 2.5, groundY - (4.8 * TILES_SIZE));
+            double leftSkyX = 4.6 * TILES_SIZE;
+            double rightSkyX = (levelData.length - 6.0) * TILES_SIZE;
 
-            boolean spawnTwinFlank = (phaseManager.getCurrentPhase() == RoricPhaseManager.RoricPhase.FINALE) && random.nextDouble() < 0.45;
+            boolean isFinale = (phaseManager.getCurrentPhase() == RoricPhaseManager.RoricPhase.FINALE);
             roric.getAudioHandler().playCloneSummon();
 
-            if (spawnTwinFlank) {
+            if (isFinale) {
                 teleportToSide();
                 targetPlayer(player);
-                EventBus.getInstance().publish(new RoricCloneEvent(new Point((int) leftSideX, (int) roric.getHitBox().getCenterY())));
-                EventBus.getInstance().publish(new RoricCloneEvent(new Point((int) rightSideX, (int) roric.getHitBox().getCenterY())));
-                enemyManager.spawnRoricClone((int) leftSideX, spawnY);
-                enemyManager.spawnRoricClone((int) rightSideX, spawnY);
+                EventBus.getInstance().publish(new RoricCloneEvent(new Point((int) leftSkyX, (int) skyY)));
+                EventBus.getInstance().publish(new RoricCloneEvent(new Point((int) rightSkyX, (int) skyY)));
+                enemyManager.spawnRoricSniperClone((int) leftSkyX, (int) skyY);
+                enemyManager.spawnRoricSniperClone((int) rightSkyX, (int) skyY);
+                roric.setState(RoricState.COOLDOWN);
+                roric.setEnemyAction(Anim.IDLE);
+                roric.setAttackCooldown(13.5);
             }
             else {
-                boolean roricGoesRight = player.getHitBox().getCenterX() < arenaW / 2.0;
-                int spawnX = roricGoesRight ? (int) leftSideX : (int) rightSideX;
+                boolean spawnLeft = player.getHitBox().getCenterX() >= arenaW * 0.5;
+                int spawnX = (int) (spawnLeft ? leftSkyX : rightSkyX);
                 teleportToSide();
                 targetPlayer(player);
-                EventBus.getInstance().publish(new RoricCloneEvent(new Point(spawnX, (int) roric.getHitBox().getCenterY())));
-                enemyManager.spawnRoricClone(spawnX, spawnY);
+                EventBus.getInstance().publish(new RoricCloneEvent(new Point(spawnX, (int) skyY)));
+                enemyManager.spawnRoricSniperClone(spawnX, (int) skyY);
+                roric.setState(RoricState.COOLDOWN);
+                roric.setEnemyAction(Anim.IDLE);
+                roric.setAttackCooldown(12.0);
             }
-
-            roric.setState(RoricState.JUMPING);
-            roric.jump(levelData);
-            roric.setAttackCooldown(15 * phaseManager.getCooldownModifier());
         }
     }
 
@@ -528,7 +723,7 @@ public class RoricAttackHandler {
     }
 
     private void updateVerticalSkyDropStage() {
-        if (volleyTimer != 15 && volleyTimer % 215 != 0) return;
+        if (volleyTimer != 15 && volleyTimer % 225 != 0) return;
 
         int[][] lvlData = roric.getLevelDataForAI();
         if (lvlData == null) return;
@@ -546,7 +741,7 @@ public class RoricAttackHandler {
         int playerTile = (player != null) ? (int) Math.round(player.getHitBox().getCenterX() / TILES_SIZE) : midTile;
 
         int safeMin = 4;
-        int safeMax = maxTile - 4;
+        int safeMax = maxTile - 5;
         int offsetTiles = 3 + random.nextInt(2);
         int dir;
         if (playerTile - offsetTiles < safeMin) dir = 1;
@@ -554,21 +749,20 @@ public class RoricAttackHandler {
         else dir = random.nextBoolean() ? 1 : -1;
 
         int primaryGapCenter = Math.max(safeMin, Math.min(safeMax, playerTile + (dir * offsetTiles)));
-
         int secondaryGapCenter = (primaryGapCenter < midTile) ? Math.min(safeMax, primaryGapCenter + 8 + random.nextInt(3)) : Math.max(safeMin, primaryGapCenter - 8 - random.nextInt(3));
 
-        double dropSpeed = 2.85 * SCALE;
+        double dropSpeed = 2.60 * SCALE;
         for (int tx = minTile; tx <= maxTile; tx++) {
-            if (Math.abs(tx - primaryGapCenter) <= 1) {
+            if (tx >= primaryGapCenter - 1 && tx <= primaryGapCenter + 2) {
                 if (tx == primaryGapCenter && volleyNumber % 2 == 1) {
-                    int goldX = tx * TILES_SIZE + (TILES_SIZE / 2);
+                    int goldX = tx * TILES_SIZE + TILES_SIZE;
                     ProjectileFactory.createCelestialGoldenSkyDropOrb(goldX, baseSkyY, floorY, dropSpeed * 0.85);
                 }
                 continue;
             }
-            if (Math.abs(tx - secondaryGapCenter) <= 1 && Math.abs(tx - playerTile) > 1) continue;
+            if (tx >= secondaryGapCenter - 1 && tx <= secondaryGapCenter + 2 && Math.abs(tx - playerTile) > 1) continue;
 
-            int jitterY = random.nextInt((int) (12 * SCALE));
+            int jitterY = random.nextInt((int) (10 * SCALE));
             int orbX = tx * TILES_SIZE + (TILES_SIZE / 2);
             ProjectileFactory.createCelestialSkyDropOrb(orbX, baseSkyY + jitterY, floorY, dropSpeed);
         }
@@ -576,7 +770,7 @@ public class RoricAttackHandler {
     }
 
     private void updateHorizontalSideWallStage() {
-        if (volleyTimer != 15 && volleyTimer % 215 != 0) return;
+        if (volleyTimer != 15 && volleyTimer % 195 != 0) return;
 
         int[][] lvlData = roric.getLevelDataForAI();
         if (lvlData == null) return;
@@ -586,35 +780,54 @@ public class RoricAttackHandler {
         double floorY = getGroundY(centerX, 5.0 * TILES_SIZE, lvlData);
         int leftX = (int) (0.5 * TILES_SIZE);
         int rightX = (int) ((lvlData.length - 0.5) * TILES_SIZE);
-        double fastVx = 2.35 * SCALE;
+        double fastVx = 2.30 * SCALE;
 
-        int pattern = volleyNumber % 3;
+        int pattern = volleyNumber % 6;
         boolean fromLeft = (volleyNumber % 2 == 0);
         int startX = fromLeft ? leftX : rightX;
-        double vx = fromLeft ? fastVx : -fastVx;
+        int dirSign = fromLeft ? 1 : -1;
+        double vx = dirSign * fastVx;
 
-        if (pattern == 0) {
-            for (int i = 0; i < 3; i++) {
-                int y = (int) (floorY - (12 + i * 20) * SCALE);
-                ProjectileFactory.createCelestialSideWallOrb(leftX, y, fastVx * 0.90);
-                ProjectileFactory.createCelestialSideWallOrb(rightX, y, -fastVx * 0.72);
+        switch (pattern) {
+            case 0 -> {
+                for (int i = 0; i < 2; i++) {
+                    int y = (int) (floorY - (12 + i * 20) * SCALE);
+                    ProjectileFactory.createCelestialSideWallOrb(startX, y, vx * 0.95);
+                }
             }
-        }
-        else if (pattern == 1) {
-            for (int i = 0; i < 6; i++) {
-                int y = (int) (floorY - (12 + i * 22) * SCALE);
-                ProjectileFactory.createCelestialDashWallOrb(startX, y, vx * 0.92);
+            case 1 -> {
+                for (int i = 0; i < 6; i++) {
+                    int y = (int) (floorY - (12 + i * 22) * SCALE);
+                    ProjectileFactory.createCelestialDashWallOrb(startX, y, vx * 0.90);
+                }
             }
-        }
-        else {
-            for (int i = 0; i < 4; i++) {
-                int yHigh = (int) (floorY - (62 + i * 20) * SCALE);
-                ProjectileFactory.createCelestialSideWallOrb(startX, yHigh, vx);
+            case 2 -> {
+                for (int i = 0; i < 4; i++) {
+                    int yHigh = (int) (floorY - (62 + i * 20) * SCALE);
+                    ProjectileFactory.createCelestialSideWallOrb(startX, yHigh, vx);
+                }
+                int trailX = startX - dirSign * (int) (4.5 * TILES_SIZE);
+                ProjectileFactory.createCelestialSideWallOrb(trailX, (int) (floorY - 12 * SCALE), vx);
             }
-            int oppX = fromLeft ? rightX : leftX;
-            double oppVx = fromLeft ? -fastVx * 0.82 : fastVx * 0.82;
-            ProjectileFactory.createCelestialSideWallOrb(oppX, (int) (floorY - 12 * SCALE), oppVx);
-            ProjectileFactory.createCelestialSideWallOrb(oppX, (int) (floorY - 30 * SCALE), oppVx);
+            case 3 -> {
+                for (int i = 0; i < 3; i++) {
+                    int y = (int) (floorY - (12 + i * 20) * SCALE);
+                    ProjectileFactory.createCelestialSideWallOrb(startX, y, vx * 0.88);
+                }
+            }
+            case 4 -> {
+                ProjectileFactory.createCelestialSideWallOrb(startX, (int) (floorY - 12 * SCALE), vx * 0.85);
+                ProjectileFactory.createCelestialSideWallOrb(startX, (int) (floorY - 30 * SCALE), vx * 0.85);
+                ProjectileFactory.createCelestialSideWallOrb(startX, (int) (floorY - 96 * SCALE), vx * 0.85);
+                ProjectileFactory.createCelestialSideWallOrb(startX, (int) (floorY - 116 * SCALE), vx * 0.85);
+            }
+            default -> {
+                int[] heights = {12, 32, 54, 76};
+                for (int i = 0; i < heights.length; i++) {
+                    int ox = startX - dirSign * (int) (i * 1.45 * TILES_SIZE);
+                    ProjectileFactory.createCelestialSideWallOrb(ox, (int) (floorY - heights[i] * SCALE), vx * 0.92);
+                }
+            }
         }
         volleyNumber++;
     }
@@ -825,6 +1038,11 @@ public class RoricAttackHandler {
             return;
         }
 
+        if (roric.getState() == RoricState.ARROW_STRIKE && strikePhase < 5) {
+            roric.setAnimIndex(0);
+            return;
+        }
+
         if (roric.getState() == RoricState.ARROW_RAIN) {
             SpellManager spellManager = roric.getSpellManager();
             if (spellManager != null) {
@@ -970,6 +1188,8 @@ public class RoricAttackHandler {
         isRepositioning = false;
         bridgeHovering = false;
         bridgeVanishTimer = 0;
+        strikePhase = 0;
+        strikePhaseTick = 0;
         roric.setSniperTelegraph(false, 0.0, 0.0f);
         roric.setAttackCheck(false);
         skyfallBeamCount = 0;
@@ -989,7 +1209,7 @@ public class RoricAttackHandler {
                 roric.setInAir(false);
                 roric.setAirSpeed(0);
             }
-            roric.setAttackCooldown(2.0);
+            roric.setAttackCooldown(8.0);
         }
         else roric.setAttackCooldown(0);
         roric.setVisible(true);
@@ -1027,6 +1247,10 @@ public class RoricAttackHandler {
         volleyTimer = 0;
         volleyNumber = 0;
         twinOrbVanishTimer = 0;
+        strikePhase = 0;
+        strikePhaseTick = 0;
+        finaleBlitzTrigger = false;
+        strikeVariant = random.nextBoolean() ? 0 : 1;
         bladeStrikeSoundPlayed = false;
         assaultBarrageTrigger = false;
         introTetherTrigger = false;

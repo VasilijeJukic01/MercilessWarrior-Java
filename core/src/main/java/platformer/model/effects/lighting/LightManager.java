@@ -631,6 +631,7 @@ public class LightManager {
     }
 
     private void renderEnemyLights(Graphics2D g2d, int xLevelOffset, int yLevelOffset) {
+        if (context.getGameState() != null && context.getGameState().isDarkPhase()) return;
         for (Enemy enemy : context.getEnemyManager().getAllEnemies()) {
             if (enemy.isAlive() && enemy.isVisible()) drawLightSource(g2d, enemyLightTexture, enemy.getHitBox(), xLevelOffset, yLevelOffset);
         }

@@ -2,12 +2,12 @@ package platformer.model.projectiles.types;
 
 import platformer.animation.SpriteManager;
 import platformer.audio.Audio;
+import platformer.audio.types.Sound;
 import platformer.model.entities.Direction;
 import platformer.model.entities.player.Player;
 import platformer.model.gameObjects.ObjectManager;
 import platformer.model.projectiles.PRType;
 import platformer.model.projectiles.Projectile;
-import platformer.physics.CollisionDetector;
 
 import java.awt.*;
 import java.awt.geom.Rectangle2D;
@@ -16,40 +16,40 @@ import java.awt.image.BufferedImage;
 import static platformer.constants.Constants.*;
 
 /**
- * High-visibility spirit arrow fired by Roric.
+ * High-visibility spirit arrow fired by Roric (STANDARD, SNIPER, or accelerating SURGE mode).
  */
 public class RoricArrow extends Projectile {
 
     public enum Mode {
         STANDARD,
         SNIPER,
-        RICOCHET
+        SURGE
     }
 
     private static final int TRAIL_COUNT = 8;
+    private static final int SURGE_CHARGE_TICKS = 16;
 
     private final BufferedImage image;
     private final Mode mode;
-    private final double speed;
-    private Direction travelDirection;
-    private int bouncesRemaining;
+    private final double baseSpeed;
+    private final Direction travelDirection;
+
+    private int ageTicks = 0;
+    private int surgeFlashTick = 0;
+    private double surgeRingX = 0, surgeRingY = 0;
 
     private final double[] trailX = new double[TRAIL_COUNT];
     private final double[] trailY = new double[TRAIL_COUNT];
     private int trailCount = 0;
     private int trailHead = 0;
-    private int bounceFlashTick = 0;
-    private double bounceWorldX = 0;
-    private double bounceWorldY = 0;
 
     public RoricArrow(int xPos, int yPos, Direction direction, double speedMultiplier, Mode mode) {
         super(PRType.RORIC_ARROW, direction);
         this.image = SpriteManager.getInstance().getRoricArrowImage();
         this.mode = mode;
         this.travelDirection = direction;
-        this.bouncesRemaining = (mode == Mode.RICOCHET) ? 1 : 0;
         double modeMult = (mode == Mode.SNIPER) ? 1.25 : 1.0;
-        this.speed = RORIC_ARROW_SPEED * speedMultiplier * modeMult;
+        this.baseSpeed = RORIC_ARROW_SPEED * speedMultiplier * modeMult;
         initHitBox(xPos, yPos);
     }
 
@@ -61,34 +61,27 @@ public class RoricArrow extends Projectile {
     @Override
     public void update(Player player, ObjectManager objectManager, int[][] levelData) {
         if (!alive) return;
-        if (bounceFlashTick > 0) bounceFlashTick--;
+        ageTicks++;
+        if (surgeFlashTick > 0) surgeFlashTick--;
         recordTrail();
 
-        double xDir = (travelDirection == Direction.LEFT) ? -1.0 : 1.0;
-        hitBox.x += xDir * speed;
-
-        if (bouncesRemaining <= 0 || levelData == null) return;
-
-        double levelPixelW = levelData.length * TILES_SIZE;
-        double leftBoundary = TILES_SIZE * 1.2;
-        double rightBoundary = levelPixelW - (TILES_SIZE * 1.2);
-        double lookAheadX = (xDir > 0) ? (hitBox.getMaxX() + speed) : (hitBox.x - speed);
-
-        boolean hitBarrier = (xDir < 0 && lookAheadX <= leftBoundary) || (xDir > 0 && lookAheadX >= rightBoundary) || CollisionDetector.isSolid(lookAheadX, hitBox.getCenterY(), levelData);
-        if (hitBarrier) {
-            bouncesRemaining--;
-            bounceWorldX = (xDir < 0) ? leftBoundary : rightBoundary;
-            bounceWorldY = hitBox.getCenterY();
-            travelDirection = (travelDirection == Direction.LEFT) ? Direction.RIGHT : Direction.LEFT;
-            hitBox.x = (xDir < 0) ? (leftBoundary + 4 * SCALE) : (rightBoundary - hitBox.width - 4 * SCALE);
-            double liftedY = hitBox.y - (18 * SCALE);
-            if (!CollisionDetector.isSolid(hitBox.getCenterX(), liftedY, levelData)) {
-                hitBox.y = liftedY;
+        double activeSpeed = baseSpeed;
+        if (mode == Mode.SURGE) {
+            if (ageTicks < SURGE_CHARGE_TICKS) {
+                activeSpeed = baseSpeed * 0.30;
             }
-            bounceFlashTick = 22;
-            trailCount = 0;
-            Audio.getInstance().getAudioPlayer().playBlockSound("Enemy");
+            else if (ageTicks == SURGE_CHARGE_TICKS) {
+                surgeRingX = hitBox.getCenterX();
+                surgeRingY = hitBox.getCenterY();
+                surgeFlashTick = 18;
+                Audio.getInstance().getAudioPlayer().playSound(Sound.DASH);
+                activeSpeed = baseSpeed * 1.55;
+            }
+            else activeSpeed = baseSpeed * 1.55;
         }
+
+        double xDir = (travelDirection == Direction.LEFT) ? -1.0 : 1.0;
+        hitBox.x += xDir * activeSpeed;
     }
 
     @Override
@@ -120,24 +113,22 @@ public class RoricArrow extends Projectile {
         int tipX = (int) ((travelDirection == Direction.LEFT ? hitBox.x : hitBox.getMaxX()) - xLevelOffset);
         int tipY = (int) (hitBox.getCenterY() - yLevelOffset);
         Color tipColor = getAccentColor();
-        int glowR = scale(mode == Mode.SNIPER ? 6.5 : 4.5);
+        int glowR = scale(mode == Mode.SNIPER || (mode == Mode.SURGE && ageTicks >= SURGE_CHARGE_TICKS) ? 6.5 : 4.5);
         g2d.setColor(new Color(tipColor.getRed(), tipColor.getGreen(), tipColor.getBlue(), 165));
         g2d.fillOval(tipX - glowR, tipY - glowR, glowR * 2, glowR * 2);
         g2d.setColor(new Color(245, 255, 235, 235));
         int coreR = Math.max(2, scale(2.0));
         g2d.fillOval(tipX - coreR, tipY - coreR, coreR * 2, coreR * 2);
 
-        if (bounceFlashTick > 0) {
-            float life = bounceFlashTick / 22.0f;
-            int bx = (int) (bounceWorldX - xLevelOffset);
-            int by = (int) (bounceWorldY - yLevelOffset);
-            int halfH = (int) ((16.0 + (1.0 - life) * 24.0) * SCALE);
+        if (surgeFlashTick > 0) {
+            float life = surgeFlashTick / 18.0f;
+            int rx = (int) (surgeRingX - xLevelOffset);
+            int ry = (int) (surgeRingY - yLevelOffset);
+            int rw = scale(5 + (1.0f - life) * 10);
+            int rh = scale(12 + (1.0f - life) * 20);
             g2d.setColor(new Color(90, 255, 235, (int) (life * 220)));
-            g2d.setStroke(new BasicStroke(3.2f * SCALE * life, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g2d.drawLine(bx, by - halfH, bx, by + halfH);
-            g2d.setColor(new Color(245, 255, 255, (int) (life * 240)));
-            g2d.setStroke(new BasicStroke(1.2f * SCALE));
-            g2d.drawLine(bx, by - halfH / 2, bx, by + halfH / 2);
+            g2d.setStroke(new BasicStroke(2.2f * SCALE * life));
+            g2d.drawOval(rx - rw / 2, ry - rh / 2, rw, rh);
         }
 
         g2d.dispose();
@@ -147,7 +138,7 @@ public class RoricArrow extends Projectile {
     private void renderCometTrail(Graphics2D g2d, int xLevelOffset, int yLevelOffset) {
         if (trailCount < 2) return;
         Color accent = getAccentColor();
-        double maxThick = (mode == Mode.SNIPER ? 4.2 : 2.8) * SCALE;
+        double maxThick = (mode == Mode.SNIPER || mode == Mode.SURGE ? 4.2 : 2.8) * SCALE;
 
         for (int i = 0; i < trailCount - 1; i++) {
             int idxA = (trailHead - 1 - i + TRAIL_COUNT) % TRAIL_COUNT;
@@ -168,7 +159,7 @@ public class RoricArrow extends Projectile {
     private Color getAccentColor() {
         return switch (mode) {
             case SNIPER -> new Color(175, 255, 120);
-            case RICOCHET -> new Color(75, 245, 235);
+            case SURGE -> new Color(75, 245, 235);
             default -> new Color(85, 255, 155);
         };
     }

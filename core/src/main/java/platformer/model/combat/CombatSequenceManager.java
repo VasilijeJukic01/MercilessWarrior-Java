@@ -5,6 +5,7 @@ import platformer.event.events.ClashRequestedEvent;
 import platformer.event.events.roric.RoricBarrageRequestedEvent;
 import platformer.model.combat.types.RoricArrowBarrage;
 import platformer.model.combat.types.RoricGaleTether;
+import platformer.model.combat.types.RoricTempestNova;
 import platformer.model.entities.player.Player;
 import platformer.model.levels.LevelManager;
 
@@ -21,17 +22,20 @@ public class CombatSequenceManager {
     private final ClashManager clashManager = new ClashManager();
     private final RoricArrowBarrage roricArrowBarrage = new RoricArrowBarrage();
     private final RoricGaleTether roricGaleTether = new RoricGaleTether();
+    private final RoricTempestNova roricTempestNova = new RoricTempestNova();
 
     public CombatSequenceManager() {
         register(clashManager);
         register(roricArrowBarrage);
         register(roricGaleTether);
+        register(roricTempestNova);
     }
 
     public void wire(GameContext context) {
         clashManager.wire(context);
         roricArrowBarrage.wire(context);
         roricGaleTether.wire(context);
+        roricTempestNova.wire(context);
     }
 
     public void register(CombatSequence sequence) {
@@ -46,11 +50,10 @@ public class CombatSequenceManager {
 
     public void onRoricBarrageRequested(RoricBarrageRequestedEvent event) {
         if (event == null || event.roric() == null) return;
-        if (event.galeTetherMode()) {
-            roricGaleTether.tryStart(event.roric());
-        }
-        else {
-            roricArrowBarrage.tryStart(event.roric());
+        switch (event.mode()) {
+            case GALE_TETHER -> roricGaleTether.tryStart(event.roric());
+            case FINALE_BLITZ -> roricTempestNova.tryStart(event.roric());
+            default -> roricArrowBarrage.tryStart(event.roric());
         }
     }
 
@@ -61,9 +64,13 @@ public class CombatSequenceManager {
         return false;
     }
 
-    /**
-     * Updates all registered sequences and returns true if an active sequence is controlling the world tick.
-     */
+    public boolean isDashDisabled() {
+        for (CombatSequence seq : sequences) {
+            if (seq.isActive() && seq.disablesPlayerDash()) return true;
+        }
+        return false;
+    }
+
     public boolean updateAndCheckWorldFreeze(Player player, LevelManager levelManager) {
         for (CombatSequence seq : sequences) {
             seq.update();

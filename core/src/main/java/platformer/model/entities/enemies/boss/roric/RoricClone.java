@@ -66,12 +66,12 @@ public class RoricClone extends Roric {
             sniperWaitTicks++;
             aimAtPlayer(player);
             setCinematicPose(Anim.SPELL_2, 5, getDirection(), true);
-            if (player != null && sniperWaitTicks <= 52) {
+            if (player != null && sniperWaitTicks <= 68) {
                 lockedSniperAngle = Math.atan2(player.getHitBox().getCenterY() - getHitBox().getCenterY(), player.getHitBox().getCenterX() - getHitBox().getCenterX());
             }
-            float prog = Math.min(1.0f, sniperWaitTicks / 72.0f);
+            float prog = Math.min(1.0f, sniperWaitTicks / 100.0f);
             setSniperTelegraph(true, lockedSniperAngle, prog);
-            if (sniperWaitTicks >= 115) fireSniperShotNow();
+            if (sniperWaitTicks >= 105) fireSniperShotNow();
             return;
         }
 

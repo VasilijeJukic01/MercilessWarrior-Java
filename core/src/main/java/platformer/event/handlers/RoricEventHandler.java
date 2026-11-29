@@ -187,14 +187,16 @@ public class RoricEventHandler implements EventHandler {
         int[][] lvlData = roric.getLevelDataForAI();
         Player player = context.getPlayer();
 
-        if (phaseThreeAimIndex < phaseThreeTimings.length && elapsedTime >= phaseThreeTimings[phaseThreeAimIndex] - BRIDGE_AIM_LEAD_MS) {
+        long aimLead = (phaseThreeAimIndex == 9) ? 520L : BRIDGE_AIM_LEAD_MS;
+        if (phaseThreeAimIndex < phaseThreeTimings.length && elapsedTime >= phaseThreeTimings[phaseThreeAimIndex] - aimLead) {
             roric.getAttackHandler().prepareBridgeBeat(phaseThreeAimIndex, lvlData, player, context.getEnemyManager());
             phaseThreeAimIndex++;
         }
 
         if (phaseThreeShotIndex < phaseThreeAimIndex && phaseThreeShotIndex < phaseThreeTimings.length) {
             long targetTime = phaseThreeTimings[phaseThreeShotIndex];
-            float progress = 1.0f - Math.max(0.0f, Math.min(1.0f, (targetTime - elapsedTime) / (float) BRIDGE_AIM_LEAD_MS));
+            long activeLead = (phaseThreeShotIndex == 9) ? 520L : BRIDGE_AIM_LEAD_MS;
+            float progress = 1.0f - Math.max(0.0f, Math.min(1.0f, (targetTime - elapsedTime) / (float) activeLead));
             roric.getAttackHandler().updateBridgeAimProgress(progress, player);
         }
 
@@ -246,7 +248,7 @@ public class RoricEventHandler implements EventHandler {
 
         if (isPhaseThreeActive) {
             context.getGameState().setDarkPhase(true);
-            context.getLightManager().overrideAmbientDarkness(245);
+            context.getLightManager().overrideAmbientDarkness(250);
             context.getRainManager().setStormIntensity(2.35);
             context.getProjectileManager().reset();
             context.getSpellManager().reset();
@@ -269,6 +271,7 @@ public class RoricEventHandler implements EventHandler {
             context.getLightManager().overrideAmbientDarkness(150);
             context.getRainManager().setStormIntensity(3.0);
             context.getRainManager().setEmeraldFinaleMode(true);
+            context.getProjectileManager().reset();
             screenEffectsManager.triggerLightningStrobe(EMERALD_FLASH, 165, true);
             screenEffectsManager.triggerShake(22, 11.0);
             finaleFlashIndex = 0;

@@ -119,6 +119,8 @@ public class RoricGaleTether implements CombatSequence {
         if (player.getUltimateHandler() != null && player.getUltimateHandler().isActive()) return false;
         if (!hasSafeMusicalRunway(targetRoric)) return false;
 
+        player.removeActions(PlayerAction.DASH, PlayerAction.DASH_HIT);
+
         this.roric = targetRoric;
         this.totalActiveTicks = 0;
         this.state = State.INTRO;
@@ -153,6 +155,7 @@ public class RoricGaleTether implements CombatSequence {
         player.setFacingDirection(roricSide);
 
         Direction roricFace = (roricSide == 1) ? Direction.LEFT : Direction.RIGHT;
+        roric.setInCombatSequence(true);
         roric.getAttackHandler().interruptAndIdle();
         roric.setVisible(true);
         roric.getHitBox().x = roricAnchorX - (roric.getHitBox().width * 0.5);
@@ -473,6 +476,7 @@ public class RoricGaleTether implements CombatSequence {
         player.setUltimateAnimation(Anim.IDLE, 0);
 
         if (roric != null) {
+            roric.setInCombatSequence(false);
             roric.getHitBox().y = arenaFloorY - roric.getHitBox().height - 1;
             roric.setInAir(false);
             roric.setAirSpeed(0);
@@ -763,10 +767,9 @@ public class RoricGaleTether implements CombatSequence {
         if (!isPlayerInBreakZone() || state != State.TUG_OF_WAR) return;
         KeyboardController kc = Framework.getInstance().getKeyboardController();
         String attackKey = kc.getKeyName("Attack").toUpperCase();
-        String dashKey = kc.getKeyName("Dash").toUpperCase();
 
         Player player = context.getPlayer();
-        String prompt = "[" + attackKey + "] OR [" + dashKey + "] SHATTER THE GALE!";
+        String prompt = "[" + attackKey + "] SHATTER THE GALE!";
         g2d.setFont(UIButtonRenderer.getFont(13.0f * SCALE));
         FontMetrics pfm = g2d.getFontMetrics();
         int px = (int) (player.getHitBox().getCenterX() - xLevelOffset) - pfm.stringWidth(prompt) / 2;
@@ -793,6 +796,11 @@ public class RoricGaleTether implements CombatSequence {
     }
 
     @Override
+    public boolean disablesPlayerDash() {
+        return state == State.INTRO || state == State.TUG_OF_WAR;
+    }
+
+    @Override
     public boolean isActive() {
         return state != State.INACTIVE;
     }
@@ -803,6 +811,7 @@ public class RoricGaleTether implements CombatSequence {
             context.getScreenEffectsManager().setLetterboxActive(false);
             context.getLightManager().releaseAmbientDarkness();
         }
+        if (roric != null) roric.setInCombatSequence(false);
         this.state = State.INACTIVE;
         this.roric = null;
         this.totalActiveTicks = 0;

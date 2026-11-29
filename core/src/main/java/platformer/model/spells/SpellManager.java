@@ -170,20 +170,20 @@ public class SpellManager {
         double dy = groundY - orbY;
         double centerX = arenaW * 0.5;
 
-        boolean scissorCross = rand.nextBoolean();
-        if (scissorCross) {
-            double leftStartAng = Math.atan2(dy, (4.0 * TILES_SIZE) - leftOrbX);
-            double leftEndAng = Math.atan2(dy, (centerX + 4.5 * TILES_SIZE) - leftOrbX);
-            double rightStartAng = Math.atan2(dy, ((level.getLevelTilesWidth() - 4.0) * TILES_SIZE) - rightOrbX);
-            double rightEndAng = Math.atan2(dy, (centerX - 4.5 * TILES_SIZE) - rightOrbX);
-            activeSpells.add(new RoricBeam(leftOrbX, orbY, leftStartAng, leftEndAng, groundY, Direction.RIGHT));
-            activeSpells.add(new RoricBeam(rightOrbX, orbY, rightStartAng, rightEndAng, groundY, Direction.LEFT));
+        boolean outwardSplit = rand.nextBoolean();
+        if (outwardSplit) {
+            double leftStartAng = Math.atan2(dy, (centerX - 1.0 * TILES_SIZE) - leftOrbX);
+            double leftEndAng = Math.atan2(dy, (2.6 * TILES_SIZE) - leftOrbX);
+            double rightStartAng = Math.atan2(dy, (centerX + 1.0 * TILES_SIZE) - rightOrbX);
+            double rightEndAng = Math.atan2(dy, ((level.getLevelTilesWidth() - 2.6) * TILES_SIZE) - rightOrbX);
+            activeSpells.add(new RoricBeam(leftOrbX, orbY, leftStartAng, leftEndAng, groundY, Direction.LEFT));
+            activeSpells.add(new RoricBeam(rightOrbX, orbY, rightStartAng, rightEndAng, groundY, Direction.RIGHT));
         }
         else {
-            double leftStartAng = Math.atan2(dy, (3.2 * TILES_SIZE) - leftOrbX);
-            double leftEndAng = Math.atan2(dy, (centerX - 1.4 * TILES_SIZE) - leftOrbX);
-            double rightStartAng = Math.atan2(dy, ((level.getLevelTilesWidth() - 3.2) * TILES_SIZE) - rightOrbX);
-            double rightEndAng = Math.atan2(dy, (centerX + 1.4 * TILES_SIZE) - rightOrbX);
+            double leftStartAng = Math.atan2(dy, (3.0 * TILES_SIZE) - leftOrbX);
+            double leftEndAng = Math.atan2(dy, (centerX - 2.2 * TILES_SIZE) - leftOrbX);
+            double rightStartAng = Math.atan2(dy, ((level.getLevelTilesWidth() - 3.0) * TILES_SIZE) - rightOrbX);
+            double rightEndAng = Math.atan2(dy, (centerX + 2.2 * TILES_SIZE) - rightOrbX);
             activeSpells.add(new RoricBeam(leftOrbX, orbY, leftStartAng, leftEndAng, groundY, Direction.RIGHT));
             activeSpells.add(new RoricBeam(rightOrbX, orbY, rightStartAng, rightEndAng, groundY, Direction.LEFT));
         }

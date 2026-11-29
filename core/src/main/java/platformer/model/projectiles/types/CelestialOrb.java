@@ -32,7 +32,7 @@ public class CelestialOrb extends Projectile {
     private static final double BASE_SPEED = 1.65 * SCALE;
     private static final double ROTATION_SPEED = 0.028 * SCALE;
     private static final int MAX_LIFETIME = 440;
-    private static final int SKY_DROP_TELEGRAPH_TICKS = 78;
+    private static final int SKY_DROP_TELEGRAPH_TICKS = 90;
     private static final int SIDE_WALL_TELEGRAPH_TICKS = 58;
     private static final int TRAIL_LEN = 5;
 
@@ -41,6 +41,7 @@ public class CelestialOrb extends Projectile {
     private static final Color CYAN_DASH_TELEGRAPH = new Color(80, 240, 255);
 
     private static BufferedImage[] cachedGoldenAnimations;
+    private static BufferedImage[] cachedCyanAnimations;
 
     private final BufferedImage[] animations;
     private final Mode mode;
@@ -61,9 +62,9 @@ public class CelestialOrb extends Projectile {
         super(PRType.CELESTIAL_ORB, null);
         super.animate = true;
         this.golden = golden;
-        this.animations = golden ? getGoldenAnimations() : SpriteManager.getInstance().getRoricProjectileAnimations()[2];
         this.mode = Mode.STANDARD;
         this.dashWall = false;
+        this.animations = golden ? getGoldenAnimations() : (dashWall ? getCyanAnimations() : SpriteManager.getInstance().getRoricProjectileAnimations()[2]);
         double spd = BASE_SPEED * speedMult;
         this.vx = Math.cos(angle) * spd;
         this.vy = Math.sin(angle) * spd;
@@ -131,6 +132,38 @@ public class CelestialOrb extends Projectile {
             cachedGoldenAnimations[i] = dst;
         }
         return cachedGoldenAnimations;
+    }
+
+    private static synchronized BufferedImage[] getCyanAnimations() {
+        if (cachedCyanAnimations != null) return cachedCyanAnimations;
+        BufferedImage[] srcFrames = SpriteManager.getInstance().getRoricProjectileAnimations()[2];
+        cachedCyanAnimations = new BufferedImage[srcFrames.length];
+
+        for (int i = 0; i < srcFrames.length; i++) {
+            BufferedImage src = srcFrames[i];
+            int w = src.getWidth(), h = src.getHeight();
+            BufferedImage dst = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    int argb = src.getRGB(x, y);
+                    int a = (argb >>> 24) & 0xFF;
+                    if (a == 0) continue;
+
+                    int r = (argb >> 16) & 0xFF;
+                    int g = (argb >> 8) & 0xFF;
+                    int b = argb & 0xFF;
+                    double lum = Math.min(1.0, (0.20 * r + 0.70 * g + 0.10 * b) / 235.0);
+                    int nr = (int) Math.min(255, 20 + Math.pow(lum, 2.0) * 185);
+                    int ng = (int) Math.min(255, 195 + lum * 60);
+                    int nb = (int) Math.min(255, 235 + lum * 20);
+
+                    dst.setRGB(x, y, (a << 24) | (nr << 16) | (ng << 8) | nb);
+                }
+            }
+            cachedCyanAnimations[i] = dst;
+        }
+        return cachedCyanAnimations;
     }
 
     private void initHitBox(int xPos, int yPos) {
@@ -252,6 +285,16 @@ public class CelestialOrb extends Projectile {
                     new Color[]{new Color(255, 230, 95, 130), new Color(255, 160, 20, 0)}
             );
             g2d.setPaint(goldHalo);
+            g2d.fillOval(centerX - haloR, centerY - haloR, haloR * 2, haloR * 2);
+        }
+        else if (dashWall) {
+            int haloR = scale(14);
+            RadialGradientPaint cyanHalo = new RadialGradientPaint(
+                    new Point2D.Float(centerX, centerY), haloR,
+                    new float[]{0.0f, 1.0f},
+                    new Color[]{new Color(95, 245, 255, 125), new Color(0, 150, 220, 0)}
+            );
+            g2d.setPaint(cyanHalo);
             g2d.fillOval(centerX - haloR, centerY - haloR, haloR * 2, haloR * 2);
         }
 
