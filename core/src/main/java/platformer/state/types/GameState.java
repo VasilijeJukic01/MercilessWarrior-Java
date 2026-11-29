@@ -76,6 +76,7 @@ public class GameState extends AbstractState implements State {
         this.overlayManager = new OverlayManager(this);
         this.bossInterface = new BossInterface();
         this.transitionManager = new TransitionManager();
+        this.camera = new Camera(0, 0);
 
         this.context = GameInitializer.initialize(this, screenEffectsManager);
         this.overlayManager.wire(context);
@@ -84,12 +85,10 @@ public class GameState extends AbstractState implements State {
         this.flowManager = new GameFlowManager(context);
         this.multiplayerHandler = new MultiplayerHandler(context);
         this.stateController = new GameStateController(context);
-        this.camera = new Camera(getPlayer().getHitBox().x, getPlayer().getHitBox().y);
-        context.setPlayer(world.getPlayer());
-        context.setCamera(camera);
 
         loadFromDatabase();
         camera.updateLevelBounds(getLevelManager().getCurrentLevel());
+        camera.snapToPlayer(getPlayer());
     }
 
     private void loadFromDatabase() {
@@ -146,9 +145,7 @@ public class GameState extends AbstractState implements State {
         if (isMultiplayer) multiplayerHandler.render(g, camera.getXOffset(), camera.getYOffset());
         screenEffectsManager.renderFlash(g2d);
         if (!context.getCutsceneManager().isActive()) {
-            getPlayer().getPlayerStatusManager().getUserInterface().render(g);
-            // TODO: Remove soon
-            // bossInterface.render(g);
+            getPlayer().getPlayerDataManager().getUserInterface().render(g);
         }
         screenEffectsManager.renderCutsceneEffects(g2d);
         overlayManager.render(g);
@@ -325,7 +322,6 @@ public class GameState extends AbstractState implements State {
         if (stateController != null) stateController.resetKeys();
     }
 
-    // Facade
     public Player getPlayer() {
         return world.getPlayer();
     }
@@ -338,7 +334,6 @@ public class GameState extends AbstractState implements State {
         return world.getLevelManager();
     }
 
-    // Getters and Setters
     public PlayingState getActiveState() {
         if (state == PlayingState.DYING) return null;
         return state;

@@ -8,7 +8,7 @@ import platformer.event.EventBus;
 import platformer.event.events.BrickDestroyedEvent;
 import platformer.event.events.EnemyDefeatedEvent;
 import platformer.event.events.PreSaveEvent;
-import platformer.model.entities.Direction;
+import platformer.event.events.TotemDiscoveredEvent;
 import platformer.model.entities.enemies.Enemy;
 import platformer.model.entities.enemies.EnemyType;
 import platformer.model.gameObjects.GameObject;
@@ -36,7 +36,7 @@ public class WorldMemoryManager {
     // Long-term memory -> permanent flags saved to Account
     private final Set<String> permanentFlags = new HashSet<>();
 
-    public WorldMemoryManager() { }
+    public WorldMemoryManager() {}
 
     public void wire(GameContext context) {
         this.context = context;
@@ -46,14 +46,15 @@ public class WorldMemoryManager {
     }
 
     private void registerEvents() {
-        EventBus.getInstance().register(EnemyDefeatedEvent.class, this::onEnemyDefeated);
-        EventBus.getInstance().register(BrickDestroyedEvent.class, e -> recordBrickBroken(e.brick()));
-        EventBus.getInstance().register(PreSaveEvent.class, e -> syncToAccount());
+        EventBus eventBus = EventBus.getInstance();
+        eventBus.register(EnemyDefeatedEvent.class, this::onEnemyDefeated);
+        eventBus.register(BrickDestroyedEvent.class, e -> recordBrickBroken(e.brick()));
+        eventBus.register(TotemDiscoveredEvent.class, e -> unlockCurrentRoomTotem());
+        eventBus.register(PreSaveEvent.class, e -> syncToAccount());
     }
 
     /**
-     * Called when the player enters a room at (levelI, levelJ).
-     * Manages the A -> B -> C queue and evicts/resets the oldest room if needed.
+     * Manages the short-term room cache (A <-> B) and evicts/respawns the oldest room when entering a 3rd room.
      */
     public void onRoomEntered(String levelId, Level currentLevel) {
         if (!currentLevel.isInitialized()) currentLevel.gatherData();
@@ -83,8 +84,7 @@ public class WorldMemoryManager {
     }
 
     /**
-     * Removes any permanently destroyed objects or defeated bosses from a Level.
-     * This keeps Level.java completely clean of save-data logic!
+     * Strips permanently destroyed objects, defeated bosses, and cleared enemy groups from a Level.
      */
     public void applyPermMemory(String levelId, Level level) {
         List<GameObject> bricks = level.getObjectsMap().get(ObjType.BRICK);
@@ -139,7 +139,7 @@ public class WorldMemoryManager {
     }
 
     /**
-     * Clears short-term memory (when the player dies and respawns, all regular enemies respawn).
+     * Clears short-term memory so regular enemies respawn on death or rest.
      */
     public void reset() {
         for (String levelId : recentRooms) {
@@ -164,12 +164,6 @@ public class WorldMemoryManager {
     }
 
     // Actions
-    public void recordNpcRelocation(NpcType npcType, String levelId, int tileX, int tileY, Direction direction) {
-        permanentFlags.removeIf(flag -> flag.startsWith("NPC_RELOCATED_" + npcType.name() + "_"));
-        permanentFlags.add("NPC_RELOCATED_" + npcType.name() + "_" + levelId + "_" + tileX + "_" + tileY + "_" + direction.name());
-        syncToAccount();
-    }
-
     private String createBrickFlag(String levelId, GameObject brick) {
         int tileX = (int) Math.round(brick.getHitBox().x / TILES_SIZE);
         int tileY = (int) Math.round(brick.getHitBox().y / TILES_SIZE);

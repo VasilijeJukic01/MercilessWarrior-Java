@@ -1,11 +1,11 @@
 package platformer.model.gameObjects.objects;
 
-import platformer.core.Framework;
+import platformer.event.EventBus;
+import platformer.event.events.TotemDiscoveredEvent;
 import platformer.model.entities.player.Player;
 import platformer.model.gameObjects.GameObject;
 import platformer.model.gameObjects.Interactable;
 import platformer.model.gameObjects.ObjType;
-import platformer.state.types.GameState;
 import platformer.ui.buttons.UIButtonRenderer;
 
 import java.awt.*;
@@ -88,23 +88,16 @@ public class SaveTotem extends GameObject implements Interactable {
     }
 
     @Override
-    public void attackBoxRenderer(Graphics g, int xLevelOffset, int yLevelOffset) {
-
-    }
-
-    @Override
     public void onEnter(Player player) {
         this.active = true;
-        if (!discovered && Framework.getInstance().getGame() != null && Framework.getInstance().getGame().getCurrentState() instanceof GameState gameState) {
-            gameState.getContext().getWorldMemoryManager().unlockCurrentRoomTotem();
+        if (!discovered) {
+            EventBus.getInstance().publish(new TotemDiscoveredEvent(this));
             discovered = true;
         }
     }
 
     @Override
-    public void onIntersect(Player player) {
-
-    }
+    public void onIntersect(Player player) {}
 
     @Override
     public void onExit(Player player) {

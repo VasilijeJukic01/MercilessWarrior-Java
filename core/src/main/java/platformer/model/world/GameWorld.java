@@ -28,7 +28,7 @@ import static platformer.constants.Constants.*;
 
 /**
  * Encapsulates all the active entities, objects, and environmental systems of a level.
- * This class acts as a container for the game's interactive world, handling the collective update and render calls for its components.
+ * Acts as a container for the game's interactive world, handling collective update and render calls.
  */
 @Getter
 public class GameWorld {
@@ -68,6 +68,7 @@ public class GameWorld {
         this.roricBarrageManager = context.getRoricBarrageManager();
 
         this.player = new Player(PLAYER_X, PLAYER_Y, PLAYER_WIDTH, PLAYER_HEIGHT, context);
+        context.setPlayer(this.player);
         this.player.loadLvlData(levelManager.getCurrentLevel().getLvlData());
         this.player.setSpawn(levelManager.getCurrentLevel().getPlayerSpawn(LvlTriggerType.SPAWN_B));
 
@@ -99,31 +100,7 @@ public class GameWorld {
     public void update() {
         if (gameClock != null) gameClock.tick();
         clashManager.update();
-        // TODO: Isolate those 3 in private methods
-        if (clashManager.isActive()) {
-            lightManager.update(timeCycleManager);
-            effectManager.update();
-            rainManager.update();
-            return;
-        }
-        roricBarrageManager.update();
-        if (roricBarrageManager.isActive()) {
-            if (roricBarrageManager.isPlayerFreeMovementActive()) {
-                player.update();
-                levelManager.updateGrassInteraction(player);
-            }
-            lightManager.update(timeCycleManager);
-            effectManager.update();
-            rainManager.update();
-            return;
-        }
-        player.update();
-        if (player.getUltimateHandler().isActive()) {
-            lightManager.update(timeCycleManager);
-            effectManager.update();
-            rainManager.update();
-            return;
-        }
+        if (updateSpecial()) return;;
         levelManager.updateGrassInteraction(player);
         enemyManager.update(levelManager.getCurrentLevel().getLvlData(), player, objectManager.getActiveFollower());
         objectManager.update(levelManager.getCurrentLevel().getLvlData(), player);
@@ -133,6 +110,34 @@ public class GameWorld {
         spellManager.update();
         effectManager.updateTimeOfDay(timeCycleManager);
         decorationEffectManager.update();
+        effectManager.update();
+        rainManager.update();
+    }
+
+    private boolean updateSpecial() {
+        if (clashManager.isActive()) {
+            updateAmbientVisualsOnly();
+            return true;
+        }
+        roricBarrageManager.update();
+        if (roricBarrageManager.isActive()) {
+            if (roricBarrageManager.isPlayerFreeMovementActive()) {
+                player.update();
+                levelManager.updateGrassInteraction(player);
+            }
+            updateAmbientVisualsOnly();
+            return true;
+        }
+        player.update();
+        if (player.getUltimateHandler().isActive()) {
+            updateAmbientVisualsOnly();
+            return true;
+        }
+        return false;
+    }
+
+    private void updateAmbientVisualsOnly() {
+        lightManager.update(timeCycleManager);
         effectManager.update();
         rainManager.update();
     }

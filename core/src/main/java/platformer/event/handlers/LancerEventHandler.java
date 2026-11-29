@@ -21,7 +21,7 @@ import java.util.Random;
 import static platformer.constants.Constants.*;
 
 /**
- * Listens for Lancer-specific and other game events from the EventBus.
+ * Listens for Lancer-specific and combat effect events from the EventBus.
  */
 public class LancerEventHandler {
 
@@ -37,7 +37,6 @@ public class LancerEventHandler {
         this.context = context;
         this.effectManager = context.getEffectManager();
         this.screenEffectsManager = context.getScreenEffectsManager();
-        EventBus.getInstance().register(EnemyDefeatedEvent.class, this::onEnemyDefeated);
     }
 
     public void onLancerTeleport(LancerTeleportEvent event) {
@@ -176,7 +175,7 @@ public class LancerEventHandler {
         }
     }
 
-    private void onEnemyDefeated(EnemyDefeatedEvent event) {
+    public void onEnemyDefeated(EnemyDefeatedEvent event) {
         if (event.defeatedEnemy().getEnemyType() == EnemyType.LANCER) {
             double cx = event.defeatedEnemy().getHitBox().getCenterX();
             double cy = event.defeatedEnemy().getHitBox().getCenterY();

@@ -159,6 +159,7 @@ public class GameInitializer {
         eventBus.register(LancerAuraEvent.class, lancerHandler::onLancerAura);
         eventBus.register(LancerDashSlashEvent.class, lancerHandler::onLancerDashSlash);
         eventBus.register(ScreenShakeEvent.class, lancerHandler::onScreenShake);
+        eventBus.register(EnemyDefeatedEvent.class, lancerHandler::onEnemyDefeated);
         eventBus.register(ClashRequestedEvent.class, context.getClashManager()::onClashRequested);
 
         // Roric Event Handler
