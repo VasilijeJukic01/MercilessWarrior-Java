@@ -1,9 +1,12 @@
 package platformer.model.projectiles;
 
+import platformer.core.GameContext;
+import platformer.core.config.BalanceManager;
 import platformer.debug.DebugSettings;
 import platformer.model.entities.Direction;
 import platformer.model.entities.player.Player;
 import platformer.model.gameObjects.ObjectManager;
+import platformer.physics.CollisionDetector;
 import platformer.physics.DamageSource;
 
 import java.awt.*;
@@ -11,6 +14,9 @@ import java.awt.geom.Rectangle2D;
 
 import static platformer.constants.Constants.*;
 
+/**
+ * Base class for all projectiles in the game.
+ */
 public abstract class Projectile implements DamageSource {
 
     protected final PRType prType;
@@ -26,7 +32,12 @@ public abstract class Projectile implements DamageSource {
         this.prType = prType;
     }
 
+    protected Projectile(Direction direction) {
+        this(null, direction);
+    }
+
     protected void updateAnimation() {
+        if (prType == null) return;
         animTick++;
         if (animTick >= animSpeed) {
             animTick = 0;
@@ -37,60 +48,72 @@ public abstract class Projectile implements DamageSource {
         }
     }
 
-    public void updatePosition(Player player) {
-        double X = 0, Y = 0;
-        switch (direction) {
-            case LEFT:
-                X = 1; Y = 0;
-                break;
-            case RIGHT:
-                X = -1; Y = 0;
-                break;
-            case UP:
-                X = 0;  Y = -1;
-                break;
-            case DOWN:
-                X = 0;  Y = 1;
-                break;
-            case DEGREE_60:
-                X = 0.5; Y = 1;
-                break;
-            case DEGREE_45:
-                X = 1; Y = 1;
-                break;
-            case DEGREE_30:
-                X = 1.6; Y = 1;
-                break;
-            case N_DEGREE_45:
-                X = -1; Y = 1;
-                break;
-            case N_DEGREE_30:
-                X = -1.6; Y = 1;
-                break;
-            case N_DEGREE_60:
-                X = -0.5; Y = 1;
-                break;
-            default: break;
+    /**
+     * Advances the projectile by one engine tick. Subclasses override this for custom trajectories or physics.
+     */
+    public void update(Player player, ObjectManager objectManager, int[][] levelData) {
+        double xDir = 0, yDir = 0;
+        if (direction != null) {
+            switch (direction) {
+                case LEFT -> { xDir = 1; yDir = 0; }
+                case RIGHT -> { xDir = -1; yDir = 0; }
+                case UP -> { xDir = 0; yDir = -1; }
+                case DOWN -> { xDir = 0; yDir = 1; }
+                case DEGREE_60 -> { xDir = 0.5; yDir = 1; }
+                case DEGREE_45 -> { xDir = 1; yDir = 1; }
+                case DEGREE_30 -> { xDir = 1.6; yDir = 1; }
+                case N_DEGREE_45 -> { xDir = -1; yDir = 1; }
+                case N_DEGREE_30 -> { xDir = -1.6; yDir = 1; }
+                case N_DEGREE_60 -> { xDir = -0.5; yDir = 1; }
+                default -> {}
+            }
         }
 
-        if (prType == PRType.ARROW) updateArrowHitBox(X, Y);
-        else updateFireballHitBox(X, Y);
+        double speed = (prType == PRType.ARROW) ? ARROW_SPEED : FIREBALL_SPEED;
+        hitBox.x += xDir * speed;
+        hitBox.y += yDir * speed;
 
         if (animate) updateAnimation();
     }
 
-    public void updatePosition(Player player, ObjectManager objectManager, int[][] levelData) {
-        // This method can be overridden by subclasses to implement specific behavior
+    /**
+     * Checks whether this projectile has collided with solid level geometry.
+     */
+    public boolean hasHitLevel(int[][] lvlData) {
+        Rectangle bounds = getShapeBounds().getBounds();
+        return CollisionDetector.isSolid(bounds.x + bounds.width, bounds.y + bounds.height, lvlData);
     }
 
-    private void updateArrowHitBox(double X, double Y) {
-        hitBox.x += X * ARROW_SPEED;
-        hitBox.y += Y * ARROW_SPEED;
+    /**
+     * Resolves contact with the player. Override for special pickups, dash-through rules, or custom effects.
+     */
+    public void onPlayerHit(Player player, GameContext context) {
+        player.changeHealth(-getPlayerDamage(), this);
+        this.alive = false;
     }
 
-    private void updateFireballHitBox(double X, double Y) {
-        hitBox.x += X * FIREBALL_SPEED;
-        hitBox.y += Y * FIREBALL_SPEED;
+    public double getPlayerDamage() {
+        return BalanceManager.getInstance().getCombat().getEnemyProjectileToPlayerDamage();
+    }
+
+    public boolean isHarmful() {
+        return true;
+    }
+
+    public boolean isPlayerProjectile() {
+        return false;
+    }
+
+    public boolean canHitPlayer() {
+        return !isPlayerProjectile();
+    }
+
+    public boolean isDeflectableByArenaShield() {
+        return false;
+    }
+
+    public boolean isDeflectableBySword() {
+        return !isPlayerProjectile();
     }
 
     public abstract void render(Graphics g, int xLevelOffset, int yLevelOffset);
@@ -98,11 +121,12 @@ public abstract class Projectile implements DamageSource {
     public void renderHitBox(Graphics g, int xLevelOffset, int yLevelOffset, Color color) {
         if (!DebugSettings.getInstance().isDebugMode()) return;
         g.setColor(color);
-        g.drawRect((int)hitBox.x-xLevelOffset, (int)hitBox.y-yLevelOffset, (int)hitBox.width, (int)hitBox.height);
+        g.drawRect((int) hitBox.x - xLevelOffset, (int) hitBox.y - yLevelOffset, (int) hitBox.width, (int) hitBox.height);
     }
 
     public abstract Shape getShapeBounds();
 
+    @Override
     public Rectangle2D.Double getHitBox() {
         return hitBox;
     }

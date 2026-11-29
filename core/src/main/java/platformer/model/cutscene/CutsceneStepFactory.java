@@ -4,6 +4,7 @@ import platformer.audio.Audio;
 import platformer.audio.types.Sound;
 import platformer.core.GameContext;
 import platformer.model.entities.Direction;
+import platformer.model.entities.enemies.Enemy;
 import platformer.model.entities.enemies.boss.Lancer;
 import platformer.model.entities.player.Player;
 import platformer.model.gameObjects.ObjType;
@@ -399,10 +400,9 @@ public final class CutsceneStepFactory {
         @Override
         public void start(GameContext context) {
             context.getEnemyManager().getAllEnemies().stream()
-                    .filter(e -> e instanceof Lancer)
-                    .map(e -> (Lancer) e)
+                    .filter(Enemy::isBoss)
                     .findFirst()
-                    .ifPresent(lancer -> lancer.engageFight(context.getObjectManager()));
+                    .ifPresent(boss -> boss.engageBossFight(context));
         }
 
         @Override

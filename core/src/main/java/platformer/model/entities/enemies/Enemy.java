@@ -4,6 +4,7 @@ import platformer.animation.Anim;
 import platformer.animation.SpriteManager;
 import platformer.audio.Audio;
 import platformer.audio.types.Sound;
+import platformer.core.GameContext;
 import platformer.debug.Debug;
 import platformer.model.entities.Cooldown;
 import platformer.model.entities.Direction;
@@ -69,9 +70,16 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
     }
 
     /**
-     * Updates the enemy's state for a single engine tick.
+     * Updates standard enemies for a single engine tick. Bosses override {@link #update(int[][], GameContext)}.
      */
-    public abstract void update(int[][] levelData, Player player, Entity follower);
+    public void update(int[][] levelData, Player player, Entity follower) {}
+
+    /**
+     * Unified polymorphic update entry point called by {@link EnemyManager}.
+     */
+    public void update(int[][] levelData, GameContext context) {
+        update(levelData, context.getPlayer(), context.getObjectManager().getActiveFollower());
+    }
 
     protected void updateAnimation() {
         animTick++;
@@ -315,7 +323,6 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
         attackBox.y = hitBox.y;
     }
 
-    // Combat Helpers
     /**
      * Checks whether the target player successfully parried this enemy's windup attack.
      * Supports 360-degree multi-parry protection if the player is already mid-parry (CAN_BLOCK).
@@ -542,6 +549,24 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
     public boolean isBoss() {
         return definition.isBoss();
     }
+
+    public boolean isDamageable() {
+        return !definition.isInvulnerable();
+    }
+
+    public boolean isStunnableByComboFinisher() {
+        return !definition.isBoss();
+    }
+
+    public boolean isPersistentBoss() {
+        return definition.isPersistentBoss();
+    }
+
+    public boolean isBossFightActive() {
+        return false;
+    }
+
+    public void engageBossFight(GameContext context) {}
 
     public int getAnimIndex() {
         return animIndex;

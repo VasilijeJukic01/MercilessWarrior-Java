@@ -60,6 +60,7 @@ public class LightManager {
      */
     private static final int LIGHTMAP_SCALE = 4;
     private static final int MAX_LIGHT_TEXTURES = 64;
+
     private BufferedImage playerLightTexture, enemyLightTexture, objectLightTexture, shopLightTexture, lanternHaloTexture;
     private final Map<String, BufferedImage> lightTextureCache = new LinkedHashMap<>(32, 0.75f, true) {
         @Override
@@ -79,13 +80,11 @@ public class LightManager {
     private boolean hasStaticColoredLights = false;
 
     private Color ambientDarkness;
-    private int animTick = 0, fadeBackAnimTick = 0;
+    private int fadeBackAnimTick = 0;
     private int currentAmbientAlpha = 130, ambientAlpha = 130;
     private double pulseTimer = 0.0;
     private boolean ambientDarknessOverridden = false;
     private boolean isFadingBack = false;
-
-    private Color filterColor = null;
 
     // TimeCycle
     private Color timeCycleTintColor = new Color(0, 0, 0, 0);
@@ -314,13 +313,6 @@ public class LightManager {
      * Updates the current ambient darkness alpha, handling gradual day/night transitions, rapid recovery after lightning flashes ({@code isFadingBack}), and persistent boss/interior overrides.
      */
     private void updateAmbientDarknessAndEffects() {
-        if (filterColor != null) {
-            animTick++;
-            if (animTick >= LIGHT_ANIM_SPEED) {
-                animTick = 0;
-                filterColor = null;
-            }
-        }
         int targetAlpha = this.ambientAlpha;
 
         if (ambientDarknessOverridden) {
@@ -339,10 +331,12 @@ public class LightManager {
                     isFadingBack = false;
                 }
             }
-        } else {
+        }
+        else {
             if (currentAmbientAlpha < targetAlpha) {
                 currentAmbientAlpha = Math.min(currentAmbientAlpha + 2, targetAlpha);
-            } else if (currentAmbientAlpha > targetAlpha) {
+            }
+            else if (currentAmbientAlpha > targetAlpha) {
                 currentAmbientAlpha = Math.max(currentAmbientAlpha - 2, targetAlpha);
             }
         }
@@ -843,39 +837,12 @@ public class LightManager {
         );
     }
 
-    // Setters
-    /**
-     * Activates a temporary full-screen color filter and sets the ambient darkness to the given alpha.
-     * The darkness automatically fades back to normal over a short duration via {@link #updateAmbientDarknessAndEffects()}.
-     *
-     * @param alpha The temporary ambient darkness alpha (0-255).
-     * @param color The color filter to apply over the screen.
-     */
-    public void setAlphaWithFilter(int alpha, Color color) {
-        this.currentAmbientAlpha = alpha;
-        this.filterColor = color;
-        if (!ambientDarknessOverridden) {
-            this.isFadingBack = true;
-            this.fadeBackAnimTick = 0;
-        }
-    }
-
-    public void setAlpha(int alpha) {
-        this.currentAmbientAlpha = alpha;
-        this.filterColor = null;
-        if (!ambientDarknessOverridden) {
-            this.isFadingBack = true;
-            this.fadeBackAnimTick = 0;
-        }
-    }
-
     public void setCurrentAmbientAlpha(int currentAmbientAlpha) {
         this.currentAmbientAlpha = currentAmbientAlpha;
         if (!ambientDarknessOverridden) {
             this.isFadingBack = true;
             this.fadeBackAnimTick = 0;
         }
-        this.filterColor = null;
     }
 
     /**
@@ -894,7 +861,6 @@ public class LightManager {
             this.ambientAlpha = 130;
             this.currentAmbientAlpha = 130;
         }
-        this.filterColor = null;
         this.isFadingBack = false;
         this.fadeBackAnimTick = 0;
         this.cachedStaticLevel = null;

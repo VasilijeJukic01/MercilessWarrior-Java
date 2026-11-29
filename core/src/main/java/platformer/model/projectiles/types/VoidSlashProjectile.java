@@ -2,7 +2,7 @@ package platformer.model.projectiles.types;
 
 import platformer.model.entities.Direction;
 import platformer.model.entities.player.Player;
-import platformer.model.projectiles.PRType;
+import platformer.model.gameObjects.ObjectManager;
 import platformer.model.projectiles.Projectile;
 
 import java.awt.*;
@@ -28,12 +28,12 @@ public class VoidSlashProjectile extends Projectile {
     private int lifeTicks = 0;
 
     public VoidSlashProjectile(int xPos, int yPos, Direction direction) {
-        super(PRType.CELESTIAL_ORB, direction);
+        super(direction);
         this.hitBox = new Rectangle2D.Double(xPos, yPos, WIDTH, HEIGHT);
     }
 
     @Override
-    public void updatePosition(Player player) {
+    public void update(Player player, ObjectManager objectManager, int[][] levelData) {
         lifeTicks++;
         if (lifeTicks >= MAX_LIFETIME) {
             alive = false;

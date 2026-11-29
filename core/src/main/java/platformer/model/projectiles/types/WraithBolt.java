@@ -2,7 +2,7 @@ package platformer.model.projectiles.types;
 
 import platformer.model.entities.Direction;
 import platformer.model.entities.player.Player;
-import platformer.model.projectiles.PRType;
+import platformer.model.gameObjects.ObjectManager;
 import platformer.model.projectiles.Projectile;
 
 import java.awt.*;
@@ -33,7 +33,7 @@ public class WraithBolt extends Projectile {
     private int lifeTicks = 0;
 
     public WraithBolt(int xPos, int yPos, Direction direction) {
-        super(PRType.CELESTIAL_ORB, direction);
+        super(direction);
         int dirSign = (direction == Direction.LEFT) ? -1 : 1;
         this.vx = dirSign * BOLT_SPEED;
         this.baseY = yPos;
@@ -41,7 +41,7 @@ public class WraithBolt extends Projectile {
     }
 
     @Override
-    public void updatePosition(Player player) {
+    public void update(Player player, ObjectManager objectManager, int[][] levelData) {
         lifeTicks++;
         if (lifeTicks >= MAX_LIFETIME) {
             alive = false;

@@ -13,6 +13,9 @@ import java.awt.geom.Rectangle2D;
 import static platformer.constants.Constants.*;
 import static platformer.physics.CollisionDetector.isSolid;
 
+/**
+ * Electric orb projectile fired by the Lancer boss with ricochet or low floor-skimming motion.
+ */
 public class LightningBall extends Projectile {
 
     public enum Mode {
@@ -59,18 +62,26 @@ public class LightningBall extends Projectile {
     }
 
     @Override
-    public void updatePosition(Player player) {
+    public void update(Player player, ObjectManager objectManager, int[][] levelData) {
+        if (!alive) return;
         phase += 0.12;
         lifeTicks++;
-        if (lifeTicks >= MAX_LIFETIME) alive = false;
-    }
-
-    @Override
-    public void updatePosition(Player player, ObjectManager objectManager, int[][] levelData) {
-        if (!alive) return;
+        if (lifeTicks >= MAX_LIFETIME) {
+            alive = false;
+            return;
+        }
         recordTrailPoint(hitBox.getCenterX(), hitBox.getCenterY());
         if (mode == Mode.SPEAR_HURL_LOW) updateLowSkimmer(levelData);
         else updateRicochet(levelData);
+    }
+
+    @Override
+    public boolean hasHitLevel(int[][] lvlData) {
+        double centerX = hitBox.getCenterX(), centerY = hitBox.getCenterY();
+        if (centerX <= TILES_SIZE * 2 || centerX >= (lvlData.length - 2) * TILES_SIZE) {
+            return isSolid(centerX, centerY, lvlData);
+        }
+        return centerY >= (lvlData[0].length - 1) * TILES_SIZE;
     }
 
     private void recordTrailPoint(double x, double y) {

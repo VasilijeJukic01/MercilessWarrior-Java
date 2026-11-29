@@ -61,6 +61,8 @@ public class EnemyDefinition {
 
     private boolean undead = false;
     private boolean boss = false;
+    private boolean invulnerable = false;
+    private boolean persistentBoss = false;
     private boolean multiFrameHitCheck = false;
     private int attackTokenCost = 1;
     private String questTarget;
@@ -139,8 +141,7 @@ public class EnemyDefinition {
         if (deathSound == null || deathSound.isEmpty()) return null;
         try {
             return Sound.valueOf(deathSound);
-        }
-        catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException e) {
             return null;
         }
     }

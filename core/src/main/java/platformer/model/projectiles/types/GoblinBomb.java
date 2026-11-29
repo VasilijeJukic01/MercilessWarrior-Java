@@ -7,7 +7,6 @@ import platformer.event.events.effects.ScreenShakeEvent;
 import platformer.model.entities.Direction;
 import platformer.model.entities.player.Player;
 import platformer.model.gameObjects.ObjectManager;
-import platformer.model.projectiles.PRType;
 import platformer.model.projectiles.Projectile;
 import platformer.physics.CollisionDetector;
 
@@ -18,8 +17,7 @@ import java.awt.geom.Rectangle2D;
 import static platformer.constants.Constants.SCALE;
 
 /**
- * Ballistic homemade bomb tossed by the Goblin Assassin.
- * Follows a parabolic arc with a sparking fuse and detonates in an AoE blast on impact.
+ * Ballistic homemade bomb tossed by the Goblin Assassin that detonates in an AoE blast on impact.
  */
 public class GoblinBomb extends Projectile {
 
@@ -28,7 +26,8 @@ public class GoblinBomb extends Projectile {
     private static final double BLAST_RADIUS = 38.0 * SCALE;
     private static final int EXPLOSION_TICKS = 22;
 
-    private double vx, vy;
+    private final double vx;
+    private double vy;
     private double spinAngle = 0;
     private boolean exploding = false;
     private boolean blastDamageApplied = false;
@@ -36,7 +35,7 @@ public class GoblinBomb extends Projectile {
     private final Rectangle2D.Double emptyBounds = new Rectangle2D.Double(0, 0, 0, 0);
 
     public GoblinBomb(int xPos, int yPos, Direction direction, double targetDistance) {
-        super(PRType.CELESTIAL_ORB, direction);
+        super(direction);
         int dirSign = (direction == Direction.LEFT) ? -1 : 1;
         double clampedDist = Math.max(40 * SCALE, Math.min(240 * SCALE, targetDistance));
         this.vx = dirSign * (0.85 + (clampedDist / (240.0 * SCALE)) * 0.95) * SCALE;
@@ -45,7 +44,7 @@ public class GoblinBomb extends Projectile {
     }
 
     @Override
-    public void updatePosition(Player player) {
+    public void update(Player player, ObjectManager objectManager, int[][] levelData) {
         if (!alive) return;
         if (exploding) {
             explosionTick++;
@@ -70,14 +69,19 @@ public class GoblinBomb extends Projectile {
         if (player != null && hitBox.intersects(player.getHitBox())) {
             detonate();
         }
+        else if (levelData != null && (CollisionDetector.isSolid(hitBox.getCenterX(), hitBox.getMaxY(), levelData) || CollisionDetector.isSolid(hitBox.getCenterX() + Math.signum(vx) * (hitBox.width * 0.5), hitBox.getCenterY(), levelData))) {
+            detonate();
+        }
     }
 
     @Override
-    public void updatePosition(Player player, ObjectManager objectManager, int[][] levelData) {
-        if (!alive || exploding || levelData == null) return;
-        if (CollisionDetector.isSolid(hitBox.getCenterX(), hitBox.getMaxY(), levelData) || CollisionDetector.isSolid(hitBox.getCenterX() + Math.signum(vx) * (hitBox.width * 0.5), hitBox.getCenterY(), levelData)) {
-            detonate();
-        }
+    public boolean canHitPlayer() {
+        return false;
+    }
+
+    @Override
+    public boolean hasHitLevel(int[][] lvlData) {
+        return false;
     }
 
     private void detonate() {

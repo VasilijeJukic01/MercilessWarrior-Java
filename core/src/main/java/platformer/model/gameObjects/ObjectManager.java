@@ -97,9 +97,6 @@ public class ObjectManager {
         rebuildAllObjectsCache();
         configureObjects();
         applyObjectMetadata();
-        if (activeFollower != null) {
-            activeFollower.setLevelTriggers(level.getTriggers());
-        }
     }
 
     private void configureObjects() {
@@ -156,7 +153,6 @@ public class ObjectManager {
         }
     }
 
-    // Intersection Handler
     /**
      * Handles the interactions between the player and interactable objects in the game.
      * It checks if the player is intersecting with any interactable object and updates the intersection accordingly.
@@ -194,11 +190,6 @@ public class ObjectManager {
         if (intersection != null) intersection.onIntersect(player);
     }
 
-    /**
-     * Checks if the player is colliding with any traps in the game.
-     *
-     * @param player The player object that is checking for collisions with traps.
-     */
     private void checkPlayerTrapCollision(Player player) {
         for (Blocker b : getObjects(Blocker.class)) {
             if (b.isAlive() && b.isAnimate()) {
@@ -233,27 +224,16 @@ public class ObjectManager {
         }
     }
 
-    /**
-     * Handles the collection of collectibles (coins and potions) by the player.
-     *
-     * @param player The player object that is collecting items.
-     */
     private void handleCollectibles(Player player) {
         Stream.concat(getObjects(Coin.class).stream(), getObjects(Potion.class).stream())
                 .filter(object -> object.isAlive() && player.getHitBox().intersects(object.getHitBox()))
                 .forEach(object -> lootHandler.collectItem(object, player));
     }
 
-    /**
-     * Handles the interaction of a player with a herb item.
-     *
-     * @param herb The Herb object to be harvested.
-     */
     public void harvestHerb(Herb herb) {
-        lootHandler.harvestHerb(herb, context.getGameState().getPlayer());
+        lootHandler.harvestHerb(herb, context.getPlayer());
     }
 
-    // Collision Handler
     public double checkSolidObjectCollision(Rectangle2D.Double hitbox, double dx) {
         return collisionHandler.checkSolidObjectCollision(hitbox, dx);
     }
@@ -271,42 +251,22 @@ public class ObjectManager {
         return null;
     }
 
-    /**
-     * Checks if the player is touching a solid box/brick object (CrumblingPlatforms are handled as one-way floors).
-     */
     public boolean isPlayerTouchingObject(Player player) {
         return (collisionHandler.isTouchingObject(Container.class, player) || collisionHandler.isTouchingObject(Brick.class, player));
     }
 
-    /**
-     * Checks if the follower is touching a standable object without triggering crumbling platform decay.
-     */
     public boolean isFollowerTouchingObject(Follower follower) {
         return collisionHandler.isTouchingObject(Container.class, follower) || collisionHandler.isTouchingObject(Brick.class, follower) || collisionHandler.isTouchingObject(CrumblingPlatform.class, follower);
     }
 
-    /**
-     * Checks if the player is glitched inside an object.
-     *
-     * @param player The player whose position is to be checked.
-     * @return true if the player is glitched inside an object, false otherwise.
-     */
     public boolean isPlayerGlitchedInObject(Player player) {
         return collisionHandler.isGlitchedInObject(Container.class, player);
     }
 
-    /**
-     * Gets the X coordinate of the boundary of an object that the player is colliding with.
-     *
-     * @param hitBox The hitbox of the player.
-     * @param dx The desired change in the player's X coordinate.
-     * @return The X coordinate of the object's boundary.
-     */
     public double getXObjectBound(Rectangle2D.Double hitBox, double dx) {
         return collisionHandler.getXObjectBound(hitBox, dx);
     }
 
-    // Object Break Handler
     public void checkObjectBreak(Rectangle2D.Double attackBox) {
         SpellManager spellManager = context.getSpellManager();
         objectBreakHandler.checkObjectBreak(attackBox, spellManager.getFlames(), context.getPlayer().getFlipSign());
@@ -504,9 +464,6 @@ public class ObjectManager {
 
     public void spawnFollower(NpcType type, int x, int y) {
         this.activeFollower = new Follower(x, y, type, context.getEffectManager(), this);
-        if (context.getLevelManager() != null && context.getLevelManager().getCurrentLevel() != null) {
-            this.activeFollower.setLevelTriggers(context.getLevelManager().getCurrentLevel().getTriggers());
-        }
     }
 
     public void despawnFollower() {
@@ -579,7 +536,7 @@ public class ObjectManager {
         ObjType type = gameObject.getObjType();
         objectsMap.computeIfAbsent(type, k -> new ArrayList<>()).add(gameObject);
         cachedAllObjects.add(gameObject);
-        classCache.clear();
+        classCache.keySet().removeIf(k -> k.isInstance(gameObject));
     }
 
     public String getIntersectingObject() {

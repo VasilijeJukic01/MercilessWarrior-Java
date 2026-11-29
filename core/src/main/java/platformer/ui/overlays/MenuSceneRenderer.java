@@ -42,6 +42,7 @@ public class MenuSceneRenderer {
     private final Random rand = new Random();
     private int lightningCooldown = 1600;
     private int doubleFlashTimer = -1;
+    private float stormFlashAlpha = 0.0f;
 
     public MenuSceneRenderer() {
         GameContext menuContext = new GameContext();
@@ -118,17 +119,23 @@ public class MenuSceneRenderer {
     }
 
     private void updateNightStorm() {
+        if (stormFlashAlpha > 0.0f) {
+            stormFlashAlpha = Math.max(0.0f, stormFlashAlpha - 0.015f);
+        }
+
         if (doubleFlashTimer > 0) {
             doubleFlashTimer--;
             if (doubleFlashTimer == 0) {
-                lightManager.setAlphaWithFilter(40, new Color(180, 215, 255, 65));
+                lightManager.setCurrentAmbientAlpha(40);
+                stormFlashAlpha = 0.25f;
                 doubleFlashTimer = -1;
             }
         }
 
         lightningCooldown--;
         if (lightningCooldown <= 0) {
-            lightManager.setAlphaWithFilter(75, new Color(170, 205, 255, 45));
+            lightManager.setCurrentAmbientAlpha(75);
+            stormFlashAlpha = 0.18f;
             if (rand.nextBoolean()) {
                 doubleFlashTimer = 25 + rand.nextInt(20);
             }
@@ -155,6 +162,10 @@ public class MenuSceneRenderer {
         player.render(g, 0, 0);
         objectManager.secondRender(g, 0, 0);
         lightManager.renderPostProcessing(g);
+        if (stormFlashAlpha > 0.01f) {
+            g.setColor(new Color(175, 210, 255, (int) (stormFlashAlpha * 255)));
+            g.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+        }
         effectManager.renderForegroundEffects(g, 0, 0);
     }
 }

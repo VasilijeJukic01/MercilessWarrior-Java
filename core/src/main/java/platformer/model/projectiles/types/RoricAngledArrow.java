@@ -61,7 +61,7 @@ public class RoricAngledArrow extends Projectile {
     }
 
     @Override
-    public void updatePosition(Player player, ObjectManager objectManager, int[][] levelData) {
+    public void update(Player player, ObjectManager objectManager, int[][] levelData) {
         if (!alive) return;
 
         trailX[trailHead] = centerX;
@@ -88,8 +88,8 @@ public class RoricAngledArrow extends Projectile {
     }
 
     @Override
-    public void updatePosition(Player player) {
-
+    public boolean isDeflectableByArenaShield() {
+        return true;
     }
 
     @Override

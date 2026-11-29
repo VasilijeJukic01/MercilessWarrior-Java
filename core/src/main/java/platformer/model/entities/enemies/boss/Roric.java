@@ -4,6 +4,7 @@ import platformer.animation.Anim;
 import platformer.animation.SpriteManager;
 import platformer.audio.Audio;
 import platformer.audio.types.Song;
+import platformer.core.GameContext;
 import platformer.debug.DebugSettings;
 import platformer.event.EventBus;
 import platformer.event.events.roric.RoricBarrageRequestedEvent;
@@ -96,8 +97,8 @@ public class Roric extends Enemy {
     }
 
     @Override
-    public void update(int[][] levelData, Player player, Entity follower) {
-        // Handled by boss-specific update overload
+    public void update(int[][] levelData, GameContext context) {
+        update(levelData, context.getPlayer(), context.getSpellManager(), context.getEnemyManager(), context.getObjectManager(), context.getGameState().getBossInterface());
     }
 
     /**
@@ -377,6 +378,16 @@ public class Roric extends Enemy {
     }
 
     // Getters & Setters
+    @Override
+    public boolean isBossFightActive() {
+        return alive && start;
+    }
+
+    @Override
+    public boolean isDamageable() {
+        return false;
+    }
+
     @Override
     public boolean isVisible() {
         return isVisible;

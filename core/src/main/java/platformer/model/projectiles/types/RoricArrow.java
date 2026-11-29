@@ -59,31 +59,28 @@ public class RoricArrow extends Projectile {
     }
 
     @Override
-    public void updatePosition(Player player) {
+    public void update(Player player, ObjectManager objectManager, int[][] levelData) {
+        if (!alive) return;
         if (bounceFlashTick > 0) bounceFlashTick--;
         recordTrail();
+
         double xDir = (travelDirection == Direction.LEFT) ? -1.0 : 1.0;
         hitBox.x += xDir * speed;
-    }
 
-    @Override
-    public void updatePosition(Player player, ObjectManager objectManager, int[][] levelData) {
-        if (!alive || bouncesRemaining <= 0 || levelData == null) return;
+        if (bouncesRemaining <= 0 || levelData == null) return;
 
-        double dirSign = (travelDirection == Direction.LEFT) ? -1.0 : 1.0;
         double levelPixelW = levelData.length * TILES_SIZE;
         double leftBoundary = TILES_SIZE * 1.2;
         double rightBoundary = levelPixelW - (TILES_SIZE * 1.2);
-        double lookAheadX = (dirSign > 0) ? (hitBox.getMaxX() + speed) : (hitBox.x - speed);
+        double lookAheadX = (xDir > 0) ? (hitBox.getMaxX() + speed) : (hitBox.x - speed);
 
-        boolean hitBarrier = (dirSign < 0 && lookAheadX <= leftBoundary) || (dirSign > 0 && lookAheadX >= rightBoundary) || CollisionDetector.isSolid(lookAheadX, hitBox.getCenterY(), levelData);
-
+        boolean hitBarrier = (xDir < 0 && lookAheadX <= leftBoundary) || (xDir > 0 && lookAheadX >= rightBoundary) || CollisionDetector.isSolid(lookAheadX, hitBox.getCenterY(), levelData);
         if (hitBarrier) {
             bouncesRemaining--;
-            bounceWorldX = (dirSign < 0) ? leftBoundary : rightBoundary;
+            bounceWorldX = (xDir < 0) ? leftBoundary : rightBoundary;
             bounceWorldY = hitBox.getCenterY();
             travelDirection = (travelDirection == Direction.LEFT) ? Direction.RIGHT : Direction.LEFT;
-            hitBox.x = (dirSign < 0) ? (leftBoundary + 4 * SCALE) : (rightBoundary - hitBox.width - 4 * SCALE);
+            hitBox.x = (xDir < 0) ? (leftBoundary + 4 * SCALE) : (rightBoundary - hitBox.width - 4 * SCALE);
             double liftedY = hitBox.y - (18 * SCALE);
             if (!CollisionDetector.isSolid(hitBox.getCenterX(), liftedY, levelData)) {
                 hitBox.y = liftedY;
@@ -92,6 +89,11 @@ public class RoricArrow extends Projectile {
             trailCount = 0;
             Audio.getInstance().getAudioPlayer().playBlockSound("Enemy");
         }
+    }
+
+    @Override
+    public boolean isDeflectableByArenaShield() {
+        return true;
     }
 
     private void recordTrail() {

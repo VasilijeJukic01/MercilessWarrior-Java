@@ -91,9 +91,10 @@ public class WorldMemoryManager {
         if (bricks != null) {
             bricks.removeIf(obj -> permanentFlags.contains(createBrickFlag(levelId, obj)));
         }
-        List<Enemy> lancers = level.getEnemiesMap().get(EnemyType.LANCER);
-        if (lancers != null) {
-            lancers.removeIf(boss -> permanentFlags.contains(createBossFlag(levelId, EnemyType.LANCER)));
+        for (List<Enemy> enemyList : level.getEnemiesMap().values()) {
+            if (enemyList != null) {
+                enemyList.removeIf(enemy -> enemy.isPersistentBoss() && permanentFlags.contains(createBossFlag(levelId, enemy.getEnemyType())));
+            }
         }
 
         RoomData roomData = level.getRoomData();
@@ -131,9 +132,10 @@ public class WorldMemoryManager {
     }
 
     private void onEnemyDefeated(EnemyDefeatedEvent event) {
-        if (event.defeatedEnemy().getEnemyType() == EnemyType.LANCER) {
+        Enemy defeated = event.defeatedEnemy();
+        if (defeated.isPersistentBoss()) {
             String levelId = context.getLevelManager().getCurrentLevelId();
-            permanentFlags.add(createBossFlag(levelId, EnemyType.LANCER));
+            permanentFlags.add(createBossFlag(levelId, defeated.getEnemyType()));
             syncToAccount();
         }
     }

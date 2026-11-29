@@ -2,7 +2,7 @@ package platformer.model.projectiles.types;
 
 import platformer.model.entities.Direction;
 import platformer.model.entities.player.Player;
-import platformer.model.projectiles.PRType;
+import platformer.model.gameObjects.ObjectManager;
 import platformer.model.projectiles.Projectile;
 
 import java.awt.*;
@@ -28,14 +28,14 @@ public class GoblinSpear extends Projectile {
     private int lifeTicks = 0;
 
     public GoblinSpear(int xPos, int yPos, Direction direction) {
-        super(PRType.ARROW, direction);
+        super(direction);
         int dirSign = (direction == Direction.LEFT) ? -1 : 1;
         this.vx = dirSign * SPEED;
         this.hitBox = new Rectangle2D.Double(xPos - LENGTH / 2.0, yPos - HEIGHT / 2.0, LENGTH, HEIGHT);
     }
 
     @Override
-    public void updatePosition(Player player) {
+    public void update(Player player, ObjectManager objectManager, int[][] levelData) {
         lifeTicks++;
         if (lifeTicks >= MAX_LIFETIME) {
             alive = false;

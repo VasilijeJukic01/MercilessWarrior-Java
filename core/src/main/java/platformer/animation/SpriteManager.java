@@ -33,7 +33,7 @@ public class SpriteManager {
     private final Map<EnemyType, BufferedImage[][]> enemyAnimations = new ConcurrentHashMap<>();
     private final Map<ObjType, BufferedImage[]> objectAnimations = new ConcurrentHashMap<>();
     private final Map<NpcType, BufferedImage[]> npcAnimations = new ConcurrentHashMap<>();
-    private final Map<NpcType, BufferedImage[][]> followerAnimations = new HashMap<>();
+    private final Map<NpcType, BufferedImage[][]> followerAnimations = new ConcurrentHashMap<>();
     private BufferedImage[][] coinAnimations;
 
     private BufferedImage[] fireballAnimations;
@@ -47,7 +47,7 @@ public class SpriteManager {
     private BufferedImage arrowImage;
     private BufferedImage roricArrowImage;
 
-    private final Map<NpcType, BufferedImage> npcIcons = new HashMap<>();
+    private final Map<NpcType, BufferedImage> npcIcons = new ConcurrentHashMap<>();
 
     private SpriteManager() {}
 
@@ -63,7 +63,7 @@ public class SpriteManager {
     }
 
     /**
-     * Loads all necessary game assets into memory. This should be called once during the game's initialization phase.
+     * Loads all necessary game assets into memory during game initialization.
      */
     public void loadAllAssets() {
         EnemyRegistry enemyRegistry = EnemyRegistry.getInstance();
@@ -97,20 +97,8 @@ public class SpriteManager {
         rawSheets.clear();
     }
 
-    // Animation loader
     /**
-     * Load animation from sprite sheet
-     *
-     * @param basePath path to sprite sheet
-     * @param frames number of frames in animation
-     * @param row row of animation
-     * @param width width of frame
-     * @param height height of frame
-     * @param offset offset of animation
-     * @param x width of sprite
-     * @param y height of sprite
-     *
-     * @return animation
+     * Loads a single animation strip from a spritesheet.
      */
     public BufferedImage[] loadFromSprite(String basePath, int frames, int row, int width, int height, int offset, int x, int y) {
         BufferedImage sprite = rawSheets.computeIfAbsent(basePath, path -> ImageUtils.importImage(path, -1, -1));
@@ -219,13 +207,10 @@ public class SpriteManager {
 
     // Objects
     private void loadObjectAnimations() {
-        // Potions
         objectAnimations.put(ObjType.STAMINA_POTION, loadFromSprite(POTIONS_SHEET, 7, 0, POTION_WID, POTION_HEI, 0, POTION_W, POTION_H));
         objectAnimations.put(ObjType.HEAL_POTION, loadFromSprite(POTIONS_SHEET, 7, 1, POTION_WID, POTION_HEI, 0, POTION_W, POTION_H));
-        // Containers
         objectAnimations.put(ObjType.BOX, loadFromSprite(CONTAINERS_SHEET, 8, 0, CONTAINER_WID, CONTAINER_HEI, 0, CONTAINER_W, CONTAINER_H));
         objectAnimations.put(ObjType.BARREL, loadFromSprite(CONTAINERS_SHEET, 8, 1, CONTAINER_WID, CONTAINER_HEI, 0, CONTAINER_W, CONTAINER_H));
-        // Traps
         objectAnimations.put(ObjType.ARROW_TRAP_RIGHT, loadFromSprite(ARROW_TRAP_SHEET, 16, 0, ARROW_TRAP_WID, ARROW_TRAP_HEI, 1, AT_W, AT_H));
         objectAnimations.put(ObjType.ARROW_TRAP_LEFT, objectAnimations.get(ObjType.ARROW_TRAP_RIGHT));
         objectAnimations.put(ObjType.SMASH_TRAP, loadFromSprite(SMASH_TRAP_SHEET, 14, 0, SMASH_TRAP_WID, SMASH_TRAP_HEI, 0, ST_W, ST_H));
@@ -234,8 +219,8 @@ public class SpriteManager {
         objectAnimations.put(ObjType.PENDULUM_TRAP, new BufferedImage[]{ImageUtils.importImage(PENDULUM_TRAP_IMG, -1, -1)});
         objectAnimations.put(ObjType.SPORE_TRAP, new BufferedImage[]{ImageUtils.importImage(SPORE_TRAP_IMG, -1, -1)});
         objectAnimations.put(ObjType.SAW_TRAP, new BufferedImage[]{ImageUtils.importImage(SAW_TRAP_IMG, -1, -1)});
-        // Spikes
-        BufferedImage rawSpike =ImageUtils.importImage(SPIKES_SHEET, -1, -1);
+
+        BufferedImage rawSpike = ImageUtils.importImage(SPIKES_SHEET, -1, -1);
         if (rawSpike != null && rawSpike.getWidth() > rawSpike.getHeight() * 1.7) {
             int cropW = (int) Math.round(rawSpike.getWidth() * 0.60);
             int cropX = (rawSpike.getWidth() - cropW) / 2;
@@ -247,7 +232,7 @@ public class SpriteManager {
         objectAnimations.put(ObjType.SPIKE_DOWN, new BufferedImage[]{ImageUtils.rotateImage(baseSpike, 180)});
         objectAnimations.put(ObjType.SPIKE_LEFT, new BufferedImage[]{ImageUtils.rotateImage(baseSpike, 270)});
         objectAnimations.put(ObjType.SPIKE_RIGHT, new BufferedImage[]{ImageUtils.rotateImage(baseSpike, 90)});
-        // Interactive Objects
+
         objectAnimations.put(ObjType.SHOP, loadFromSprite(SHOP_SHEET, 1, 0, SHOP_WID, SHOP_HEI, 0, SHOP_W, SHOP_H));
         objectAnimations.put(ObjType.BLOCKER, loadFromSprite(BLOCKER_SHEET, 12, 0, BLOCKER_WID, BLOCKER_HEI, 0, BLOCKER_W, BLOCKER_H));
         objectAnimations.put(ObjType.SAVE_TOTEM, loadFromSprite(TOTEM_SHEET, 1, 0, SAVE_TOTEM_WID, SAVE_TOTEM_HEI, 0, TOTEM_W, TOTEM_H));
@@ -256,12 +241,10 @@ public class SpriteManager {
         objectAnimations.put(ObjType.TABLE, loadFromSprite(TABLE_IMG, 1, 0, TABLE_WID, TABLE_HEI, 0, TABLE_W, TABLE_H));
         objectAnimations.put(ObjType.BOARD, loadFromSprite(BOARD_IMG, 1, 0, BOARD_WID, BOARD_HEI, 0, BOARD_W, BOARD_H));
         objectAnimations.put(ObjType.HERB, loadFromSprite(HERB_IMG, 1, 0, HERB_WID, HERB_HEI, 0, HERB_W, HERB_H));
-        // Decorations & Static Objects
         objectAnimations.put(ObjType.CANDLE, loadFromSprite(CANDLE_IMG, 1, 0, CANDLE_WID, CANDLE_HEI, 0, CANDLE_W, CANDLE_H));
-        // Tiled / Animated Textures
         objectAnimations.put(ObjType.LAVA, loadFromSprite(LAVA_SHEET, 16, 0, LAVA_WID, LAVA_HEI, 0, LAVA_W, LAVA_H));
         objectAnimations.put(ObjType.BRICK, loadFromSprite(BRICK_SHEET, 8, 0, BRICK_WID, BRICK_HEI, 0, BRICK_W, BRICK_H));
-        // Coins
+
         loadCoinAnimations();
         objectAnimations.put(ObjType.COIN, coinAnimations[0]);
     }
@@ -292,7 +275,9 @@ public class SpriteManager {
         for (NpcType type : NpcType.values()) {
             String path = AVATAR_PATH.replace("$", type.name());
             BufferedImage portrait = ImageUtils.importImage(path, -1, -1);
-            npcIcons.put(type, portrait);
+            if (portrait != null) {
+                npcIcons.put(type, portrait);
+            }
         }
     }
 
@@ -351,7 +336,7 @@ public class SpriteManager {
     // Projectiles & Spells
     private void loadProjectileAndSpellAnimations() {
         lightningAnimations = loadFromSprite(LIGHTNING_SHEET, 8, 0, LIGHTNING_WIDTH, LIGHTNING_HEIGHT, 0, LIGHTNING_W, LIGHTNING_H);
-        fireballAnimations = loadFromSprite(FIREBALL_SHEET, 9, 0, FB_WID, FB_HEI,0, FIREBALL_W, FIREBALL_H);
+        fireballAnimations = loadFromSprite(FIREBALL_SHEET, 9, 0, FB_WID, FB_HEI, 0, FIREBALL_W, FIREBALL_H);
 
         roricProjectileAnimations = new BufferedImage[3][];
         roricProjectileAnimations[0] = loadFromSprite(RORIC_SPELLS_SHEET, 5, 8, RORIC_BEAM_WID, RORIC_BEAM_HEI, 0, RORIC_PROJECTILE_W, RORIC_PROJECTILE_H);
@@ -441,5 +426,4 @@ public class SpriteManager {
     public BufferedImage getNpcPortrait(NpcType type) {
         return npcIcons.get(type);
     }
-
 }

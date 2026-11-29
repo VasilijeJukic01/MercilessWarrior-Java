@@ -12,7 +12,6 @@ import platformer.model.effects.ScreenEffectsManager;
 import platformer.model.effects.particles.DustType;
 import platformer.model.entities.Direction;
 import platformer.model.entities.Entity;
-import platformer.model.entities.enemies.boss.Lancer;
 import platformer.model.entities.enemies.boss.Roric;
 import platformer.model.entities.enemies.boss.roric.RoricClone;
 import platformer.model.entities.enemies.renderer.*;
@@ -151,44 +150,35 @@ public class EnemyManager {
         return new double[]{dmg, critical};
     }
 
-    /**
-     * Handles hitting enemies within a specified attack box.
-     * This method implements a "cleave" mechanic, allowing a single swing to hit multiple enemies.
-     * To maintain game balance, damage falloff is applied:
-     * The first enemy hit takes full damage, and each subsequent enemy hit in the same swing takes progressively less damage.
-     * <p>
-     * The process is as follows:
-     * 1. Gathers all living enemies that intersect with the player's attack box.
-     * 2. Sorts the intersected enemies by their distance from the player to ensure a consistent and fair application of damage falloff.
-     * 3. Iterates through list, applying damage with a falloff multiplier (100%, 75%, 56%, etc.).
-     *
-     * @param attackBox player's attack hitbox.
-     * @param player    entity who is performing the attack.
-     */
-    public HitResult checkEnemyHit(Rectangle2D.Double attackBox, Player player) {
-        // Todo: Create method for this
+    private boolean checkRoricCloneShatter(Rectangle2D.Double attackBox, Player player) {
         for (RoricClone clone : roricClones) {
-            if (clone.isAlive() && attackBox.intersects(clone.getHitBox())) {
-                if (clone.shatter()) {
-                    EventBus.getInstance().publish(new HitStopEvent(7));
-                    int sx = (int) clone.getHitBox().getCenterX() - context.getCamera().getXOffset();
-                    int sy = (int) clone.getHitBox().getCenterY() - context.getCamera().getYOffset();
-                    screenEffectsManager.triggerShake(10, 6.0);
-                    screenEffectsManager.triggerShockwave(sx, sy, scale(88), 20, new Color(95, 255, 165));
-                    context.getEffectManager().spawnDustParticles(clone.getHitBox().getCenterX(), clone.getHitBox().getCenterY(), 18, DustType.IMPACT_SPARK, player.getFlipSign(), null);
-                    context.getEffectManager().spawnDamageNumber("SHATTER!", clone.getHitBox().getCenterX(), clone.getHitBox().y, new Color(95, 255, 165));
-                    player.changeStamina(12);
-                    player.changeHealth(6);
-                    player.addAction(PlayerAction.DASH_HIT);
-                    return HitResult.HIT;
-                }
+            if (clone.isAlive() && attackBox.intersects(clone.getHitBox()) && clone.shatter()) {
+                EventBus.getInstance().publish(new HitStopEvent(7));
+                int sx = (int) clone.getHitBox().getCenterX() - context.getCamera().getXOffset();
+                int sy = (int) clone.getHitBox().getCenterY() - context.getCamera().getYOffset();
+                screenEffectsManager.triggerShake(10, 6.0);
+                screenEffectsManager.triggerShockwave(sx, sy, scale(88), 20, new Color(95, 255, 165));
+                context.getEffectManager().spawnDustParticles(clone.getHitBox().getCenterX(), clone.getHitBox().getCenterY(), 18, DustType.IMPACT_SPARK, player.getFlipSign(), null);
+                context.getEffectManager().spawnDamageNumber("SHATTER!", clone.getHitBox().getCenterX(), clone.getHitBox().y, new Color(95, 255, 165));
+                player.changeStamina(12);
+                player.changeHealth(6);
+                player.addAction(PlayerAction.DASH_HIT);
+                return true;
             }
+        }
+        return false;
+    }
+
+    public HitResult checkEnemyHit(Rectangle2D.Double attackBox, Player player) {
+        if (checkRoricCloneShatter(attackBox, player)) {
+            return HitResult.HIT;
         }
 
         HitResult result = HitResult.MISS;
 
         List<Enemy> intersectingEnemies = new ArrayList<>();
         for (Enemy enemy : getAllEnemies()) {
+            if (!enemy.isDamageable()) continue;
             if (enemy.isAlive() && enemy.getEnemyAction() != Anim.DEATH && attackBox.intersects(enemy.getHitBox())) {
                 if (enemy.getEnemyAction() == Anim.HIDE || enemy.getEnemyAction() == Anim.REVEAL) continue;
                 intersectingEnemies.add(enemy);
@@ -223,7 +213,7 @@ public class EnemyManager {
                     EventBus.getInstance().publish(new HitStopEvent(stopFrames));
 
                     if (wasStunned) enemy.wakeUp();
-                    else if (isFinisher && enemy.isAlive() && enemy.getEnemyAction() != Anim.DEATH && !(enemy instanceof Lancer)) {
+                    else if (isFinisher && enemy.isAlive() && enemy.getEnemyAction() != Anim.DEATH && enemy.isStunnableByComboFinisher()) {
                         if (rand.nextDouble() < 0.40) {
                             enemy.freeze(150);
                         }
@@ -284,7 +274,7 @@ public class EnemyManager {
         double undeadFlame = baseFlame * cb.getFlameUndeadMultiplier();
 
         for (Enemy enemy : getAllEnemies()) {
-            if (enemy.isBoss() || !enemy.isAlive()) continue;
+            if (enemy.isBoss() || !enemy.isDamageable() || !enemy.isAlive()) continue;
             Anim action = enemy.getEnemyAction();
             if (action == Anim.DEATH || action == Anim.HIDE) continue;
 
@@ -309,7 +299,7 @@ public class EnemyManager {
             }
         }
         for (Enemy enemy : getAllEnemies()) {
-            if (enemy.isAlive() && enemy.getEnemyAction() != Anim.DEATH && object.intersects(enemy.getHitBox())) {
+            if (enemy.isDamageable() && enemy.isAlive() && enemy.getEnemyAction() != Anim.DEATH && object.intersects(enemy.getHitBox())) {
                 enemy.hit(BalanceManager.getInstance().getCombat().getTrapInstantKillDamage(), false, false);
             }
         }
@@ -327,7 +317,7 @@ public class EnemyManager {
             double spellMult = context.getPlayer().getStats().getSpellMultiplier();
             double fbDamage = cb.getPlayerFireballDamage() * spellMult;
             for (Enemy enemy : getAllEnemies()) {
-                if (enemy instanceof Roric) continue;
+                if (!enemy.isDamageable()) continue;
                 if (enemy.isAlive() && enemy.getEnemyAction() != Anim.DEATH && projectile.getShapeBounds().intersects(enemy.getHitBox())) {
                     if (enemy.hit(fbDamage, false, true)) {
                         String dmgText = String.format("%.1f", fbDamage);
@@ -345,7 +335,7 @@ public class EnemyManager {
 
         if (projectile instanceof Arrow) {
             for (Enemy enemy : getAllEnemies()) {
-                if (enemy.isBoss() || !enemy.isAlive() || enemy.getEnemyAction() == Anim.DEATH) continue;
+                if (enemy.isBoss() || !enemy.isDamageable() || !enemy.isAlive() || enemy.getEnemyAction() == Anim.DEATH) continue;
                 if (projectile.getShapeBounds().intersects(enemy.getHitBox())) {
                     enemy.hit(cb.getTrapProjectileToEnemyDamage(), false, false);
                     Direction projectileDirection = projectile.getDirection();
@@ -374,7 +364,7 @@ public class EnemyManager {
      * @param player     The player entity.
      */
     public void applyUltimateStrike(Enemy enemy, double damage, boolean isCritical, Player player) {
-        if (enemy == null || !enemy.isAlive() || enemy.getEnemyAction() == Anim.DEATH || enemy instanceof Roric) return;
+        if (enemy == null || !enemy.isDamageable() || !enemy.isAlive() || enemy.getEnemyAction() == Anim.DEATH) return;
 
         enemy.wakeUp();
         enemy.setPushDirection(enemy.getHitBox().getCenterX() >= player.getHitBox().getCenterX() ? Direction.RIGHT : Direction.LEFT);
@@ -418,18 +408,12 @@ public class EnemyManager {
                 enemy.updateCinematicIdle(levelData);
                 continue;
             }
-            if (enemy instanceof Lancer lancer) {
-                lancer.update(levelData, player, context.getSpellManager(), context.getObjectManager(), context.getGameState().getBossInterface());
-            }
-            else if (enemy instanceof Roric roric) {
-                roric.update(levelData, player, context.getSpellManager(), this, context.getObjectManager(), context.getGameState().getBossInterface());
-            }
-            else {
-                enemy.update(levelData, player, follower);
+            enemy.update(levelData, context);
+            if (!enemy.isBoss()) {
                 checkEnemyAttackObject(enemy);
-                if (enemy.getEnemyAction() == Anim.DEATH) {
-                    checkEnemyDying(enemy);
-                }
+            }
+            if (enemy.getEnemyAction() == Anim.DEATH) {
+                checkEnemyDying(enemy);
             }
         }
         updateClones(levelData, player);
@@ -441,7 +425,7 @@ public class EnemyManager {
     }
 
     private void updateClones(int[][] levelData, Player player) {
-        roricClones.forEach(clone -> clone.update(levelData, player, context.getSpellManager(), this, context.getObjectManager(), context.getGameState().getBossInterface()));
+        roricClones.forEach(clone -> clone.update(levelData, context));
         roricClones.removeIf(clone -> !clone.isAlive());
     }
 
@@ -476,7 +460,7 @@ public class EnemyManager {
     }
 
     private void spawnRoricCloneInternal(int spawnX, int spawnY, boolean sniperMode) {
-        Player player = context.getGameState().getPlayer();
+        Player player = context.getPlayer();
         RoricClone clone = new RoricClone(spawnX, spawnY, sniperMode);
         clone.getHitBox().x = spawnX;
         if (!sniperMode && context.getLevelManager() != null && context.getLevelManager().getCurrentLevel() != null) {
@@ -497,11 +481,24 @@ public class EnemyManager {
         }
     }
 
-    // Reset
+    public void clearRoricClones() {
+        for (RoricClone clone : roricClones) {
+            clone.kill();
+        }
+        roricClones.clear();
+    }
+
+    public boolean isBossFightActive() {
+        for (Enemy enemy : cachedAllEnemies) {
+            if (enemy.isBossFightActive()) return true;
+        }
+        return false;
+    }
+
     public void reset() {
         combatDirector.reset();
         spellHitTimers.clear();
-        roricClones.clear();
+        clearRoricClones();
         processedDeaths.clear();
         resetEnemies();
     }

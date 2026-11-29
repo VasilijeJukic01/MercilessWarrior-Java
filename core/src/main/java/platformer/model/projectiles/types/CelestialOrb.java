@@ -3,7 +3,10 @@ package platformer.model.projectiles.types;
 import platformer.animation.SpriteManager;
 import platformer.audio.Audio;
 import platformer.audio.types.Sound;
+import platformer.core.GameContext;
+import platformer.model.effects.particles.DustType;
 import platformer.model.entities.player.Player;
+import platformer.model.entities.player.PlayerAction;
 import platformer.model.gameObjects.ObjectManager;
 import platformer.model.projectiles.PRType;
 import platformer.model.projectiles.Projectile;
@@ -16,10 +19,7 @@ import java.awt.image.BufferedImage;
 import static platformer.constants.Constants.*;
 
 /**
- * Pixel-art rotating Celestial Orb supporting:
- * - STANDARD: Used by the Stage 3 Celestial Vortex (supports standard emerald and golden healing orbs).
- * - SKY_DROP: Stage 1 ceiling curtain orb with a 0.41s vertical laser telegraph and fast drop speed.
- * - SIDE_WALL: Stage 2 horizontal sweeping wall orb with color-coded lane telegraphs.
+ * Rotating Celestial Orb supporting STANDARD vortex, SKY_DROP ceiling curtain, and SIDE_WALL horizontal sweeps.
  */
 public class CelestialOrb extends Projectile {
 
@@ -44,7 +44,6 @@ public class CelestialOrb extends Projectile {
 
     private final BufferedImage[] animations;
     private final Mode mode;
-    private final double speed;
     private final double vx, vy;
     private final boolean dashWall;
     private final boolean golden;
@@ -65,9 +64,9 @@ public class CelestialOrb extends Projectile {
         this.animations = golden ? getGoldenAnimations() : SpriteManager.getInstance().getRoricProjectileAnimations()[2];
         this.mode = Mode.STANDARD;
         this.dashWall = false;
-        this.speed = BASE_SPEED * speedMult;
-        this.vx = Math.cos(angle) * this.speed;
-        this.vy = Math.sin(angle) * this.speed;
+        double spd = BASE_SPEED * speedMult;
+        this.vx = Math.cos(angle) * spd;
+        this.vy = Math.sin(angle) * spd;
         initHitBox(xPos, yPos);
     }
 
@@ -95,7 +94,6 @@ public class CelestialOrb extends Projectile {
         this.mode = mode;
         this.vx = vx;
         this.vy = vy;
-        this.speed = Math.hypot(vx, vy);
         this.floorWorldY = floorWorldY;
         this.dashWall = dashWall;
         initHitBox(xPos, yPos);
@@ -141,7 +139,7 @@ public class CelestialOrb extends Projectile {
     }
 
     @Override
-    public void updatePosition(Player player) {
+    public void update(Player player, ObjectManager objectManager, int[][] levelData) {
         lifeTicks++;
         if (lifeTicks >= MAX_LIFETIME) {
             alive = false;
@@ -187,7 +185,38 @@ public class CelestialOrb extends Projectile {
     }
 
     @Override
-    public void updatePosition(Player player, ObjectManager objectManager, int[][] levelData) {
+    public void onPlayerHit(Player player, GameContext context) {
+        if (golden) {
+            player.changeHealth(12.0);
+            player.changeStamina(8.0);
+            Audio.getInstance().getAudioPlayer().playSound(Sound.COIN_PICK);
+            context.getEffectManager().spawnDustParticles(hitBox.getCenterX(), hitBox.getCenterY(), 12, DustType.CRITICAL_HIT, 0, null);
+            this.alive = false;
+            return;
+        }
+        if (player.checkAction(PlayerAction.DASH)) return;
+        super.onPlayerHit(player, context);
+    }
+
+    @Override
+    public boolean hasHitLevel(int[][] lvlData) {
+        if (mode == Mode.SIDE_WALL || mode == Mode.SKY_DROP) {
+            double centerX = hitBox.getCenterX();
+            return centerX < -TILES_SIZE || centerX > (lvlData.length + 1) * TILES_SIZE;
+        }
+        return super.hasHitLevel(lvlData);
+    }
+
+    @Override
+    public boolean isHarmful() {
+        if (mode == Mode.SKY_DROP && warmupTicks < SKY_DROP_TELEGRAPH_TICKS) return false;
+        if (mode == Mode.SIDE_WALL && warmupTicks < SIDE_WALL_TELEGRAPH_TICKS) return false;
+        return true;
+    }
+
+    @Override
+    public boolean isDeflectableByArenaShield() {
+        return !golden;
     }
 
     private void recordTrail() {
@@ -197,20 +226,6 @@ public class CelestialOrb extends Projectile {
             trailHead = (trailHead + 1) % TRAIL_LEN;
             if (trailCount < TRAIL_LEN) trailCount++;
         }
-    }
-
-    public boolean isHarmful() {
-        if (mode == Mode.SKY_DROP && warmupTicks < SKY_DROP_TELEGRAPH_TICKS) return false;
-        if (mode == Mode.SIDE_WALL && warmupTicks < SIDE_WALL_TELEGRAPH_TICKS) return false;
-        return true;
-    }
-
-    public boolean isGolden() {
-        return golden;
-    }
-
-    public boolean ignoresFloorCollision() {
-        return mode == Mode.SIDE_WALL || mode == Mode.SKY_DROP;
     }
 
     @Override

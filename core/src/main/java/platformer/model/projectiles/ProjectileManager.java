@@ -1,16 +1,13 @@
 package platformer.model.projectiles;
 
 import platformer.audio.Audio;
-import platformer.audio.types.Sound;
 import platformer.core.GameContext;
-import platformer.core.config.BalanceManager;
 import platformer.event.EventBus;
 import platformer.event.events.effects.HitStopEvent;
 import platformer.model.effects.particles.DustType;
 import platformer.model.entities.Cooldown;
 import platformer.model.entities.player.Player;
 import platformer.model.entities.player.PlayerAction;
-import platformer.model.projectiles.types.*;
 
 import java.awt.*;
 import java.awt.geom.Rectangle2D;
@@ -22,7 +19,7 @@ import static platformer.constants.Constants.*;
 import static platformer.physics.CollisionDetector.isProjectileHitLevel;
 
 /**
- * Manages all projectiles in the game, including their creation, updates, arena shield deflection, and rendering.
+ * Manages all projectiles in the game, including updates, arena shield deflection, terrain hits, and rendering.
  */
 public class ProjectileManager {
 
@@ -51,45 +48,25 @@ public class ProjectileManager {
         for (Projectile projectile : snapshot) {
             if (!projectile.isAlive()) continue;
 
-            projectile.updatePosition(player);
-            projectile.updatePosition(player, context.getObjectManager(), lvlData);
+            projectile.update(player, context.getObjectManager(), lvlData);
+            if (!projectile.isAlive()) continue;
 
-            if (shieldCatchBox != null && isRoricShieldDeflectable(projectile) && projectile.getShapeBounds().intersects(shieldCatchBox)) {
+            if (shieldCatchBox != null && projectile.isDeflectableByArenaShield() && projectile.isHarmful() && projectile.getShapeBounds().intersects(shieldCatchBox)) {
                 handleRoricShieldDeflect(projectile, player);
                 continue;
             }
 
-            if (projectile.getShapeBounds().intersects(player.getHitBox())) {
-                if (projectile instanceof CelestialOrb orb) {
-                    if (!orb.isHarmful()) continue;
-                    if (orb.isGolden()) {
-                        if (orb.getShapeBounds().intersects(player.getHitBox())) {
-                            player.changeHealth(12.0);
-                            player.changeStamina(8.0);
-                            Audio.getInstance().getAudioPlayer().playSound(Sound.COIN_PICK);
-                            context.getEffectManager().spawnDustParticles(orb.getHitBox().getCenterX(), orb.getHitBox().getCenterY(), 12, DustType.CRITICAL_HIT, 0, null);
-                            orb.setAlive(false);
-                        }
-                        continue;
-                    }
-                    if (player.checkAction(PlayerAction.DASH)) continue;
-                }
-                double dmg = BalanceManager.getInstance().getCombat().getEnemyProjectileToPlayerDamage();
-                player.changeHealth(-dmg, projectile);
-                projectile.setAlive(false);
+            if (projectile.canHitPlayer() && projectile.isHarmful() && projectile.getShapeBounds().intersects(player.getHitBox())) {
+                projectile.onPlayerHit(player, context);
             }
             else if (isProjectileHitLevel(lvlData, projectile)) {
                 projectile.setAlive(false);
             }
-            else if (projectile instanceof Fireball) {
+            else if (projectile.isPlayerProjectile()) {
                 context.getObjectManager().getObjectBreakHandler().checkProjectileBreak(projectiles);
             }
         }
         context.getEnemyManager().checkEnemyProjectileHit(projectiles);
-    }
-
-    private boolean isRoricShieldDeflectable(Projectile p) {
-        return p instanceof RoricArrow || p instanceof RoricAngledArrow || p instanceof CelestialOrb;
     }
 
     private void handleRoricShieldDeflect(Projectile projectile, Player player) {
@@ -120,7 +97,6 @@ public class ProjectileManager {
         }
     }
 
-    // Checkers
     /**
      * Checks if a player's attack box intersects with any projectiles.
      * If the player has the deflect perk, the intersecting projectile is destroyed.
@@ -130,7 +106,7 @@ public class ProjectileManager {
     public void checkProjectileDeflect(Rectangle2D.Double attackBox) {
         if (!context.getPlayer().getStats().getPerks().isDeflect()) return;
         projectiles.stream()
-                .filter(projectile -> projectile.isAlive() && !(projectile instanceof Fireball) && projectile.getShapeBounds().intersects(attackBox))
+                .filter(projectile -> projectile.isAlive() && projectile.isDeflectableBySword() && projectile.getShapeBounds().intersects(attackBox))
                 .forEach(projectile -> {
                     projectile.setAlive(false);
                     context.getPlayer().changeStamina(8);
@@ -147,7 +123,6 @@ public class ProjectileManager {
         }
     }
 
-    // Reset
     public void reset() {
         projectiles.clear();
     }

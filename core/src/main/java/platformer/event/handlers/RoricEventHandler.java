@@ -15,9 +15,7 @@ import platformer.model.effects.EffectManager;
 import platformer.model.effects.ScreenEffectsManager;
 import platformer.model.effects.particles.DustType;
 import platformer.model.entities.Direction;
-import platformer.model.entities.enemies.Enemy;
 import platformer.model.entities.enemies.boss.Roric;
-import platformer.model.entities.enemies.boss.roric.RoricClone;
 import platformer.model.entities.enemies.boss.roric.RoricPhaseManager;
 import platformer.model.entities.player.Player;
 import platformer.model.gameObjects.ObjType;
@@ -160,10 +158,6 @@ public class RoricEventHandler implements EventHandler {
         if (roric != null) roric.getPhaseManager().unpause();
     }
 
-    /**
-     * Called every frame by the GameState. This method checks the elapsed fight time to trigger precisely scripted events.
-     * It is primarily used to fire off the rapid succession of screen flashes during Roric's 'Bridge' (Phase 3) sequence.
-     */
     @Override
     public void continuousUpdate() {
         if (currSequence != SequenceState.INACTIVE) {
@@ -338,9 +332,7 @@ public class RoricEventHandler implements EventHandler {
         context.getRainManager().stopRaining();
         context.getProjectileManager().reset();
         context.getSpellManager().reset();
-        for (Enemy e : context.getEnemyManager().getAllEnemies()) {
-            if (e instanceof RoricClone) ((RoricClone) e).kill();
-        }
+        context.getEnemyManager().clearRoricClones();
         context.getGameState().getBossInterface().reset();
 
         ogMusicVol = Audio.getInstance().getAudioPlayer().getMusicVolume();

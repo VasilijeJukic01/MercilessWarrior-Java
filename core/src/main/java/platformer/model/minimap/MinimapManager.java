@@ -478,7 +478,7 @@ public class MinimapManager {
 
         RoomData roomData = context.getLevelManager().getRoomData(roomId);
         if (roomData == null || roomData.getMinimapIcons() == null) return true;
-        boolean bossFightActive = context.getGameState() != null && context.getGameState().getBossInterface() != null && context.getGameState().getBossInterface().isActive() && roomId.equals(context.getLevelManager().getCurrentLevelId());
+        boolean bossFightActive = context.getEnemyManager() != null && context.getEnemyManager().isBossFightActive() && roomId.equals(context.getLevelManager().getCurrentLevelId());
         for (MinimapIconMetadata rule : roomData.getMinimapIcons()) {
             if (rule.getType() == icon.type()) {
                 if (!rule.isConditionMet(context.getWorldMemoryManager(), context.getQuestManager(), bossFightActive)) {

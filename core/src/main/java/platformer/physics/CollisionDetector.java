@@ -2,12 +2,8 @@ package platformer.physics;
 
 import platformer.model.entities.Direction;
 import platformer.model.projectiles.Projectile;
-import platformer.model.projectiles.types.CelestialOrb;
-import platformer.model.projectiles.types.GoblinBomb;
-import platformer.model.projectiles.types.LightningBall;
 import platformer.constants.Constants;
 
-import java.awt.*;
 import java.awt.geom.Rectangle2D;
 
 import static platformer.constants.Constants.*;
@@ -300,20 +296,7 @@ public final class CollisionDetector {
      * @return {@code true} if the projectile is hitting a solid tile, {@code false} otherwise.
      */
     public static boolean isProjectileHitLevel(int[][] lvlData, Projectile projectile) {
-        if (projectile instanceof GoblinBomb) return false;
-        Rectangle bounds = projectile.getShapeBounds().getBounds();
-        if (projectile instanceof CelestialOrb orb && orb.ignoresFloorCollision()) {
-            double centerX = bounds.getCenterX();
-            return centerX < -TILES_SIZE || centerX > (lvlData.length + 1) * TILES_SIZE;
-        }
-        if (projectile instanceof LightningBall) {
-            double centerX = bounds.getCenterX(), centerY = bounds.getCenterY();
-            if (centerX <= TILES_SIZE * 2 || centerX >= (lvlData.length - 2) * TILES_SIZE) {
-                return isSolid(centerX, centerY, lvlData);
-            }
-            return centerY >= (lvlData[0].length - 1) * TILES_SIZE;
-        }
-        return isSolid(bounds.x + bounds.width, bounds.y + bounds.height, lvlData);
+        return projectile.hasHitLevel(lvlData);
     }
 
     /**

@@ -3,6 +3,7 @@ package platformer.model.entities.enemies.boss;
 import platformer.animation.Anim;
 import platformer.animation.SpriteManager;
 import platformer.audio.types.Sound;
+import platformer.core.GameContext;
 import platformer.event.EventBus;
 import platformer.event.events.ClashRequestedEvent;
 import platformer.event.events.effects.ScreenShakeEvent;
@@ -423,7 +424,9 @@ public class Lancer extends Enemy {
     }
 
     @Override
-    public void update(int[][] levelData, Player player, Entity follower) {}
+    public void update(int[][] levelData, GameContext context) {
+        update(levelData, context.getPlayer(), context.getSpellManager(), context.getObjectManager(), context.getGameState().getBossInterface());
+    }
 
     public void update(int[][] levelData, Player player, SpellManager spellManager, ObjectManager objectManager, BossInterface bossInterface) {
         audioHandler.update();
@@ -520,6 +523,21 @@ public class Lancer extends Enemy {
     }
 
     // Getters & Setters
+    @Override
+    public boolean isBossFightActive() {
+        return alive && start;
+    }
+
+    @Override
+    public boolean isPersistentBoss() {
+        return true;
+    }
+
+    @Override
+    public void engageBossFight(GameContext context) {
+        engageFight(context.getObjectManager());
+    }
+
     public AfterimageTrail getAfterimageTrail() {
         return afterimageTrail;
     }

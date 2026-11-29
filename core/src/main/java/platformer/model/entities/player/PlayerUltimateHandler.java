@@ -9,7 +9,6 @@ import platformer.event.EventBus;
 import platformer.event.events.effects.HitStopEvent;
 import platformer.model.effects.particles.DustType;
 import platformer.model.entities.enemies.Enemy;
-import platformer.model.entities.enemies.boss.Roric;
 import platformer.physics.CollisionDetector;
 import platformer.ui.buttons.UIButtonRenderer;
 
@@ -164,7 +163,7 @@ public class PlayerUltimateHandler {
 
         List<Enemy> list = new ArrayList<>();
         for (Enemy e : context.getEnemyManager().getAllEnemies()) {
-            if (!e.isAlive() || !e.isVisible() || e instanceof Roric) continue;
+            if (!e.isAlive() || !e.isVisible() || !e.isDamageable()) continue;
             Anim action = e.getEnemyAction();
             if (action == Anim.DEATH || action == Anim.HIDE || action == Anim.REVEAL) continue;
             if (viewport.intersects(e.getHitBox())) {

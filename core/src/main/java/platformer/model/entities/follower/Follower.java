@@ -17,7 +17,6 @@ import platformer.model.entities.player.Player;
 import platformer.model.gameObjects.Interactable;
 import platformer.model.gameObjects.ObjectManager;
 import platformer.model.gameObjects.npc.NpcType;
-import platformer.model.levels.Trigger;
 import platformer.physics.CollisionDetector;
 import platformer.ui.buttons.UIButtonRenderer;
 
@@ -135,9 +134,6 @@ public class Follower extends Entity implements Interactable {
         if (type == NpcType.ANITA) this.behavior = new AnitaBehavior();
         else if (type == NpcType.SIR_DEJANOVIC) this.behavior = new DejanovicBehavior();
         else this.behavior = new PassiveBehavior();
-    }
-
-    public void setLevelTriggers(List<Trigger> triggers) {
     }
 
     private void ensureClearOfFloor(int[][] levelData) {

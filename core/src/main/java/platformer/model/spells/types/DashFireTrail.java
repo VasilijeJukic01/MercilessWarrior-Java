@@ -4,7 +4,6 @@ import platformer.animation.Anim;
 import platformer.core.GameContext;
 import platformer.model.effects.particles.DustType;
 import platformer.model.entities.enemies.Enemy;
-import platformer.model.entities.enemies.boss.Roric;
 import platformer.model.entities.player.Player;
 import platformer.model.entities.player.PlayerAction;
 import platformer.model.spells.Spell;
@@ -150,7 +149,7 @@ public class DashFireTrail extends Spell {
         double spellMult = context.getPlayer().getStats().getSpellMultiplier();
         double burnDmg = 4.0 * spellMult;
         for (Enemy enemy : context.getEnemyManager().getAllEnemies()) {
-            if (enemy instanceof Roric) continue;
+            if (!enemy.isDamageable()) continue;
             if (enemy.isAlive() && enemy.getEnemyAction() != Anim.DEATH && enemy.getEnemyAction() != Anim.HIDE) {
                 if (hitBox.intersects(enemy.getHitBox())) {
                     enemy.spellHit(burnDmg);
