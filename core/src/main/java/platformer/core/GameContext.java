@@ -2,16 +2,15 @@ package platformer.core;
 
 import lombok.Getter;
 import lombok.Setter;
-import platformer.model.combat.ClashManager;
-import platformer.model.combat.RoricBarrageManager;
+import platformer.model.combat.CombatSequenceManager;
 import platformer.model.cutscene.CutsceneManager;
 import platformer.model.dialogue.DialogueManager;
 import platformer.model.effects.EffectManager;
+import platformer.model.effects.RainManager;
 import platformer.model.effects.ScreenEffectsManager;
+import platformer.model.effects.TimeCycleManager;
 import platformer.model.effects.decorations.DecorationEffectManager;
 import platformer.model.effects.lighting.LightManager;
-import platformer.model.effects.RainManager;
-import platformer.model.effects.TimeCycleManager;
 import platformer.model.entities.enemies.EnemyManager;
 import platformer.model.entities.player.Player;
 import platformer.model.gameObjects.ObjectManager;
@@ -61,8 +60,7 @@ public final class GameContext {
     private Camera camera;
     private WorldTransitionCoordinator worldTransitionCoordinator;
     private CutsceneManager cutsceneManager;
-    private ClashManager clashManager;
-    private RoricBarrageManager roricBarrageManager;
+    private CombatSequenceManager combatSequenceManager;
     private DecorationEffectManager decorationEffectManager;
     private Player player;
 }

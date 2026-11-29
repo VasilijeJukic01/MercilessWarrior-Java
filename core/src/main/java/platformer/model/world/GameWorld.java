@@ -3,8 +3,7 @@ package platformer.model.world;
 import lombok.Getter;
 import platformer.core.GameClock;
 import platformer.core.GameContext;
-import platformer.model.combat.ClashManager;
-import platformer.model.combat.RoricBarrageManager;
+import platformer.model.combat.CombatSequenceManager;
 import platformer.model.effects.EffectManager;
 import platformer.model.effects.RainManager;
 import platformer.model.effects.TimeCycleManager;
@@ -47,8 +46,7 @@ public class GameWorld {
     private final QuestManager questManager;
     private final WorldMemoryManager worldMemoryManager;
     private final DecorationEffectManager decorationEffectManager;
-    private final ClashManager clashManager;
-    private final RoricBarrageManager roricBarrageManager;
+    private final CombatSequenceManager combatSequenceManager;
 
     public GameWorld(GameContext context) {
         this.gameClock = context.getGameClock();
@@ -64,8 +62,7 @@ public class GameWorld {
         this.questManager = context.getQuestManager();
         this.worldMemoryManager = context.getWorldMemoryManager();
         this.decorationEffectManager = context.getDecorationEffectManager();
-        this.clashManager = context.getClashManager();
-        this.roricBarrageManager = context.getRoricBarrageManager();
+        this.combatSequenceManager = context.getCombatSequenceManager();
 
         this.player = new Player(PLAYER_X, PLAYER_Y, PLAYER_WIDTH, PLAYER_HEIGHT, context);
         context.setPlayer(this.player);
@@ -99,7 +96,6 @@ public class GameWorld {
     // Core
     public void update() {
         if (gameClock != null) gameClock.tick();
-        clashManager.update();
         if (updateSpecial()) return;;
         levelManager.updateGrassInteraction(player);
         enemyManager.update(levelManager.getCurrentLevel().getLvlData(), player, objectManager.getActiveFollower());
@@ -115,16 +111,7 @@ public class GameWorld {
     }
 
     private boolean updateSpecial() {
-        if (clashManager.isActive()) {
-            updateAmbientVisualsOnly();
-            return true;
-        }
-        roricBarrageManager.update();
-        if (roricBarrageManager.isActive()) {
-            if (roricBarrageManager.isPlayerFreeMovementActive()) {
-                player.update();
-                levelManager.updateGrassInteraction(player);
-            }
+        if (combatSequenceManager.updateAndCheckWorldFreeze(player, levelManager)) {
             updateAmbientVisualsOnly();
             return true;
         }
@@ -168,14 +155,12 @@ public class GameWorld {
         spellManager.render(g, xLevelOffset, yLevelOffset);
         effectManager.renderForegroundEffects(g, xLevelOffset, yLevelOffset);
         player.getUltimateHandler().render(g, xLevelOffset, yLevelOffset);
-        clashManager.render(g, xLevelOffset, yLevelOffset);
-        roricBarrageManager.render(g, xLevelOffset, yLevelOffset);
+        combatSequenceManager.render(g, xLevelOffset, yLevelOffset);
         renderLevelBoundsFraming(g, xLevelOffset, yLevelOffset);
     }
 
     /**
      * Masks empty viewport margins outside narrow vertical or compact rooms with black borders.
-     * Sky backgrounds and ambient particles never bleed past the room's actual tile boundaries.
      */
     private void renderLevelBoundsFraming(Graphics g, int xLevelOffset, int yLevelOffset) {
         int levelPixelW = levelManager.getCurrentLevel().getLevelTilesWidth() * TILES_SIZE;
@@ -232,8 +217,7 @@ public class GameWorld {
         rainManager.reset();
         timeCycleManager.reset();
         decorationEffectManager.reset();
-        clashManager.reset();
-        roricBarrageManager.reset();
+        combatSequenceManager.reset();
     }
 
     public void reset() {

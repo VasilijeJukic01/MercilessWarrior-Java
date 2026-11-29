@@ -21,11 +21,7 @@ import java.awt.event.MouseEvent;
 import java.util.*;
 
 /**
- * The GameStateController class is responsible for handling game state changes.
- * It provides functionality to handle mouse and keyboard events, and perform actions based on these events.
- * It also interacts with the GameState, Game, and Player classes to manage the game state.
- * <p>
- * The class maintains a set of pressed keys to track which keys are currently pressed.
+ * Handles keyboard and mouse input during active gameplay.
  */
 public class GameStateController {
 
@@ -46,7 +42,6 @@ public class GameStateController {
         initReleaseActions();
     }
 
-    // Init
     private void initAction(ActionManager<Integer> actionManager, String command, Runnable action) {
         KeyboardController kc = Framework.getInstance().getKeyboardController();
         actionManager.addAction(kc.getKeyForCommand(command), action);
@@ -66,13 +61,10 @@ public class GameStateController {
             if (canDash) player.getActionHandler().doDash();
         });
         initAction(pressActions, "Attack", () -> {
-            if (context.getClashManager() != null && context.getClashManager().isActive()) {
-                context.getClashManager().handleAttackInput();
+            if (context.getCombatSequenceManager() != null && context.getCombatSequenceManager().handleAttackInput()) {
+                return;
             }
-            else if (context.getRoricBarrageManager() != null && context.getRoricBarrageManager().isActive()) {
-                context.getRoricBarrageManager().handleAttackInput();
-            }
-            else if (player.getUltimateHandler().isActive()) {
+            if (player.getUltimateHandler().isActive()) {
                 player.getUltimateHandler().handleRhythmInput();
             }
             else if (context.getGameState().getActiveState() != PlayingState.DIALOGUE) {
@@ -89,8 +81,7 @@ public class GameStateController {
             player.getActionHandler().doSpell();
         });
         initAction(pressActions, "Shield", () -> {
-            if (context.getRoricBarrageManager() != null && context.getRoricBarrageManager().isActive()) {
-                context.getRoricBarrageManager().handleShieldInput();
+            if (context.getCombatSequenceManager() != null && context.getCombatSequenceManager().handleShieldInput()) {
                 return;
             }
             boolean block = player.checkAction(PlayerAction.BLOCK);
@@ -107,9 +98,7 @@ public class GameStateController {
     private void initReleaseActions() {
         initAction(releaseActions, "Pause", () -> {
             PlayingState overlay = context.getGameState().getActiveState();
-            PlayingState newOverlay;
-            if (overlay != null) newOverlay = null;
-            else newOverlay = PlayingState.PAUSE;
+            PlayingState newOverlay = (overlay != null) ? null : PlayingState.PAUSE;
             EventBus.getInstance().publish(new OverlayChangeEvent(newOverlay));
         });
         initAction(releaseActions, "Move Left", () -> {
@@ -191,22 +180,12 @@ public class GameStateController {
         releaseActions.execute(key);
 
         switch (key) {
-            case KeyEvent.VK_F1:
-                showHitBox();
-                break;
-            case KeyEvent.VK_F2:
-                activateStaminaCheat();
-                break;
-            case KeyEvent.VK_F3:
-                activateHealthCheat();
-                break;
-            case KeyEvent.VK_F4:
-                activateCoinsCheat();
-                break;
-            case KeyEvent.VK_F5:
-                openDebugTeleporter();
-                break;
-            default: break;
+            case KeyEvent.VK_F1 -> showHitBox();
+            case KeyEvent.VK_F2 -> activateStaminaCheat();
+            case KeyEvent.VK_F3 -> activateHealthCheat();
+            case KeyEvent.VK_F4 -> activateCoinsCheat();
+            case KeyEvent.VK_F5 -> openDebugTeleporter();
+            default -> {}
         }
         pressedKeys.remove(key);
         context.getGameState().getOverlayManager().keyPressed(e);
@@ -298,7 +277,6 @@ public class GameStateController {
         DebugTeleporterDialog.toggle(context);
     }
 
-    // Helper
     private boolean isBreakableState(PlayingState state) {
         PlayingState[] breakableStates = {
                 PlayingState.SHOP,
@@ -319,5 +297,4 @@ public class GameStateController {
     public void resetKeys() {
         pressedKeys.clear();
     }
-
 }

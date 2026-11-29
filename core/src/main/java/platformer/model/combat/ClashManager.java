@@ -26,7 +26,7 @@ import static platformer.constants.Constants.*;
 /**
  * First-class manager that orchestrates interactive mid-air anime steel-clash minigames between the Player and any Enemy that publishes a {@link ClashRequestedEvent}.
  */
-public class ClashManager {
+public class ClashManager implements CombatSequence {
 
     private enum State {
         INACTIVE,
@@ -102,6 +102,8 @@ public class ClashManager {
 
     public boolean tryStartClash(Enemy targetEnemy, ClashConfig clashConfig) {
         if (context == null || state != State.INACTIVE || cooldownTicks > 0) return false;
+        if (context.getCombatSequenceManager() != null && context.getCombatSequenceManager().hasActiveSequence()) return false;
+
         Player player = context.getPlayer();
         if (player == null || !targetEnemy.isAlive() || targetEnemy.getCurrentHealth() <= 0) return false;
         if (player.getUltimateHandler() != null && player.getUltimateHandler().isActive()) return false;
@@ -856,6 +858,11 @@ public class ClashManager {
 
     private boolean isPlayerZipping() {
         return state == State.LAUNCH_UP || state == State.ZIP_TO_POINT || state == State.FINISHER_SLAM;
+    }
+
+    @Override
+    public boolean onAttackInput() {
+        return handleAttackInput();
     }
 
     public void reset() {

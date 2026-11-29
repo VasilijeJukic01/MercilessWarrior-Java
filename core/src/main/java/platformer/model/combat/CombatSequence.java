@@ -1,0 +1,29 @@
+package platformer.model.combat;
+
+import java.awt.*;
+
+/**
+ * Unified contract for interactive combat minigames and scripted boss duel sequences.
+ */
+public interface CombatSequence {
+
+    boolean isActive();
+
+    default boolean allowsPlayerFreeMovement() {
+        return false;
+    }
+
+    default boolean onAttackInput() {
+        return false;
+    }
+
+    default boolean onShieldInput() {
+        return false;
+    }
+
+    void update();
+
+    void render(Graphics g, int xLevelOffset, int yLevelOffset);
+
+    void reset();
+}

@@ -23,8 +23,7 @@ import platformer.event.handlers.GameFlowEventHandler;
 import platformer.event.handlers.LancerEventHandler;
 import platformer.event.handlers.RoricEventHandler;
 import platformer.event.listeners.QuestSystemListener;
-import platformer.model.combat.ClashManager;
-import platformer.model.combat.RoricBarrageManager;
+import platformer.model.combat.CombatSequenceManager;
 import platformer.model.cutscene.CutsceneManager;
 import platformer.model.dialogue.DialogueManager;
 import platformer.model.effects.EffectManager;
@@ -62,7 +61,6 @@ public class GameInitializer {
 
     /**
      * Creates and configures all major game managers, wires their dependencies, and registers global event listeners.
-     * This is the main entry point for building the game's runtime environment.
      *
      * @param gameState The main game state instance, providing a link back for context-aware systems.
      * @param screenEffectsManager The screen effects manager, which is created early and needs to be passed in.
@@ -98,8 +96,7 @@ public class GameInitializer {
         context.setScreenEffectsManager(screenEffectsManager);
         context.setWorldTransitionCoordinator(new WorldTransitionCoordinator());
         context.setDecorationEffectManager(new DecorationEffectManager());
-        context.setClashManager(new ClashManager());
-        context.setRoricBarrageManager(new RoricBarrageManager());
+        context.setCombatSequenceManager(new CombatSequenceManager());
 
         // Dependency Injection
         context.getPerksManager().wire(context);
@@ -117,8 +114,7 @@ public class GameInitializer {
         context.getCutsceneManager().wire(context);
         context.getWorldTransitionCoordinator().wire(context);
         context.getDecorationEffectManager().wire(context);
-        context.getClashManager().wire(context);
-        context.getRoricBarrageManager().wire(context);
+        context.getCombatSequenceManager().wire(context);
 
         ProjectileFactory.init(context.getProjectileManager());
         context.getEnemyManager().injectScreenEffectsManager(screenEffectsManager);
@@ -130,11 +126,6 @@ public class GameInitializer {
 
     /**
      * Sets up the global event handling by registering various listeners and handlers with the central {@link EventBus}.
-     * This decouples game systems, allowing them to communicate without direct references.
-     *
-     * @param context The {@link GameContext} containing the manager instances that need to listen to events.
-     * @param gameState The {@link GameState} which holds the list of continuous update handlers.
-     * @param screenEffectsManager The {@link ScreenEffectsManager} responsible for visual effects, which needs to respond to certain events.
      */
     private static void initEventListeners(GameContext context, GameState gameState, ScreenEffectsManager screenEffectsManager) {
         EventBus eventBus = EventBus.getInstance();
@@ -160,7 +151,7 @@ public class GameInitializer {
         eventBus.register(LancerDashSlashEvent.class, lancerHandler::onLancerDashSlash);
         eventBus.register(ScreenShakeEvent.class, lancerHandler::onScreenShake);
         eventBus.register(EnemyDefeatedEvent.class, lancerHandler::onEnemyDefeated);
-        eventBus.register(ClashRequestedEvent.class, context.getClashManager()::onClashRequested);
+        eventBus.register(ClashRequestedEvent.class, context.getCombatSequenceManager()::onClashRequested);
 
         // Roric Event Handler
         RoricEventHandler roricHandler = new RoricEventHandler(context);
@@ -168,10 +159,7 @@ public class GameInitializer {
         eventBus.register(RoricTeleportEvent.class, roricHandler::onRoricTeleport);
         eventBus.register(RoricCloneEvent.class, roricHandler::onRoricClone);
         eventBus.register(RoricEffectEvent.class, roricHandler::onRoricEffect);
-        eventBus.register(RoricBarrageRequestedEvent.class, e -> {
-            if (e.galeTetherMode()) context.getRoricBarrageManager().tryStartGaleTether(e.roric());
-            else context.getRoricBarrageManager().tryStartBarrage(e.roric());
-        });
+        eventBus.register(RoricBarrageRequestedEvent.class, context.getCombatSequenceManager()::onRoricBarrageRequested);
 
         // Game Flow Event Handler
         GameFlowEventHandler gameFlowManager = new GameFlowEventHandler(context);
