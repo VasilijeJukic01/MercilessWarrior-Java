@@ -69,6 +69,9 @@ public class GameStateController {
             if (context.getClashManager() != null && context.getClashManager().isActive()) {
                 context.getClashManager().handleAttackInput();
             }
+            else if (context.getRoricBarrageManager() != null && context.getRoricBarrageManager().isActive()) {
+                context.getRoricBarrageManager().handleAttackInput();
+            }
             else if (player.getUltimateHandler().isActive()) {
                 player.getUltimateHandler().handleRhythmInput();
             }
@@ -86,6 +89,10 @@ public class GameStateController {
             player.getActionHandler().doSpell();
         });
         initAction(pressActions, "Shield", () -> {
+            if (context.getRoricBarrageManager() != null && context.getRoricBarrageManager().isActive()) {
+                context.getRoricBarrageManager().handleShieldInput();
+                return;
+            }
             boolean block = player.checkAction(PlayerAction.BLOCK);
             if (block) return;
             player.setBlock(true);

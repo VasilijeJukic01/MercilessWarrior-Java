@@ -166,6 +166,25 @@ public class EnemyManager {
      * @param player    entity who is performing the attack.
      */
     public HitResult checkEnemyHit(Rectangle2D.Double attackBox, Player player) {
+        // Todo: Create method for this
+        for (RoricClone clone : roricClones) {
+            if (clone.isAlive() && attackBox.intersects(clone.getHitBox())) {
+                if (clone.shatter()) {
+                    EventBus.getInstance().publish(new HitStopEvent(7));
+                    int sx = (int) clone.getHitBox().getCenterX() - context.getCamera().getXOffset();
+                    int sy = (int) clone.getHitBox().getCenterY() - context.getCamera().getYOffset();
+                    screenEffectsManager.triggerShake(10, 6.0);
+                    screenEffectsManager.triggerShockwave(sx, sy, scale(88), 20, new Color(95, 255, 165));
+                    context.getEffectManager().spawnDustParticles(clone.getHitBox().getCenterX(), clone.getHitBox().getCenterY(), 18, DustType.IMPACT_SPARK, player.getFlipSign(), null);
+                    context.getEffectManager().spawnDamageNumber("SHATTER!", clone.getHitBox().getCenterX(), clone.getHitBox().y, new Color(95, 255, 165));
+                    player.changeStamina(12);
+                    player.changeHealth(6);
+                    player.addAction(PlayerAction.DASH_HIT);
+                    return HitResult.HIT;
+                }
+            }
+        }
+
         HitResult result = HitResult.MISS;
 
         List<Enemy> intersectingEnemies = new ArrayList<>();
@@ -448,17 +467,34 @@ public class EnemyManager {
         }
     }
 
-    /**
-     * Method to spawn the clone, called by the real Roric
-     *
-     * @param spawnX The x-coordinate where the clone should spawn.
-     * @param spawnY The y-coordinate where the clone should spawn.
-     */
     public void spawnRoricClone(int spawnX, int spawnY) {
+        spawnRoricCloneInternal(spawnX, spawnY, false);
+    }
+
+    public void spawnRoricSniperClone(int spawnX, int spawnY) {
+        spawnRoricCloneInternal(spawnX, spawnY, true);
+    }
+
+    private void spawnRoricCloneInternal(int spawnX, int spawnY, boolean sniperMode) {
         Player player = context.getGameState().getPlayer();
-        RoricClone clone = new RoricClone(spawnX, spawnY);
+        RoricClone clone = new RoricClone(spawnX, spawnY, sniperMode);
+        clone.getHitBox().x = spawnX;
+        if (!sniperMode && context.getLevelManager() != null && context.getLevelManager().getCurrentLevel() != null) {
+            int[][] lvlData = context.getLevelManager().getCurrentLevel().getLvlData();
+            double floorY = platformer.physics.CollisionDetector.getGroundY(spawnX, 4.0 * TILES_SIZE, lvlData);
+            clone.getHitBox().y = floorY - clone.getHitBox().height - 1;
+        }
+        else clone.getHitBox().y = spawnY;
         clone.aimAtPlayer(player);
         roricClones.add(clone);
+    }
+
+    public void fireAllSniperClones() {
+        for (RoricClone clone : roricClones) {
+            if (clone.isAlive() && clone.isSniperMode()) {
+                clone.fireSniperShotNow();
+            }
+        }
     }
 
     // Reset

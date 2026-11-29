@@ -3,6 +3,7 @@ package platformer.core;
 import lombok.Getter;
 import lombok.Setter;
 import platformer.model.combat.ClashManager;
+import platformer.model.combat.RoricBarrageManager;
 import platformer.model.cutscene.CutsceneManager;
 import platformer.model.dialogue.DialogueManager;
 import platformer.model.effects.EffectManager;
@@ -61,6 +62,7 @@ public final class GameContext {
     private WorldTransitionCoordinator worldTransitionCoordinator;
     private CutsceneManager cutsceneManager;
     private ClashManager clashManager;
+    private RoricBarrageManager roricBarrageManager;
     private DecorationEffectManager decorationEffectManager;
     private Player player;
 }

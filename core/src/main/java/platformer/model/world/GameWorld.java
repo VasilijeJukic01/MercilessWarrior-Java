@@ -4,6 +4,7 @@ import lombok.Getter;
 import platformer.core.GameClock;
 import platformer.core.GameContext;
 import platformer.model.combat.ClashManager;
+import platformer.model.combat.RoricBarrageManager;
 import platformer.model.effects.EffectManager;
 import platformer.model.effects.RainManager;
 import platformer.model.effects.TimeCycleManager;
@@ -47,6 +48,7 @@ public class GameWorld {
     private final WorldMemoryManager worldMemoryManager;
     private final DecorationEffectManager decorationEffectManager;
     private final ClashManager clashManager;
+    private final RoricBarrageManager roricBarrageManager;
 
     public GameWorld(GameContext context) {
         this.gameClock = context.getGameClock();
@@ -63,6 +65,7 @@ public class GameWorld {
         this.worldMemoryManager = context.getWorldMemoryManager();
         this.decorationEffectManager = context.getDecorationEffectManager();
         this.clashManager = context.getClashManager();
+        this.roricBarrageManager = context.getRoricBarrageManager();
 
         this.player = new Player(PLAYER_X, PLAYER_Y, PLAYER_WIDTH, PLAYER_HEIGHT, context);
         this.player.loadLvlData(levelManager.getCurrentLevel().getLvlData());
@@ -96,7 +99,19 @@ public class GameWorld {
     public void update() {
         if (gameClock != null) gameClock.tick();
         clashManager.update();
+        // TODO: Isolate those 3 in private methods
         if (clashManager.isActive()) {
+            lightManager.update(timeCycleManager);
+            effectManager.update();
+            rainManager.update();
+            return;
+        }
+        roricBarrageManager.update();
+        if (roricBarrageManager.isActive()) {
+            if (roricBarrageManager.isPlayerFreeMovementActive()) {
+                player.update();
+                levelManager.updateGrassInteraction(player);
+            }
             lightManager.update(timeCycleManager);
             effectManager.update();
             rainManager.update();
@@ -149,6 +164,7 @@ public class GameWorld {
         effectManager.renderForegroundEffects(g, xLevelOffset, yLevelOffset);
         player.getUltimateHandler().render(g, xLevelOffset, yLevelOffset);
         clashManager.render(g, xLevelOffset, yLevelOffset);
+        roricBarrageManager.render(g, xLevelOffset, yLevelOffset);
         renderLevelBoundsFraming(g, xLevelOffset, yLevelOffset);
     }
 
@@ -212,6 +228,7 @@ public class GameWorld {
         timeCycleManager.reset();
         decorationEffectManager.reset();
         clashManager.reset();
+        roricBarrageManager.reset();
     }
 
     public void reset() {

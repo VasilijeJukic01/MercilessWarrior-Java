@@ -11,6 +11,7 @@ import platformer.event.events.effects.ScreenShakeEvent;
 import platformer.event.events.lancer.LancerAuraEvent;
 import platformer.event.events.lancer.LancerDashSlashEvent;
 import platformer.event.events.lancer.LancerTeleportEvent;
+import platformer.event.events.roric.RoricBarrageRequestedEvent;
 import platformer.event.events.roric.RoricCloneEvent;
 import platformer.event.events.roric.RoricEffectEvent;
 import platformer.event.events.roric.RoricPhaseChangeEvent;
@@ -23,6 +24,7 @@ import platformer.event.handlers.LancerEventHandler;
 import platformer.event.handlers.RoricEventHandler;
 import platformer.event.listeners.QuestSystemListener;
 import platformer.model.combat.ClashManager;
+import platformer.model.combat.RoricBarrageManager;
 import platformer.model.cutscene.CutsceneManager;
 import platformer.model.dialogue.DialogueManager;
 import platformer.model.effects.EffectManager;
@@ -97,6 +99,7 @@ public class GameInitializer {
         context.setWorldTransitionCoordinator(new WorldTransitionCoordinator());
         context.setDecorationEffectManager(new DecorationEffectManager());
         context.setClashManager(new ClashManager());
+        context.setRoricBarrageManager(new RoricBarrageManager());
 
         // Dependency Injection
         context.getPerksManager().wire(context);
@@ -115,6 +118,7 @@ public class GameInitializer {
         context.getWorldTransitionCoordinator().wire(context);
         context.getDecorationEffectManager().wire(context);
         context.getClashManager().wire(context);
+        context.getRoricBarrageManager().wire(context);
 
         ProjectileFactory.init(context.getProjectileManager());
         context.getEnemyManager().injectScreenEffectsManager(screenEffectsManager);
@@ -163,6 +167,10 @@ public class GameInitializer {
         eventBus.register(RoricTeleportEvent.class, roricHandler::onRoricTeleport);
         eventBus.register(RoricCloneEvent.class, roricHandler::onRoricClone);
         eventBus.register(RoricEffectEvent.class, roricHandler::onRoricEffect);
+        eventBus.register(RoricBarrageRequestedEvent.class, e -> {
+            if (e.galeTetherMode()) context.getRoricBarrageManager().tryStartGaleTether(e.roric());
+            else context.getRoricBarrageManager().tryStartBarrage(e.roric());
+        });
 
         // Game Flow Event Handler
         GameFlowEventHandler gameFlowManager = new GameFlowEventHandler(context);

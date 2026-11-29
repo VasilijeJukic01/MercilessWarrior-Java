@@ -147,7 +147,8 @@ public class GameState extends AbstractState implements State {
         screenEffectsManager.renderFlash(g2d);
         if (!context.getCutsceneManager().isActive()) {
             getPlayer().getPlayerStatusManager().getUserInterface().render(g);
-            bossInterface.render(g);
+            // TODO: Remove soon
+            // bossInterface.render(g);
         }
         screenEffectsManager.renderCutsceneEffects(g2d);
         overlayManager.render(g);

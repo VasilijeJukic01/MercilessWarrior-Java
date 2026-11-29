@@ -10,27 +10,42 @@ import platformer.model.entities.enemies.boss.Roric;
 import platformer.model.entities.player.Player;
 import platformer.model.gameObjects.ObjectManager;
 import platformer.model.projectiles.ProjectileFactory;
+import platformer.model.projectiles.types.RoricArrow;
 import platformer.model.spells.SpellManager;
 import platformer.ui.overlays.hud.BossInterface;
 
 import java.awt.*;
 
-
 /**
- * A temporary clone of Roric used for a special attack. It has limited AI and is designed to perform one action before disappearing.
+ * A temporary spectral clone of Roric.
+ * Supports grounded volley clones and high-altitude Aerial Sniper Clones that vanish immediately after firing.
  */
 public class RoricClone extends Roric {
 
+    private final boolean sniperMode;
     private boolean attackStarted = false;
-    private int shotCounter = 0;
-    private static final int SHOTS_TO_FIRE = 2;
+    private boolean sniperFired = false;
+    private int sniperWaitTicks = 0;
+    private int postFireTicks = 0;
+    private double lockedSniperAngle = Math.PI * 0.5;
 
-    public RoricClone(int xPos, int yPos) {
+    public RoricClone(int xPos, int yPos, boolean sniperMode) {
         super(xPos, yPos);
+        this.sniperMode = sniperMode;
+        if (sniperMode) {
+            this.animSpeed = 10;
+            setInAir(true);
+        }
     }
 
     @Override
     public void update(int[][] levelData, Player player, SpellManager spellManager, EnemyManager enemyManager, ObjectManager objectManager, BossInterface bossInterface) {
+        if (!alive) return;
+
+        if (sniperMode) {
+            updateAerialSniperClone(player);
+            return;
+        }
         if (!attackStarted) {
             setEnemyAction(Anim.ATTACK_2);
             attackStarted = true;
@@ -39,41 +54,69 @@ public class RoricClone extends Roric {
         updateAnimation();
         updateAttackBox();
 
-        if (getEnemyAction() == Anim.ATTACK_2) {
-            if (getAnimIndex() == 9 && !isAttackCheck()) {
-                ProjectileFactory.createRoricArrow(this, 1.0);
-                setAttackCheck(true);
+        if (getEnemyAction() == Anim.ATTACK_2 && getAnimIndex() == 9 && !isAttackCheck()) {
+            getAudioHandler().playArrowShot();
+            ProjectileFactory.createRoricArrow(this, 1.1, RoricArrow.Mode.STANDARD);
+            setAttackCheck(true);
+        }
+    }
+
+    private void updateAerialSniperClone(Player player) {
+        if (!sniperFired) {
+            sniperWaitTicks++;
+            aimAtPlayer(player);
+            setCinematicPose(Anim.SPELL_2, 5, getDirection(), true);
+            if (player != null && sniperWaitTicks <= 52) {
+                lockedSniperAngle = Math.atan2(player.getHitBox().getCenterY() - getHitBox().getCenterY(), player.getHitBox().getCenterX() - getHitBox().getCenterX());
             }
+            float prog = Math.min(1.0f, sniperWaitTicks / 72.0f);
+            setSniperTelegraph(true, lockedSniperAngle, prog);
+            if (sniperWaitTicks >= 115) fireSniperShotNow();
+            return;
+        }
+
+        postFireTicks++;
+        if (postFireTicks >= 16) {
+            finishAnimation();
         }
     }
 
     /**
-     * A simple method to aim the clone at the player.
-     * This should be called right after the clone is spawned.
-     * @param player The player to aim at.
+     * Fires this Aerial Sniper Clone's diagonal sniper arrow straight down its locked sightline on the Phase 3.
      */
+    public void fireSniperShotNow() {
+        if (!alive || !sniperMode || sniperFired) return;
+        sniperFired = true;
+        postFireTicks = 0;
+        setSniperTelegraph(false, 0.0, 0.0f);
+        getAudioHandler().playSniperShot();
+        ProjectileFactory.createRoricSniperAngledArrow(this, lockedSniperAngle);
+        setCinematicPose(Anim.SPELL_2, 6, getDirection(), true);
+    }
+
     public void aimAtPlayer(Player player) {
+        if (player == null) return;
         if (player.getHitBox().getCenterX() < this.getHitBox().getCenterX()) {
             setDirection(Direction.LEFT);
-        } else {
-            setDirection(Direction.RIGHT);
         }
+        else setDirection(Direction.RIGHT);
     }
 
-    /**
-     * Ensures the clone deactivates itself after its attack.
-     */
+    public boolean shatter() {
+        if (!alive) return false;
+        this.alive = false;
+        setSniperTelegraph(false, 0.0, 0.0f);
+        getAudioHandler().playCloneShatter();
+        EventBus.getInstance().publish(new RoricCloneEvent(new Point((int) getHitBox().getCenterX(), (int) getHitBox().getCenterY())));
+        return true;
+    }
+
     protected void finishAnimation() {
-        if (getEnemyAction() == Anim.ATTACK_2) {
-            shotCounter++;
-            setAttackCheck(false);
-            if (shotCounter < SHOTS_TO_FIRE) setAnimIndex(0);
-            else {
-                this.alive = false;
-                EventBus.getInstance().publish(new RoricCloneEvent(new Point((int)getHitBox().getCenterX(), (int)getHitBox().getCenterY())));
-            }
+        this.alive = false;
+        setSniperTelegraph(false, 0.0, 0.0f);
+        if (!sniperMode) {
+            EventBus.getInstance().publish(new RoricCloneEvent(new Point((int) getHitBox().getCenterX(), (int) getHitBox().getCenterY())));
         }
-        else this.alive = false;
     }
 
     @Override
@@ -88,6 +131,15 @@ public class RoricClone extends Roric {
         }
     }
 
+    public boolean isSniperMode() {
+        return sniperMode;
+    }
+
+    @Override
+    public boolean isParryWindup() {
+        return false;
+    }
+
     @Override
     public boolean isVisible() {
         return true;
@@ -95,5 +147,6 @@ public class RoricClone extends Roric {
 
     public void kill() {
         this.alive = false;
+        setSniperTelegraph(false, 0.0, 0.0f);
     }
 }

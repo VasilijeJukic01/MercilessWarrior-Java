@@ -2,6 +2,7 @@ package platformer.physics;
 
 import platformer.model.entities.Direction;
 import platformer.model.projectiles.Projectile;
+import platformer.model.projectiles.types.CelestialOrb;
 import platformer.model.projectiles.types.GoblinBomb;
 import platformer.model.projectiles.types.LightningBall;
 import platformer.constants.Constants;
@@ -301,6 +302,10 @@ public final class CollisionDetector {
     public static boolean isProjectileHitLevel(int[][] lvlData, Projectile projectile) {
         if (projectile instanceof GoblinBomb) return false;
         Rectangle bounds = projectile.getShapeBounds().getBounds();
+        if (projectile instanceof CelestialOrb orb && orb.ignoresFloorCollision()) {
+            double centerX = bounds.getCenterX();
+            return centerX < -TILES_SIZE || centerX > (lvlData.length + 1) * TILES_SIZE;
+        }
         if (projectile instanceof LightningBall) {
             double centerX = bounds.getCenterX(), centerY = bounds.getCenterY();
             if (centerX <= TILES_SIZE * 2 || centerX >= (lvlData.length - 2) * TILES_SIZE) {

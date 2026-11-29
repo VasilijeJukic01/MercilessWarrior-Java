@@ -54,7 +54,7 @@ public class ObjectBreakHandler {
         }
 
         for (RoricTrap trap : getObjects(RoricTrap.class)) {
-            if (trap.isAlive() && !trap.isAnimate() && attackBox.intersects(trap.getHitBox())) {
+            if (trap.isAlive() && attackBox.intersects(trap.getHitBox())) {
                 trap.hit(10);
             }
         }
