@@ -287,6 +287,7 @@ public class Roric extends Enemy {
         int spaceToRight = levelData.length - currentTileX;
         this.xSpeed = (spaceToRight > currentTileX) ? physics.jumpOffsetX() : -physics.jumpOffsetX();
         setDirection(xSpeed > 0 ? Direction.RIGHT : Direction.LEFT);
+        audioHandler.playBattleCry();
         EventBus.getInstance().publish(new RoricEffectEvent(this, RoricEffectEvent.RoricEffectType.JUMP));
     }
 

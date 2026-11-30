@@ -1,6 +1,8 @@
 package platformer.model.spells.types;
 
 import platformer.animation.SpriteManager;
+import platformer.audio.Audio;
+import platformer.audio.types.Sound;
 import platformer.core.config.BalanceManager;
 import platformer.event.EventBus;
 import platformer.event.events.effects.ScreenShakeEvent;
@@ -23,6 +25,7 @@ public class ArrowRain extends Spell {
     private static final int DAMAGE_COOLDOWN = 20;
     private static final int STREAK_COUNT = 14;
 
+    private int flurryTick = 0;
     private int currentDamageCooldown = 0;
     private boolean shakeTriggered = false;
 
@@ -61,6 +64,12 @@ public class ArrowRain extends Spell {
         if (!shakeTriggered) {
             shakeTriggered = true;
             EventBus.getInstance().publish(new ScreenShakeEvent(12, 5.5));
+        }
+
+        flurryTick++;
+        if (flurryTick <= 36 && flurryTick % 7 == 1) {
+            Sound shot = (flurryTick % 2 == 0) ? Sound.RORIC_ARROW_SHOOT_1 : Sound.RORIC_ARROW_SHOOT_2;
+            Audio.getInstance().getAudioPlayer().playSound(shot);
         }
 
         if (currentDamageCooldown > 0) currentDamageCooldown--;

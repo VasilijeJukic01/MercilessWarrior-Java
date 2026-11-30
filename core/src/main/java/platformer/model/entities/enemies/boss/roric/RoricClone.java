@@ -114,9 +114,7 @@ public class RoricClone extends Roric {
     protected void finishAnimation() {
         this.alive = false;
         setSniperTelegraph(false, 0.0, 0.0f);
-        if (!sniperMode) {
-            EventBus.getInstance().publish(new RoricCloneEvent(new Point((int) getHitBox().getCenterX(), (int) getHitBox().getCenterY())));
-        }
+        EventBus.getInstance().publish(new RoricCloneEvent(new Point((int) getHitBox().getCenterX(), (int) getHitBox().getCenterY())));
     }
 
     @Override

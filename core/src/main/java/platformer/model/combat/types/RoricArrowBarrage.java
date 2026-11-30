@@ -531,7 +531,7 @@ public class RoricArrowBarrage implements CombatSequence {
         }
 
         if (stateTick >= COUNTER_TICKS) {
-            Audio.getInstance().getAudioPlayer().playSound(Sound.LIGHTNING_1);
+            roric.getAudioHandler().playNovaShatter();
             EventBus.getInstance().publish(new HitStopEvent(12));
             context.getScreenEffectsManager().triggerShake(24, 13.5);
             context.getScreenEffectsManager().triggerLightningStrobe(GOLD_BRIGHT, 195, true);

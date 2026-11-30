@@ -5,6 +5,7 @@ import org.lwjgl.openal.AL10;
 import org.lwjgl.openal.ALC;
 import org.lwjgl.openal.ALC10;
 import org.lwjgl.system.MemoryStack;
+import platformer.animation.AssetManager;
 import platformer.audio.types.Ambience;
 import platformer.audio.types.Song;
 import platformer.audio.types.Sound;
@@ -14,24 +15,24 @@ import platformer.debug.logger.Logger;
 import platformer.debug.logger.Message;
 import platformer.utils.ValueEnum;
 
-import javax.sound.sampled.AudioFormat;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
-import java.util.*;
+import java.util.Map;
+import java.util.Random;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static org.lwjgl.system.MemoryUtil.NULL;
 
 /**
- * OpenAL implementation of {@link AudioPlayer} backed by EnumMap buffer tables and a fixed-size SFX source pool.
+ * OpenAL implementation of {@link AudioPlayer} backed by buffer tables and a fixed-size SFX source pool.
  */
 public class OpenAL implements AudioPlayer<Song, Sound, Ambience> {
 
     private static final int SFX_POOL_SIZE = 28;
 
-    private final Map<Integer, AudioFileProperties> songProperties = new HashMap<>();
-    private final Map<Song, Integer> songBuffers = new EnumMap<>(Song.class);
-    private final Map<Sound, Integer> soundBuffers = new EnumMap<>(Sound.class);
-    private final Map<Ambience, Integer> ambienceBuffers = new EnumMap<>(Ambience.class);
+    private final Map<Song, Integer> songBuffers = new ConcurrentHashMap<>();
+    private final Map<Ambience, Integer> ambienceBuffers = new ConcurrentHashMap<>();
+    private final Map<Sound, Integer> soundBuffers = new ConcurrentHashMap<>();
 
     private OpenALSource songSource;
     private OpenALSource ambienceSource;
@@ -48,7 +49,6 @@ public class OpenAL implements AudioPlayer<Song, Sound, Ambience> {
     private final Random rand = new Random();
     private final LoadingProgressTracker progressTracker = LoadingProgressTracker.getInstance();
 
-    // Loading progress splits
     private static final double INIT_PROGRESS = 0.1;
     private static final double SONGS_PROGRESS = 0.4;
     private static final double SOUNDS_PROGRESS = 0.3;
@@ -77,17 +77,17 @@ public class OpenAL implements AudioPlayer<Song, Sound, Ambience> {
         progressTracker.updateProgress(INIT_PROGRESS);
 
         progressTracker.updateStatus("Loading music");
-        loadAudio(Song.values(), songBuffers, songProperties, INIT_PROGRESS, SONGS_PROGRESS);
+        loadAudio(Song.values(), songBuffers, INIT_PROGRESS, SONGS_PROGRESS);
         updateSongVolume();
         progressTracker.updateProgress(INIT_PROGRESS + SONGS_PROGRESS);
 
         progressTracker.updateStatus("Loading sound effects");
-        loadAudio(Sound.values(), soundBuffers, null, INIT_PROGRESS + SONGS_PROGRESS, SOUNDS_PROGRESS);
+        loadAudio(Sound.values(), soundBuffers, INIT_PROGRESS + SONGS_PROGRESS, SOUNDS_PROGRESS);
         updateSoundVolume();
         progressTracker.updateProgress(INIT_PROGRESS + SONGS_PROGRESS + SOUNDS_PROGRESS);
 
         progressTracker.updateStatus("Loading ambient sounds");
-        loadAudio(Ambience.values(), ambienceBuffers, null, INIT_PROGRESS + SONGS_PROGRESS + SOUNDS_PROGRESS, AMBIENCE_PROGRESS);
+        loadAudio(Ambience.values(), ambienceBuffers, INIT_PROGRESS + SONGS_PROGRESS + SOUNDS_PROGRESS, AMBIENCE_PROGRESS);
         setListenerData();
 
         progressTracker.updateProgress(INIT_PROGRESS + SONGS_PROGRESS + SOUNDS_PROGRESS + AMBIENCE_PROGRESS);
@@ -123,13 +123,13 @@ public class OpenAL implements AudioPlayer<Song, Sound, Ambience> {
         }
     }
 
-    private <E extends Enum<E> & ValueEnum<String>> void loadAudio(E[] audioArray, Map<E, Integer> targetMap, Map<Integer, AudioFileProperties> propertiesMap, double progressStart, double progressTotal) {
+    private <E extends Enum<E> & ValueEnum<String>> void loadAudio(E[] audioArray, Map<E, Integer> targetMap, double progressStart, double progressTotal) {
         if (audioArray.length == 0) return;
         double progressPerFile = progressTotal / audioArray.length;
         double currentProgress = progressStart;
 
         for (E audio : audioArray) {
-            int bufferId = loadBuffer("audio/" + audio.getValue() + ".wav", propertiesMap);
+            int bufferId = loadBuffer(audio);
             if (bufferId != -1) {
                 targetMap.put(audio, bufferId);
             }
@@ -138,30 +138,17 @@ public class OpenAL implements AudioPlayer<Song, Sound, Ambience> {
         }
     }
 
-    /**
-     * Loads a single audio file (must be .wav) into an OpenAL buffer.
-     *
-     * @param file The path to the audio file within the resources.
-     * @param propertiesMap A map to store the audio properties for this buffer, or null if properties are not needed.
-     * @return The integer ID of the generated OpenAL buffer, or -1 on failure.
-     */
-    private int loadBuffer(String file, Map<Integer, AudioFileProperties> propertiesMap) {
-        int buffer = AL10.alGenBuffers();
-        if (file.endsWith(".wav")) {
-            try (WaveData waveFile = WaveData.create("/" + file)) {
-                AL10.alBufferData(buffer, waveFile.format, waveFile.data, waveFile.samplerate);
-                if (propertiesMap != null) {
-                    AudioFormat format = waveFile.getAudioFormat();
-                    propertiesMap.put(buffer, new AudioFileProperties(waveFile.samplerate, format.getChannels(), 16));
-                }
-            }
-            catch (Exception e) {
-                AL10.alDeleteBuffers(buffer);
-                Logger.getInstance().notify("Could not load audio file: " + file, Message.ERROR);
-                return -1;
-            }
+    private int loadBuffer(ValueEnum<String> audio) {
+        String basePath = "/audio/" + audio.getValue();
+        String path = AssetManager.getInstance().hasAsset(basePath + ".ogg") ? (basePath + ".ogg") : (basePath + ".wav");
+        try (WaveData waveFile = WaveData.create(path)) {
+            int buffer = AL10.alGenBuffers();
+            AL10.alBufferData(buffer, waveFile.format, waveFile.data, waveFile.samplerate);
+            return buffer;
+        } catch (Exception e) {
+            Logger.getInstance().notify("Could not load audio file: " + path, Message.ERROR);
+            return -1;
         }
-        return buffer;
     }
 
     /**
@@ -172,7 +159,6 @@ public class OpenAL implements AudioPlayer<Song, Sound, Ambience> {
         AL10.alListener3f(AL10.AL_VELOCITY, 0, 0, 0);
     }
 
-    // Mediator
     @Override
     public synchronized void playSong(Song song) {
         playSong(song, 0);
@@ -188,14 +174,7 @@ public class OpenAL implements AudioPlayer<Song, Sound, Ambience> {
         currentSong = song;
         updateSongVolume();
 
-        AudioFileProperties props = songProperties.get(bufferId);
-        int byteOffset = 0;
-        if (props != null && offsetMs > 0) {
-            double bytesPerSecond = props.sampleRate * props.channels * (props.bitsPerSample / 8.0);
-            byteOffset = (int) (bytesPerSecond * (offsetMs / 1000.0));
-        }
-
-        songSource.play(bufferId, false, byteOffset);
+        songSource.play(bufferId, false, offsetMs);
         songSource.loop(true);
 
         if (song != levelSong) stopAmbience();
@@ -232,7 +211,7 @@ public class OpenAL implements AudioPlayer<Song, Sound, Ambience> {
         if (bufferId == null) return;
 
         int slot = acquireSfxSlot();
-        float vol = soundMute ? 0f : sfxVolume;
+        float vol = soundMute ? 0f : Math.min(1.0f, sfxVolume * sound.getGain());
         sfxPoolTag[slot] = sound;
         pausedPoolSlots[slot] = false;
         sfxPool[slot].changeVolume(vol);
@@ -351,16 +330,18 @@ public class OpenAL implements AudioPlayer<Song, Sound, Ambience> {
         playSound(CRATE_BREAK_SOUNDS[rand.nextInt(CRATE_BREAK_SOUNDS.length)]);
     }
 
-    // Volume
     private void updateSongVolume() {
         float actualVolume = songMute ? 0f : musicVolume;
         songSource.changeVolume(actualVolume);
     }
 
     private void updateSoundVolume() {
-        float actualVolume = soundMute ? 0f : sfxVolume;
-        for (OpenALSource source : sfxPool) source.changeVolume(actualVolume);
-        ambienceSource.changeVolume(actualVolume);
+        float baseVolume = soundMute ? 0f : sfxVolume;
+        for (int i = 0; i < SFX_POOL_SIZE; i++) {
+            float gain = (sfxPoolTag[i] != null) ? sfxPoolTag[i].getGain() : 1.0f;
+            sfxPool[i].changeVolume(Math.min(1.0f, baseVolume * gain));
+        }
+        ambienceSource.changeVolume(baseVolume);
     }
 
     @Override

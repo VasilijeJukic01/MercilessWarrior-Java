@@ -173,7 +173,6 @@ public class RoricGaleTether implements CombatSequence {
         context.getScreenEffectsManager().triggerLightningStrobe(EMERALD_BRIGHT, 135, false);
 
         Audio.getInstance().getAudioPlayer().playSound(Sound.ANITA_WIND_SPELL);
-        Audio.getInstance().getAudioPlayer().playSound(Sound.LANCER_CHARGE);
         return true;
     }
 
@@ -347,7 +346,7 @@ public class RoricGaleTether implements CombatSequence {
         WaveType type = (waveCount % 2 == 0) ? WaveType.MID_GOLDEN_CORE : WaveType.LOW_EMERALD_BLADE;
         waveCount++;
 
-        roric.getAudioHandler().playArrowShot();
+        Audio.getInstance().getAudioPlayer().playSound(Sound.ARROW);
         if (type == WaveType.LOW_EMERALD_BLADE) {
             activeWaves.add(new GaleWave(type, spawnX, arenaFloorY - (13 * SCALE), vx, 20 * SCALE, 20 * SCALE));
         }
@@ -447,7 +446,7 @@ public class RoricGaleTether implements CombatSequence {
         player.recordUltimateAfterimage();
 
         if (stateTick == 12) {
-            Audio.getInstance().getAudioPlayer().playSound(Sound.LIGHTNING_1);
+            roric.getAudioHandler().playNovaShatter();
             Audio.getInstance().getAudioPlayer().playBlockSound("Player");
             EventBus.getInstance().publish(new HitStopEvent(12));
             context.getScreenEffectsManager().triggerShake(24, 13.5);

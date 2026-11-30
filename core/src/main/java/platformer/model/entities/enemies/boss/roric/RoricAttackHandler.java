@@ -541,6 +541,7 @@ public class RoricAttackHandler {
             roric.prepareToFire(player);
             return;
         }
+        roric.getAudioHandler().playReposition();
         roric.setAnimIndex(9);
     }
 
@@ -723,7 +724,7 @@ public class RoricAttackHandler {
     }
 
     private void updateVerticalSkyDropStage() {
-        if (volleyTimer != 15 && volleyTimer % 225 != 0) return;
+        if (volleyTimer != 55 && (volleyTimer < 55 || (volleyTimer - 55) % 265 != 0)) return;
 
         int[][] lvlData = roric.getLevelDataForAI();
         if (lvlData == null) return;
@@ -742,7 +743,7 @@ public class RoricAttackHandler {
 
         int safeMin = 4;
         int safeMax = maxTile - 5;
-        int offsetTiles = 3 + random.nextInt(2);
+        int offsetTiles = 2 + random.nextInt(2);
         int dir;
         if (playerTile - offsetTiles < safeMin) dir = 1;
         else if (playerTile + offsetTiles > safeMax) dir = -1;
@@ -756,13 +757,13 @@ public class RoricAttackHandler {
             if (tx >= primaryGapCenter - 1 && tx <= primaryGapCenter + 2) {
                 if (tx == primaryGapCenter && volleyNumber % 2 == 1) {
                     int goldX = tx * TILES_SIZE + TILES_SIZE;
-                    ProjectileFactory.createCelestialGoldenSkyDropOrb(goldX, baseSkyY, floorY, dropSpeed * 0.85);
+                    ProjectileFactory.createCelestialGoldenSkyDropOrb(goldX, baseSkyY, floorY, dropSpeed);
                 }
                 continue;
             }
             if (tx >= secondaryGapCenter - 1 && tx <= secondaryGapCenter + 2 && Math.abs(tx - playerTile) > 1) continue;
 
-            int jitterY = random.nextInt((int) (10 * SCALE));
+            int jitterY = random.nextInt((int) (8 * SCALE));
             int orbX = tx * TILES_SIZE + (TILES_SIZE / 2);
             ProjectileFactory.createCelestialSkyDropOrb(orbX, baseSkyY + jitterY, floorY, dropSpeed);
         }
@@ -770,7 +771,7 @@ public class RoricAttackHandler {
     }
 
     private void updateHorizontalSideWallStage() {
-        if (volleyTimer != 15 && volleyTimer % 195 != 0) return;
+        if (volleyTimer != 35 && (volleyTimer < 35 || (volleyTimer - 35) % 265 != 0)) return;
 
         int[][] lvlData = roric.getLevelDataForAI();
         if (lvlData == null) return;
@@ -780,7 +781,7 @@ public class RoricAttackHandler {
         double floorY = getGroundY(centerX, 5.0 * TILES_SIZE, lvlData);
         int leftX = (int) (0.5 * TILES_SIZE);
         int rightX = (int) ((lvlData.length - 0.5) * TILES_SIZE);
-        double fastVx = 2.30 * SCALE;
+        double fastVx = 2.75 * SCALE;
 
         int pattern = volleyNumber % 6;
         boolean fromLeft = (volleyNumber % 2 == 0);
@@ -798,7 +799,7 @@ public class RoricAttackHandler {
             case 1 -> {
                 for (int i = 0; i < 6; i++) {
                     int y = (int) (floorY - (12 + i * 22) * SCALE);
-                    ProjectileFactory.createCelestialDashWallOrb(startX, y, vx * 0.90);
+                    ProjectileFactory.createCelestialDashWallOrb(startX, y, vx * 0.92);
                 }
             }
             case 2 -> {
@@ -812,14 +813,14 @@ public class RoricAttackHandler {
             case 3 -> {
                 for (int i = 0; i < 3; i++) {
                     int y = (int) (floorY - (12 + i * 20) * SCALE);
-                    ProjectileFactory.createCelestialSideWallOrb(startX, y, vx * 0.88);
+                    ProjectileFactory.createCelestialSideWallOrb(startX, y, vx * 0.90);
                 }
             }
             case 4 -> {
-                ProjectileFactory.createCelestialSideWallOrb(startX, (int) (floorY - 12 * SCALE), vx * 0.85);
-                ProjectileFactory.createCelestialSideWallOrb(startX, (int) (floorY - 30 * SCALE), vx * 0.85);
-                ProjectileFactory.createCelestialSideWallOrb(startX, (int) (floorY - 96 * SCALE), vx * 0.85);
-                ProjectileFactory.createCelestialSideWallOrb(startX, (int) (floorY - 116 * SCALE), vx * 0.85);
+                ProjectileFactory.createCelestialSideWallOrb(startX, (int) (floorY - 12 * SCALE), vx * 0.88);
+                ProjectileFactory.createCelestialSideWallOrb(startX, (int) (floorY - 30 * SCALE), vx * 0.88);
+                ProjectileFactory.createCelestialSideWallOrb(startX, (int) (floorY - 96 * SCALE), vx * 0.88);
+                ProjectileFactory.createCelestialSideWallOrb(startX, (int) (floorY - 116 * SCALE), vx * 0.88);
             }
             default -> {
                 int[] heights = {12, 32, 54, 76};

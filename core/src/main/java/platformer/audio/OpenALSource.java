@@ -5,11 +5,11 @@ import org.lwjgl.openal.AL11;
 
 import java.util.Random;
 
-import static org.lwjgl.openal.AL10.*;
+import static org.lwjgl.openal.AL10.AL_SOURCE_STATE;
 
 /**
  * Represents a wrapper around a single OpenAL sound source.
- * This class simplifies common operations on a source, such as playing, pausing, stopping, and adjusting volume and pitch.
+ * Simplifies playing, pausing, stopping, seeking, and adjusting volume and pitch.
  */
 public class OpenALSource {
 
@@ -27,34 +27,23 @@ public class OpenALSource {
         AL10.alSource3f(sourceID, AL10.AL_POSITION, 0, 0, 0);
     }
 
-    // Operations
     /**
-     * Plays an audio buffer on this source.
-     *
-     * @param buffer The ID of the OpenAL buffer to play.
-     * @param varyPitch If true, a slight random pitch variation is applied to the sound to prevent audio fatigue from repetitive sound effects.
+     * Plays an audio buffer on this source from the beginning.
      */
     public void play(int buffer, boolean varyPitch) {
         play(buffer, varyPitch, 0);
     }
 
     /**
-     * Plays an audio buffer on this source from a specific byte offset.
-     *
-     * @param buffer The ID of the OpenAL buffer to play.
-     * @param varyPitch If true, a slight random pitch variation is applied.
-     * @param byteOffset The byte offset to start playing from.
+     * Plays an audio buffer on this source starting at a given millisecond offset.
      */
-    public void play(int buffer, boolean varyPitch, int byteOffset) {
-        AL10.alSourceStop(sourceID);
-        AL10.alSourcei(sourceID, AL10.AL_BUFFER, buffer);
-        AL11.alSourcei(sourceID, AL11.AL_BYTE_OFFSET, Math.max(0, byteOffset));
-        // Audio Fatigue
-        if (varyPitch) {
-            float pitch = 0.95f + (random.nextFloat() * 0.1f);
-            AL10.alSourcef(sourceID, AL10.AL_PITCH, pitch);
-        }
+    public void play(int buffer, boolean varyPitch, int offsetMs) {
+        stop();
+        if (varyPitch) AL10.alSourcef(sourceID, AL10.AL_PITCH, 0.95f + (random.nextFloat() * 0.1f));
         else AL10.alSourcef(sourceID, AL10.AL_PITCH, 1.0f);
+        AL10.alSourcei(sourceID, AL10.AL_BUFFER, buffer);
+
+        if (offsetMs > 0) AL10.alSourcef(sourceID, AL11.AL_SEC_OFFSET, offsetMs / 1000.0f);
         AL10.alSourcePlay(sourceID);
     }
 
@@ -112,5 +101,4 @@ public class OpenALSource {
     public void delete() {
         AL10.alDeleteSources(sourceID);
     }
-
 }

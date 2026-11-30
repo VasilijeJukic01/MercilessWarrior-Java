@@ -62,9 +62,9 @@ public class CelestialOrb extends Projectile {
         super(PRType.CELESTIAL_ORB, null);
         super.animate = true;
         this.golden = golden;
+        this.animations = golden ? getGoldenAnimations() : SpriteManager.getInstance().getRoricProjectileAnimations()[2];
         this.mode = Mode.STANDARD;
         this.dashWall = false;
-        this.animations = golden ? getGoldenAnimations() : (dashWall ? getCyanAnimations() : SpriteManager.getInstance().getRoricProjectileAnimations()[2]);
         double spd = BASE_SPEED * speedMult;
         this.vx = Math.cos(angle) * spd;
         this.vy = Math.sin(angle) * spd;
@@ -91,12 +91,12 @@ public class CelestialOrb extends Projectile {
         super(PRType.CELESTIAL_ORB, null);
         super.animate = true;
         this.golden = golden;
-        this.animations = golden ? getGoldenAnimations() : SpriteManager.getInstance().getRoricProjectileAnimations()[2];
+        this.dashWall = dashWall;
+        this.animations = golden ? getGoldenAnimations() : (dashWall ? getCyanAnimations() : SpriteManager.getInstance().getRoricProjectileAnimations()[2]);
         this.mode = mode;
         this.vx = vx;
         this.vy = vy;
         this.floorWorldY = floorWorldY;
-        this.dashWall = dashWall;
         initHitBox(xPos, yPos);
     }
 
@@ -107,8 +107,7 @@ public class CelestialOrb extends Projectile {
 
         for (int i = 0; i < srcFrames.length; i++) {
             BufferedImage src = srcFrames[i];
-            int w = src.getWidth();
-            int h = src.getHeight();
+            int w = src.getWidth(), h = src.getHeight();
             BufferedImage dst = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
 
             for (int y = 0; y < h; y++) {
@@ -153,10 +152,11 @@ public class CelestialOrb extends Projectile {
                     int r = (argb >> 16) & 0xFF;
                     int g = (argb >> 8) & 0xFF;
                     int b = argb & 0xFF;
+
                     double lum = Math.min(1.0, (0.20 * r + 0.70 * g + 0.10 * b) / 235.0);
-                    int nr = (int) Math.min(255, 20 + Math.pow(lum, 2.0) * 185);
-                    int ng = (int) Math.min(255, 195 + lum * 60);
-                    int nb = (int) Math.min(255, 235 + lum * 20);
+                    int nr = (int) Math.min(255, 25 + Math.pow(lum, 2.0) * 190);
+                    int ng = (int) Math.min(255, 200 + lum * 55);
+                    int nb = (int) Math.min(255, 240 + lum * 15);
 
                     dst.setRGB(x, y, (a << 24) | (nr << 16) | (ng << 8) | nb);
                 }
@@ -191,9 +191,6 @@ public class CelestialOrb extends Projectile {
                 if (warmupTicks < SKY_DROP_TELEGRAPH_TICKS) {
                     warmupTicks++;
                     rotationAngle += ROTATION_SPEED * 1.6;
-                    if (warmupTicks == SKY_DROP_TELEGRAPH_TICKS && !golden) {
-                        Audio.getInstance().getAudioPlayer().playSound(Sound.LANCER_ORB_LAUNCH);
-                    }
                     return;
                 }
                 recordTrail();
@@ -206,9 +203,6 @@ public class CelestialOrb extends Projectile {
                 if (warmupTicks < SIDE_WALL_TELEGRAPH_TICKS) {
                     warmupTicks++;
                     rotationAngle += ROTATION_SPEED * 1.6;
-                    if (warmupTicks == SIDE_WALL_TELEGRAPH_TICKS) {
-                        Audio.getInstance().getAudioPlayer().playSound(Sound.LANCER_ORB_LAUNCH);
-                    }
                     return;
                 }
                 recordTrail();
@@ -288,11 +282,11 @@ public class CelestialOrb extends Projectile {
             g2d.fillOval(centerX - haloR, centerY - haloR, haloR * 2, haloR * 2);
         }
         else if (dashWall) {
-            int haloR = scale(14);
+            int haloR = scale(15);
             RadialGradientPaint cyanHalo = new RadialGradientPaint(
                     new Point2D.Float(centerX, centerY), haloR,
                     new float[]{0.0f, 1.0f},
-                    new Color[]{new Color(95, 245, 255, 125), new Color(0, 150, 220, 0)}
+                    new Color[]{new Color(95, 245, 255, 145), new Color(0, 150, 220, 0)}
             );
             g2d.setPaint(cyanHalo);
             g2d.fillOval(centerX - haloR, centerY - haloR, haloR * 2, haloR * 2);
@@ -313,7 +307,7 @@ public class CelestialOrb extends Projectile {
         g2d.drawImage(animations[animIndex], -renderWidth / 2, -renderHeight / 2, renderWidth, renderHeight, null);
         g2d.dispose();
 
-        renderHitBox(g, xLevelOffset, yLevelOffset, golden ? Color.YELLOW : Color.RED);
+        renderHitBox(g, xLevelOffset, yLevelOffset, golden ? Color.YELLOW : (dashWall ? Color.CYAN : Color.RED));
     }
 
     private void renderSkyDropTelegraph(Graphics2D g2d, int cx, int cy, int yLevelOffset) {

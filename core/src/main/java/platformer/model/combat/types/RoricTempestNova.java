@@ -188,7 +188,7 @@ public class RoricTempestNova implements CombatSequence {
         context.getRainManager().setStormIntensity(3.0);
         context.getScreenEffectsManager().triggerShake(16, 10.0);
         context.getScreenEffectsManager().triggerLightningStrobe(EMERALD_BRIGHT, 165, true);
-        Audio.getInstance().getAudioPlayer().playSound(Sound.LANCER_CHARGE);
+        roric.getAudioHandler().playBeamCharge();
 
         buildSpiritPrisms();
         this.hurricane = new WindTwister(arenaCenterX - (6.8 * TILES_SIZE), arenaCenterX + (6.8 * TILES_SIZE), rand.nextBoolean() ? 0.0 : Math.PI, 0.009);
@@ -398,7 +398,7 @@ public class RoricTempestNova implements CombatSequence {
             NovaRay ray = activeRays.get(i);
             ray.tick++;
             if (ray.tick == RAY_TELEGRAPH_TICKS) {
-                Audio.getInstance().getAudioPlayer().playSound(Sound.LANCER_ORB_LAUNCH);
+                roric.getAudioHandler().playBeamFire();
             }
             if (ray.tick >= RAY_TELEGRAPH_TICKS && ray.tick <= RAY_TELEGRAPH_TICKS + RAY_ACTIVE_TICKS) {
                 if (!ray.hitPlayer && rayHitGraceTicks == 0 && !player.checkAction(PlayerAction.DASH)) {
@@ -425,7 +425,7 @@ public class RoricTempestNova implements CombatSequence {
     private void updateImplosionWin(Player player) {
         stateTick++;
         if (stateTick == 10) {
-            Audio.getInstance().getAudioPlayer().playSound(Sound.LIGHTNING_1);
+            roric.getAudioHandler().playNovaShatter();
             EventBus.getInstance().publish(new HitStopEvent(14));
             context.getScreenEffectsManager().triggerShake(28, 15.0);
             context.getScreenEffectsManager().triggerLightningStrobe(GOLD_BRIGHT, 225, true);
