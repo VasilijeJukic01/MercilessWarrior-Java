@@ -60,12 +60,19 @@ public class LightManager {
      */
     private static final int LIGHTMAP_SCALE = 4;
     private static final int MAX_LIGHT_TEXTURES = 64;
+    private static final int MAX_DYNAMIC_HALOS = 48;
 
     private BufferedImage playerLightTexture, enemyLightTexture, objectLightTexture, shopLightTexture, lanternHaloTexture;
     private final Map<String, BufferedImage> lightTextureCache = new LinkedHashMap<>(32, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, BufferedImage> eldest) {
             return size() > MAX_LIGHT_TEXTURES;
+        }
+    };
+    private final Map<String, BufferedImage> dynamicHaloCache = new LinkedHashMap<>(24, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, BufferedImage> eldest) {
+            return size() > MAX_DYNAMIC_HALOS;
         }
     };
 
@@ -166,14 +173,41 @@ public class LightManager {
         return tex;
     }
 
-    /**
-     * Creates a single circular alpha-mask gradient texture used with {@link AlphaComposite#DstOut} to erase darkness.
-     *
-     * @param diameter  The diameter of the light texture in lightmap pixels.
-     * @param fractions The normalized gradient stop positions (e.g., {@code {0f, 1f}}).
-     * @param colors    The colors corresponding to each gradient stop.
-     * @return A {@link BufferedImage} containing the pre-rendered radial gradient.
-     */
+    private BufferedImage createDynamicHaloTexture(int diameter, Color color) {
+        int d = Math.max(8, diameter);
+        BufferedImage tex = ImageUtils.createCompatibleImage(d, d);
+        Graphics2D g2d = tex.createGraphics();
+        g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+        float cx = d / 2.0f;
+        float cy = d / 2.0f;
+        float outerR = d / 2.0f;
+        int r = color.getRed(), g = color.getGreen(), b = color.getBlue();
+
+        RadialGradientPaint outer = new RadialGradientPaint(
+                new Point2D.Float(cx, cy),
+                outerR,
+                new float[]{0.0f, 0.42f, 1.0f},
+                new Color[]{new Color(r, g, b, 145), new Color(r, g, b, 55), new Color(r, g, b, 0)}
+        );
+        g2d.setPaint(outer);
+        g2d.fillOval(0, 0, d, d);
+
+        float coreR = outerR * 0.34f;
+        RadialGradientPaint core = new RadialGradientPaint(
+                new Point2D.Float(cx, cy),
+                coreR,
+                new float[]{0.0f, 1.0f},
+                new Color[]{new Color(Math.min(255, r + 65), Math.min(255, g + 65), Math.min(255, b + 65), 165), new Color(r, g, b, 0)}
+        );
+        g2d.setPaint(core);
+        int coreD = Math.round(coreR * 2);
+        g2d.fillOval(Math.round(cx - coreR), Math.round(cy - coreR), coreD, coreD);
+
+        g2d.dispose();
+        return tex;
+    }
+
     private BufferedImage createLightTexture(int diameter, float[] fractions, Color[] colors) {
         BufferedImage texture = new BufferedImage(diameter, diameter, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g2d = texture.createGraphics();
@@ -348,8 +382,8 @@ public class LightManager {
      */
     private void updatePulse() {
         pulseTimer += 0.02;
-        if (pulseTimer > Math.PI * 2) {
-            pulseTimer -= Math.PI * 2;
+        if (pulseTimer > Math.PI * 200.0) {
+            pulseTimer -= Math.PI * 200.0;
         }
     }
 
@@ -497,8 +531,8 @@ public class LightManager {
             String whiteCacheKey = "white_" + lmRadius;
             BufferedImage coloredTex = lightTextureCache.computeIfAbsent(colorCacheKey, k -> createColoredLightTexture(lmDiameter, lightColor));
             BufferedImage whiteTex = lightTextureCache.computeIfAbsent(whiteCacheKey, k -> createLightTexture(lmDiameter, new float[]{0f, 1f}, new Color[]{Color.WHITE, new Color(1.0f, 1.0f, 1.0f, 0f)}));
-            int centerX = (light.getX() * TILES_SIZE + TILES_SIZE / 2) / LIGHTMAP_SCALE;
-            int centerY = (light.getY() * TILES_SIZE + TILES_SIZE / 2) / LIGHTMAP_SCALE;
+            int centerX = (int) Math.round(((light.getX() + 0.5) * TILES_SIZE) / LIGHTMAP_SCALE);
+            int centerY = (int) Math.round(((light.getY() + 0.5) * TILES_SIZE) / LIGHTMAP_SCALE);
             cG2d.drawImage(coloredTex, centerX - lmRadius, centerY - lmRadius, null);
             wG2d.drawImage(whiteTex, centerX - lmRadius, centerY - lmRadius, null);
         } catch (Exception ignored) {}
@@ -663,9 +697,88 @@ public class LightManager {
         candleFilter(g2d, xLevelOffset, yLevelOffset);
         tableFilter(g2d, xLevelOffset, yLevelOffset);
         shopFilter(g2d, xLevelOffset, yLevelOffset);
+        renderDynamicMetadataLights(g2d, xLevelOffset, yLevelOffset);
     }
 
-    // Filters
+    /**
+     * Renders smoothly flickering and breathing glow halos for room lights that specify a {@code flicker} mode.
+     */
+    private void renderDynamicMetadataLights(Graphics2D g2d, int xLevelOffset, int yLevelOffset) {
+        float baseStrength = getSmoothGlowAlpha();
+        if (baseStrength <= 0.01f) return;
+
+        Level currentLevel = context.getLevelManager().getCurrentLevel();
+        if (currentLevel == null || currentLevel.getRoomData() == null) return;
+        List<LightMetadata> lights = currentLevel.getRoomData().getLights();
+        if (lights == null || lights.isEmpty()) return;
+
+        Composite originalComposite = g2d.getComposite();
+        for (LightMetadata light : lights) {
+            String mode = light.getFlicker();
+            if (mode == null || mode.isBlank() || light.getColor() == null) continue;
+
+            int screenX = (int) Math.round((light.getX() + 0.5) * TILES_SIZE) - xLevelOffset;
+            int screenY = (int) Math.round((light.getY() + 0.5) * TILES_SIZE) - yLevelOffset;
+            int baseRadius = Math.max(8, (int) (light.getRadius() * SCALE * 0.72));
+            if (screenX + baseRadius < -32 || screenX - baseRadius > GAME_WIDTH + 32 || screenY + baseRadius < -32 || screenY - baseRadius > GAME_HEIGHT + 32) {
+                continue;
+            }
+
+            Color lightColor;
+            try {
+                lightColor = Color.decode(light.getColor().trim());
+            } catch (NumberFormatException e) {
+                continue;
+            }
+
+            double phase = (light.getX() * 1.73 + light.getY() * 2.41);
+            double t = pulseTimer + phase;
+            double scaleMod;
+            float alphaMod;
+
+            switch (mode.trim().toUpperCase()) {
+                case "FIRE" -> {
+                    double wave = Math.sin(t * 3.1) * 0.55 + Math.sin(t * 7.3 + 0.8) * 0.30 + Math.cos(t * 11.7) * 0.15;
+                    scaleMod = 1.0 + wave * 0.085;
+                    alphaMod = (float) (0.44 + wave * 0.10);
+                }
+                case "TORCH" -> {
+                    double wave = Math.sin(t * 4.2) * 0.55 + Math.sin(t * 9.1 + 1.4) * 0.30 + Math.cos(t * 13.3) * 0.15;
+                    scaleMod = 1.0 + wave * 0.075;
+                    alphaMod = (float) (0.42 + wave * 0.09);
+                }
+                case "CANDLE" -> {
+                    double wave = Math.sin(t * 2.4) * 0.60 + Math.sin(t * 5.7 + 0.5) * 0.40;
+                    scaleMod = 1.0 + wave * 0.045;
+                    alphaMod = (float) (0.36 + wave * 0.07);
+                }
+                case "LANTERN" -> {
+                    double wave = Math.sin(t * 1.25);
+                    scaleMod = 1.0 + wave * 0.035;
+                    alphaMod = (float) (0.34 + wave * 0.05);
+                }
+                case "PULSE" -> {
+                    double wave = Math.sin(t * 0.95);
+                    scaleMod = 1.0 + wave * 0.08;
+                    alphaMod = (float) (0.34 + wave * 0.11);
+                }
+                default -> {
+                    continue;
+                }
+            }
+
+            float finalAlpha = (float) Math.max(0.02, Math.min(0.85, baseStrength * alphaMod * light.getIntensityValue()));
+            int quantizedRadius = Math.max(12, (baseRadius / 8) * 8);
+            String key = lightColor.getRGB() + "_" + quantizedRadius;
+            BufferedImage haloTex = dynamicHaloCache.computeIfAbsent(key, k -> createDynamicHaloTexture(quantizedRadius * 2, lightColor));
+
+            int drawDiameter = Math.max(8, (int) Math.round(baseRadius * 2.0 * scaleMod));
+            g2d.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, finalAlpha));
+            g2d.drawImage(haloTex, screenX - drawDiameter / 2, screenY - drawDiameter / 2, drawDiameter, drawDiameter, null);
+        }
+        g2d.setComposite(originalComposite);
+    }
+
     private void candleFilter(Graphics2D g2d, int xLevelOffset, int yLevelOffset) {
         float glowAlpha = getSmoothGlowAlpha();
         if (glowAlpha <= 0.01f) return;

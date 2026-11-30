@@ -71,6 +71,7 @@ public class RoomData {
     private List<NpcPlacement> npcs = new ArrayList<>();
     private List<TriggerPlacement> triggers = new ArrayList<>();
     private List<LightMetadata> lights;
+    private List<EffectEmitterPlacement> effects;
     private List<MinimapIconMetadata> minimapIcons;
 
     public boolean isInteriorRoom() {
@@ -233,6 +234,35 @@ public class RoomData {
             this.type = type;
             this.x = x;
             this.y = y;
+        }
+    }
+
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    public static class EffectEmitterPlacement {
+        private double x;
+        private double y;
+        private Double width;
+        private Double height;
+        private String type;
+        private String color;
+        private String secondaryColor;
+        private Double rate;
+        private Double minSize;
+        private Double maxSize;
+        private Double angle;
+
+        public double getWidthValue() {
+            return (width != null && width > 0.0) ? width : 1.0;
+        }
+
+        public double getHeightValue() {
+            return (height != null && height > 0.0) ? height : 1.0;
+        }
+
+        public double getAngleValue() {
+            return angle != null ? angle : 18.0;
         }
     }
 

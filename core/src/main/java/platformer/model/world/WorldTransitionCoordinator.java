@@ -173,7 +173,7 @@ public class WorldTransitionCoordinator {
         if (isInterior) {
             context.getEffectManager().setAmbientEffectsActive(false);
             context.getLightManager().overrideAmbientDarkness(150);
-            context.getDecorationEffectManager().setActive(false);
+            context.getDecorationEffectManager().setActive(true);
         } else {
             context.getLightManager().releaseAmbientDarkness();
             context.getDecorationEffectManager().setActive(true);
