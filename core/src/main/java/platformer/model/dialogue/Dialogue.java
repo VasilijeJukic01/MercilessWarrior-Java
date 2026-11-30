@@ -6,7 +6,7 @@ import platformer.model.dialogue.question.Question;
 import java.util.List;
 
 /**
- * Represents a dialogue in the game, containing lines of text and a question.
+ * Represents a dialogue in the game, containing lines of text, conditions, priority, and an optional question.
  */
 @Getter
 public class Dialogue {
@@ -18,6 +18,7 @@ public class Dialogue {
     private String excludeFlag;
     private boolean cutsceneOnly;
     private boolean once;
+    private int priority = 0;
     private List<String> lines;
     private Question question;
 

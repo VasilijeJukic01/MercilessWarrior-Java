@@ -33,16 +33,21 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * This class is responsible for managing dialogues in the game.
- * It reads dialogue data, activates dialogues for game objects, and updates the dialogue state.
+ * Manages loading, filtering, deterministic priority selection, shuffle-bag randomization, and execution of dialogues.
  */
 public class DialogueManager {
+
+    private static final String SEEN_FLAG_PREFIX = "DLG_SEEN_";
 
     private GameContext context;
     private DialogueOverlay overlay;
     private OverlayManager overlayManager;
 
     private final Map<String, List<Dialogue>> dialogues;
+    private final Map<String, Deque<String>> shuffleBags = new HashMap<>();
+    private final Map<String, Set<String>> poolSignatures = new HashMap<>();
+    private final Map<String, String> lastPlayedIds = new HashMap<>();
+    private final Random random = new Random();
 
     public DialogueManager() {
         this.dialogues = new HashMap<>();
@@ -97,41 +102,119 @@ public class DialogueManager {
     }
 
     /**
-     * Activates a dialogue for the specified game object.
+     * Activates the highest-priority eligible dialogue for the specified game object using a 4-tier waterfall and non-repeating shuffle-bag selection.
      *
-     * @param id the dialogue ID
-     * @param object the game object
+     * @param id     the dialogue lookup key
+     * @param object the intersecting game object
      */
     public void activateDialogue(String id, GameObject object) {
         List<Dialogue> availableDialogues = getDialogues(id);
         if (availableDialogues.isEmpty()) return;
 
-        List<Dialogue> priorityDialogues = availableDialogues.stream()
-                .filter(d -> d.getQuestion() != null || d.getRequiredFlag() != null || d.isOnce())
-                .collect(Collectors.toList());
-        List<Dialogue> pool = priorityDialogues.isEmpty() ? availableDialogues : priorityDialogues;
+        Dialogue dialogue = selectDialogue(id, availableDialogues, object);
+        if (dialogue == null) return;
 
         if (getOverlay() != null) getOverlay().reset();
         EventBus.getInstance().publish(new OverlayChangeEvent(PlayingState.DIALOGUE));
-        Random random = new Random();
-        int index = random.nextInt(pool.size());
-        if (object instanceof Npc npc) {
-            if (npc.getDialogueBehavior() == DialogueBehavior.RANDOM) {
-                index = random.nextInt(pool.size());
-            }
-            else index = Math.min(npc.getDialogueIndicator(), pool.size() - 1);
-        }
-        Dialogue dialogue = pool.get(index);
-        dialogue.setActivated();
+        markDialogueActivated(dialogue);
         setDialogueObject(dialogue, object);
     }
 
+    private Dialogue selectDialogue(String lookupKey, List<Dialogue> available, GameObject object) {
+        List<Dialogue> tier1Questions = available.stream()
+                .filter(d -> d.getQuestion() != null)
+                .collect(Collectors.toList());
+        if (!tier1Questions.isEmpty()) {
+            List<Dialogue> onceQuestions = tier1Questions.stream()
+                    .filter(Dialogue::isOnce)
+                    .collect(Collectors.toList());
+            List<Dialogue> pool = onceQuestions.isEmpty() ? tier1Questions : onceQuestions;
+            return pickFromPool(lookupKey, pool, object);
+        }
+        List<Dialogue> tier2Once = available.stream()
+                .filter(Dialogue::isOnce)
+                .collect(Collectors.toList());
+
+        if (!tier2Once.isEmpty()) return tier2Once.get(0);
+        int maxPriority = available.stream().mapToInt(Dialogue::getPriority).max().orElse(0);
+        List<Dialogue> tierPool = (maxPriority > 0) ? available.stream().filter(d -> d.getPriority() == maxPriority).collect(Collectors.toList()) : available;
+
+        return pickFromPool(lookupKey, tierPool, object);
+    }
+
+    private Dialogue pickFromPool(String lookupKey, List<Dialogue> pool, GameObject object) {
+        if (pool.size() == 1) {
+            Dialogue single = pool.get(0);
+            lastPlayedIds.put(lookupKey, getDialogueKey(single));
+            return single;
+        }
+
+        if (object instanceof Npc npc && npc.getDialogueBehavior() == DialogueBehavior.SEQUENTIAL) {
+            int index = Math.min(npc.getDialogueIndicator(), pool.size() - 1);
+            Dialogue chosen = pool.get(index);
+            lastPlayedIds.put(lookupKey, getDialogueKey(chosen));
+            return chosen;
+        }
+
+        return pickFromShuffleBag(lookupKey, pool);
+    }
+
     /**
-     * Sets the dialogue object in the overlay.
-     *
-     * @param dialogue the dialogue
-     * @param object the game object
+     * Draws a dialogue from a per-object shuffle bag so all eligible lines play evenly with zero back-to-back repeats.
      */
+    private Dialogue pickFromShuffleBag(String lookupKey, List<Dialogue> pool) {
+        Map<String, Dialogue> byKey = new LinkedHashMap<>();
+        for (Dialogue d : pool) {
+            byKey.put(getDialogueKey(d), d);
+        }
+
+        Set<String> currentSignature = byKey.keySet();
+        Set<String> previousSignature = poolSignatures.get(lookupKey);
+        Deque<String> bag = shuffleBags.computeIfAbsent(lookupKey, k -> new ArrayDeque<>());
+
+        if (previousSignature == null || !previousSignature.equals(currentSignature)) {
+            bag.clear();
+            poolSignatures.put(lookupKey, new HashSet<>(currentSignature));
+        }
+
+        if (bag.isEmpty()) {
+            List<String> freshKeys = new ArrayList<>(currentSignature);
+            Collections.shuffle(freshKeys, random);
+            String lastPlayed = lastPlayedIds.get(lookupKey);
+            if (freshKeys.size() > 1 && Objects.equals(freshKeys.get(0), lastPlayed)) {
+                Collections.swap(freshKeys, 0, freshKeys.size() - 1);
+            }
+            bag.addAll(freshKeys);
+        }
+
+        String chosenKey = bag.pollFirst();
+        Dialogue chosen = byKey.getOrDefault(chosenKey, pool.get(0));
+        lastPlayedIds.put(lookupKey, getDialogueKey(chosen));
+        return chosen;
+    }
+
+    private String getDialogueKey(Dialogue d) {
+        if (d.getId() != null && !d.getId().isBlank()) return d.getId();
+        return String.valueOf(System.identityHashCode(d));
+    }
+
+    private boolean isDialogueSeen(Dialogue d) {
+        if (!d.isOnce()) return false;
+        if (d.isActivated()) return true;
+        if (d.getId() != null && !d.getId().isBlank() && context != null && context.getWorldMemoryManager() != null) {
+            return context.getWorldMemoryManager().hasFlag(SEEN_FLAG_PREFIX + d.getId());
+        }
+        return false;
+    }
+
+    private void markDialogueActivated(Dialogue d) {
+        if (!d.isOnce()) return;
+        d.setActivated();
+        if (d.getId() != null && !d.getId().isBlank() && context != null && context.getWorldMemoryManager() != null) {
+            context.getWorldMemoryManager().addFlag(SEEN_FLAG_PREFIX + d.getId());
+        }
+    }
+
     private void setDialogueObject(Dialogue dialogue, GameObject object) {
         getOverlay().setDialogues(dialogue, object);
     }
@@ -295,7 +378,7 @@ public class DialogueManager {
                 if (dialogueId.equals(d.getId())) {
                     if (getOverlay() != null) getOverlay().reset();
                     EventBus.getInstance().publish(new OverlayChangeEvent(PlayingState.DIALOGUE));
-                    d.setActivated();
+                    markDialogueActivated(d);
 
                     NpcType resolvedSpeaker = (speakerType != null) ? speakerType : resolveNpcTypeFromObjectKey(d.getObject());
                     GameObject speakerObj = null;
@@ -332,7 +415,7 @@ public class DialogueManager {
         String currentLocation = context.getInteriorManager().isInterior() ? context.getInteriorManager().getCurrentInteriorId() : "main_map";
 
         return dialogues.get(lookupId).stream()
-                .filter(d -> !d.isActivated())
+                .filter(d -> !isDialogueSeen(d))
                 .filter(d -> !d.isCutsceneOnly())
                 .filter(d -> d.getLocation() == null || d.getLocation().equals(currentLocation))
                 .filter(d -> hasAllRequiredFlags(d.getRequiredFlag()))
@@ -356,12 +439,13 @@ public class DialogueManager {
         return true;
     }
 
-    // Reset
     /**
-     * Resets one-time dialogue activation flags when loading a different save slot.
+     * Resets transient dialogue state and shuffle bags when loading a different save slot.
      */
     public void resetDialogues() {
         dialogues.values().forEach(list -> list.forEach(Dialogue::resetActivated));
+        shuffleBags.clear();
+        poolSignatures.clear();
+        lastPlayedIds.clear();
     }
-
 }

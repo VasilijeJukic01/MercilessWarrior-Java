@@ -34,6 +34,7 @@ public class GameFlowEventHandler {
      */
     public void onBossDefeated(BossDefeatedEvent event) {
         if (event.boss().getEnemyType() == EnemyType.RORIC) {
+            context.getWorldMemoryManager().addFlag("RORIC_DEFEATED");
             returnFromArena();
         }
     }
