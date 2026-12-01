@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Represents a single room node in the world graph, including its minimap offset and exit links.
+ * Represents a single room node in the world graph, including its minimap offset, optional visibility flag, and exit links.
  */
 @Getter
 @Setter
@@ -17,6 +17,7 @@ public class RoomNodeMetadata {
     private Integer mapX, mapY;
     private Integer totemId;
     private String totemName;
+    private String requiredFlag;
     private List<RoomExitMetadata> exits = new ArrayList<>();
 
     /**

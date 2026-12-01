@@ -7,6 +7,7 @@ import platformer.model.levels.Level;
 import platformer.model.levels.LevelManager;
 import platformer.model.levels.info.RoomData;
 import platformer.model.levels.metadata.MinimapIconMetadata;
+import platformer.model.levels.metadata.RoomNodeMetadata;
 import platformer.model.levels.metadata.WorldMapMetadata;
 import platformer.model.minimap.astar.AStarPathfinding;
 import platformer.model.quests.Quest;
@@ -27,7 +28,7 @@ import static platformer.constants.FilePaths.MINIMAP;
 import static platformer.constants.FilePaths.MINIMAP_ICONS;
 
 /**
- * MinimapManager handles minimap operations such as finding player spawn, level positions, fog of war, and pathfinding.
+ * MinimapManager handles minimap operations such as finding player spawn, level positions, fog of war, hidden-room masking, and pathfinding.
  */
 public class MinimapManager {
 
@@ -61,6 +62,7 @@ public class MinimapManager {
     private int dirtyMaxX = -1, dirtyMaxY = -1;
     private float[][] explorationMap;
     private BufferedImage fogImage;
+    private Set<String> lastLockedRoomIds = Collections.emptySet();
 
     public MinimapManager() {
         init();
@@ -68,6 +70,7 @@ public class MinimapManager {
 
     public void wire(GameContext context) {
         this.context = context;
+        markFullFogDirty();
     }
 
     private void init() {
@@ -180,7 +183,7 @@ public class MinimapManager {
     }
 
     /**
-     * Updates the flashing effect for the player's position.
+     * Updates the flashing effect for the player's position and refreshes fog if any hidden room flag changed.
      */
     public void update() {
         flashTick++;
@@ -188,15 +191,71 @@ public class MinimapManager {
             flashTick = 0;
             flashVisible = !flashVisible;
         }
+        syncLockedRoomState();
         updateFogImage();
     }
 
+    private void syncLockedRoomState() {
+        Set<String> currentLocked = getLockedRoomIds();
+        if (!currentLocked.equals(lastLockedRoomIds)) {
+            lastLockedRoomIds = currentLocked;
+            markFullFogDirty();
+        }
+    }
+
+    private boolean isRoomLocked(String levelId) {
+        if (context == null || context.getLevelManager() == null || context.getWorldMemoryManager() == null) return false;
+        WorldMapMetadata worldMap = context.getLevelManager().getWorldMap();
+        if (worldMap == null || worldMap.getRooms() == null) return false;
+
+        RoomNodeMetadata node = worldMap.getRooms().get(levelId);
+        if (node == null || node.getRequiredFlag() == null || node.getRequiredFlag().isBlank()) return false;
+        return !context.getWorldMemoryManager().hasFlag(node.getRequiredFlag().trim());
+    }
+
+    private Set<String> getLockedRoomIds() {
+        if (context == null || context.getLevelManager() == null || context.getWorldMemoryManager() == null) {
+            return Collections.emptySet();
+        }
+        WorldMapMetadata worldMap = context.getLevelManager().getWorldMap();
+        if (worldMap == null || worldMap.getRooms() == null) return Collections.emptySet();
+
+        Set<String> locked = new HashSet<>();
+        for (Map.Entry<String, RoomNodeMetadata> entry : worldMap.getRooms().entrySet()) {
+            RoomNodeMetadata node = entry.getValue();
+            if (node.getRequiredFlag() != null && !node.getRequiredFlag().isBlank()) {
+                if (!context.getWorldMemoryManager().hasFlag(node.getRequiredFlag().trim())) {
+                    locked.add(entry.getKey());
+                }
+            }
+        }
+        return locked;
+    }
+
+    private List<Rectangle> getLockedRoomRects() {
+        Set<String> lockedIds = getLockedRoomIds();
+        if (lockedIds.isEmpty()) return Collections.emptyList();
+
+        List<Rectangle> rects = new ArrayList<>(lockedIds.size());
+        for (String levelId : lockedIds) {
+            Point pos = getOrFindLevelPosition(levelId);
+            if (pos == null) continue;
+            RoomData rData = context.getLevelManager().getRoomData(levelId);
+            if (rData == null) continue;
+            rects.add(new Rectangle(pos.x, pos.y, rData.getWidth(), rData.getHeight()));
+        }
+        return rects;
+    }
+
+    private boolean isInsideAnyRect(int x, int y, List<Rectangle> rects) {
+        for (Rectangle r : rects) {
+            if (r.contains(x, y)) return true;
+        }
+        return false;
+    }
+
     /**
-     * Updates the player's position on the minimap based on their world coordinates.
-     * This ensures the player's icon is accurately placed on the minimap, reflecting their position within the level.
-     *
-     * @param playerWorldX The player's X coordinate in world pixels.
-     * @param playerWorldY The player's Y coordinate in world pixels.
+     * Updates the player's position on the minimap and reveals fog strictly within the current room's bounds.
      */
     public void updatePlayerPosition(double playerWorldX, double playerWorldY) {
         LevelManager levelManager = context.getLevelManager();
@@ -220,15 +279,20 @@ public class MinimapManager {
         if (playerLocation == null) playerLocation = new Point2D.Double(playerMapX, playerMapY);
         else playerLocation.setLocation(playerMapX, playerMapY);
 
-        revealMapArea((int) playerLocation.x, (int) playerLocation.y);
+        int roomMinX = Math.max(0, levelPosOnMinimap.x);
+        int roomMaxX = Math.min(explorationMap.length - 1, levelPosOnMinimap.x + levelWidthOnMinimap - 1);
+        int roomMinY = Math.max(0, levelPosOnMinimap.y);
+        int roomMaxY = Math.min(explorationMap[0].length - 1, levelPosOnMinimap.y + levelHeightOnMinimap - 1);
+
+        revealMapArea((int) playerLocation.x, (int) playerLocation.y, roomMinX, roomMaxX, roomMinY, roomMaxY);
         updatePinnedLocation();
     }
 
-    private void revealMapArea(int centerX, int centerY) {
-        int startX = Math.max(0, centerX - MAP_FOG_RADIUS);
-        int endX = Math.min(explorationMap.length - 1, centerX + MAP_FOG_RADIUS);
-        int startY = Math.max(0, centerY - MAP_FOG_RADIUS);
-        int endY = Math.min(explorationMap[0].length - 1, centerY + MAP_FOG_RADIUS);
+    private void revealMapArea(int centerX, int centerY, int roomMinX, int roomMaxX, int roomMinY, int roomMaxY) {
+        int startX = Math.max(roomMinX, centerX - MAP_FOG_RADIUS);
+        int endX = Math.min(roomMaxX, centerX + MAP_FOG_RADIUS);
+        int startY = Math.max(roomMinY, centerY - MAP_FOG_RADIUS);
+        int endY = Math.min(roomMaxY, centerY + MAP_FOG_RADIUS);
 
         for (int x = startX; x <= endX; x++) {
             for (int y = startY; y <= endY; y++) {
@@ -265,7 +329,7 @@ public class MinimapManager {
     }
 
     /**
-     * Performs a fast separable 2-pass box blur strictly over the newly revealed dirty region, avoiding full-map ConvolveOp stalls.
+     * Performs a fast separable 2-pass box blur strictly over the newly revealed dirty region, keeping locked hidden rooms completely opaque even along shared walls.
      */
     public void updateFogImage() {
         if (!fogDirty || dirtyMaxX < dirtyMinX || dirtyMaxY < dirtyMinY) return;
@@ -287,6 +351,7 @@ public class MinimapManager {
 
         float[] horiz = new float[roiW * hRows];
         float invWindow = 1.0f / (2 * r + 1);
+        List<Rectangle> lockedRects = getLockedRoomRects();
 
         // Pass 1: Horizontal box blur with edge clamping
         for (int y = hy0; y <= hy1; y++) {
@@ -295,7 +360,8 @@ public class MinimapManager {
                 float sum = 0f;
                 for (int dx = -r; dx <= r; dx++) {
                     int sx = Math.max(0, Math.min(width - 1, x + dx));
-                    sum += (explorationMap[sx][y] < 1.0f) ? 255f : 0f;
+                    boolean concealed = (explorationMap[sx][y] < 1.0f) || isInsideAnyRect(sx, y, lockedRects);
+                    sum += concealed ? 255f : 0f;
                 }
                 horiz[rowBase + (x - rx0)] = sum * invWindow;
             }
@@ -305,6 +371,10 @@ public class MinimapManager {
         int fogRgb = MAP_FOG_COLOR.getRGB() & 0x00FFFFFF;
         for (int y = ry0; y <= ry1; y++) {
             for (int x = rx0; x <= rx1; x++) {
+                if (isInsideAnyRect(x, y, lockedRects)) {
+                    fogImage.setRGB(x, y, (255 << 24) | fogRgb);
+                    continue;
+                }
                 float sum = 0f;
                 int col = x - rx0;
                 for (int dy = -r; dy <= r; dy++) {
@@ -357,6 +427,7 @@ public class MinimapManager {
             this.explorationMap = new float[width][height];
             Logger.getInstance().notify("Could not load minimap exploration data. Resetting fog.", Message.WARNING);
         }
+        lastLockedRoomIds = getLockedRoomIds();
         markFullFogDirty();
         updateFogImage();
     }
@@ -412,6 +483,7 @@ public class MinimapManager {
 
     public void changeLevel() {
         this.playerLocation = null;
+        syncLockedRoomState();
     }
 
     // Path
@@ -454,27 +526,29 @@ public class MinimapManager {
     }
 
     public boolean isExplored(Point point) {
+        List<Rectangle> lockedRects = getLockedRoomRects();
+        if (isInsideAnyRect(point.x, point.y, lockedRects)) return false;
         for (int dx = -2; dx <= 2; dx++) {
             for (int dy = -2; dy <= 2; dy++) {
                 int nx = point.x + dx;
                 int ny = point.y + dy;
                 if (nx >= 0 && nx < explorationMap.length && ny >= 0 && ny < explorationMap[0].length) {
-                    if (explorationMap[nx][ny] >= 0.5f) return true;
+                    if (explorationMap[nx][ny] >= 0.5f && !isInsideAnyRect(nx, ny, lockedRects)) return true;
                 }
             }
         }
         return false;
     }
 
-    // Hide
     /**
-     * Determines whether a minimap icon should currently be displayed based on live world, boss, and follower state.
+     * Determines whether a minimap icon should currently be displayed based on live world, locked-room, boss, and follower state.
      */
     public boolean isIconVisible(MinimapIcon icon) {
         if (!isExplored(icon.position())) return false;
         if (context == null) return true;
         String roomId = iconRoomCache.computeIfAbsent(icon.position(), this::findOwningRoomId);
         if (roomId == null) return true;
+        if (isRoomLocked(roomId)) return false;
 
         RoomData roomData = context.getLevelManager().getRoomData(roomId);
         if (roomData == null || roomData.getMinimapIcons() == null) return true;

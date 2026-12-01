@@ -33,7 +33,9 @@ public enum ObjType {
     PENDULUM_TRAP(1),               // 29
     SPORE_TRAP(1),                  // 30
     SAW_TRAP(1),                    // 31
-    MAX(0);                         // 32
+    WOOD_BARRICADE(1),              // 32
+    BRIAR_BARRICADE(1),             // 33
+    MAX(0);                         // 34
 
     private final int sprites;
 

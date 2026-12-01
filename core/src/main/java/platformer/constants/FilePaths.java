@@ -81,6 +81,8 @@ public final class FilePaths {
     public static final String PENDULUM_TRAP_IMG = "/images/objs/PendulumTrap.png";
     public static final String SPORE_TRAP_IMG = "/images/objs/SporeTrap.png";
     public static final String SAW_TRAP_IMG = "/images/objs/SawTrap.png";
+    public static final String WOOD_BARRICADE_IMG = "/images/objs/WoodBarricade.png";
+    public static final String BRIAR_BARRICADE_IMG = "/images/objs/BriarBarricade.png";
 
     // NPC
     public static final String ANITA_SHEET = "/images/objs/npc/AnitaSprite.png";

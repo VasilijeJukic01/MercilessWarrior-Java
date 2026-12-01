@@ -60,14 +60,15 @@ public class ObjectManager {
             Candle.class, Loot.class, Table.class, Board.class, Npc.class,
             Lava.class, Water.class, Brick.class, JumpPad.class,
             Herb.class, RoricTrap.class, Door.class, SawTrap.class,
-            CrumblingPlatform.class, PendulumTrap.class, SporeTrap.class
+            CrumblingPlatform.class, PendulumTrap.class, SporeTrap.class,
+            Barricade.class
     };
     Class<? extends GameObject>[] renderBelow = new Class[]{
             Container.class, Potion.class, Spike.class,
             Blocker.class, SmashTrap.class, Loot.class, Brick.class,
             SaveTotem.class, Shop.class, Table.class,
             Board.class, JumpPad.class, Herb.class, RoricTrap.class,
-            Door.class, Candle.class, SawTrap.class,
+            Door.class, Candle.class, SawTrap.class, Barricade.class,
             CrumblingPlatform.class, PendulumTrap.class, SporeTrap.class
     };
     Class<? extends GameObject>[] renderBehind = new Class[]{
@@ -124,6 +125,7 @@ public class ObjectManager {
         getObjects(Lava.class).forEach(l -> l.setEffectManager(context.getEffectManager()));
         getObjects(CrumblingPlatform.class).forEach(cp -> cp.setEffectManager(context.getEffectManager()));
         getObjects(SporeTrap.class).forEach(st -> st.setEffectManager(context.getEffectManager()));
+        getObjects(Barricade.class).forEach(b -> b.setEffectManager(context.getEffectManager()));
         List<Trigger> triggers = context.getLevelManager().getCurrentLevel().getTriggers();
         getObjects(SawTrap.class).forEach(saw -> {
             saw.setEffectManager(context.getEffectManager());
@@ -252,11 +254,16 @@ public class ObjectManager {
     }
 
     public boolean isPlayerTouchingObject(Player player) {
-        return (collisionHandler.isTouchingObject(Container.class, player) || collisionHandler.isTouchingObject(Brick.class, player));
+        return collisionHandler.isTouchingObject(Container.class, player)
+                || collisionHandler.isTouchingObject(Brick.class, player)
+                || collisionHandler.isTouchingObject(Barricade.class, player);
     }
 
     public boolean isFollowerTouchingObject(Follower follower) {
-        return collisionHandler.isTouchingObject(Container.class, follower) || collisionHandler.isTouchingObject(Brick.class, follower) || collisionHandler.isTouchingObject(CrumblingPlatform.class, follower);
+        return collisionHandler.isTouchingObject(Container.class, follower)
+                || collisionHandler.isTouchingObject(Brick.class, follower)
+                || collisionHandler.isTouchingObject(CrumblingPlatform.class, follower)
+                || collisionHandler.isTouchingObject(Barricade.class, follower);
     }
 
     public boolean isPlayerGlitchedInObject(Player player) {

@@ -244,6 +244,8 @@ public class SpriteManager {
         objectAnimations.put(ObjType.CANDLE, loadFromSprite(CANDLE_IMG, 1, 0, CANDLE_WID, CANDLE_HEI, 0, CANDLE_W, CANDLE_H));
         objectAnimations.put(ObjType.LAVA, loadFromSprite(LAVA_SHEET, 16, 0, LAVA_WID, LAVA_HEI, 0, LAVA_W, LAVA_H));
         objectAnimations.put(ObjType.BRICK, loadFromSprite(BRICK_SHEET, 8, 0, BRICK_WID, BRICK_HEI, 0, BRICK_W, BRICK_H));
+        objectAnimations.put(ObjType.WOOD_BARRICADE, new BufferedImage[]{ImageUtils.importImage(WOOD_BARRICADE_IMG, -1, -1)});
+        objectAnimations.put(ObjType.BRIAR_BARRICADE, new BufferedImage[]{ImageUtils.importImage(BRIAR_BARRICADE_IMG, -1, -1)});
 
         loadCoinAnimations();
         objectAnimations.put(ObjType.COIN, coinAnimations[0]);

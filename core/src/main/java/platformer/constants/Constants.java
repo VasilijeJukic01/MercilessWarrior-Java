@@ -90,7 +90,6 @@ public final class Constants {
 
     // Level Constants
     public static final int EMPTY_TILE = -1;
-    public static final int MAX_TILE_VALUE = 49;
     public static final int PARTICLES_CAP = 50;
 
     // Enemy Constants
@@ -270,6 +269,11 @@ public final class Constants {
     public static final int SPORE_TRAP_OFFSET_X = (TILES_SIZE - SPORE_TRAP_HB_WID) / 2;
     public static final int SPORE_TRAP_OFFSET_Y = scale(6);
 
+    public static final int BARRICADE_WID = scale(78);
+    public static final int BARRICADE_HEI = scale(138);
+    public static final int BARRICADE_HB_WID = scale(78);
+    public static final int BARRICADE_HB_HEI = scale(138);
+
     // Projectile Constants
     public static final int ARROW_WID = scale(32);
     public static final int ARROW_HEI = scale(4);
@@ -287,8 +291,6 @@ public final class Constants {
     public static final int RORIC_BEAM_WID = scale(800);
     public static final int RORIC_BEAM_HEI = scale(148);
     public static final int RORIC_BEAM_HB_HEI = scale(18);
-    public static final int RORIC_BEAM_OFFSET_X_RIGHT = scale(50);
-    public static final int RORIC_BEAM_OFFSET_X_LEFT = scale(10);
     public static final int RORIC_BEAM_OFFSET_Y = scale(12);
 
     public static final int RORIC_RAIN_WID = scale(370);

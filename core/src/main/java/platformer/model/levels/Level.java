@@ -245,6 +245,7 @@ public class Level {
             case PENDULUM_TRAP -> created = new PendulumTrap(i * TILES_SIZE, j * TILES_SIZE);
             case SPORE_TRAP -> created = new SporeTrap(i * TILES_SIZE, j * TILES_SIZE);
             case SAW_TRAP -> created = new SawTrap(i * TILES_SIZE, j * TILES_SIZE);
+            case WOOD_BARRICADE, BRIAR_BARRICADE -> created = new Barricade(objType, i * TILES_SIZE, (j + 1) * TILES_SIZE);
             default -> {}
         }
 

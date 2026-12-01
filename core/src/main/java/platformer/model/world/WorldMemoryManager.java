@@ -5,6 +5,7 @@ import platformer.core.GameContext;
 import platformer.debug.logger.Logger;
 import platformer.debug.logger.Message;
 import platformer.event.EventBus;
+import platformer.event.events.BarricadeDestroyedEvent;
 import platformer.event.events.BrickDestroyedEvent;
 import platformer.event.events.EnemyDefeatedEvent;
 import platformer.event.events.PreSaveEvent;
@@ -14,6 +15,7 @@ import platformer.model.entities.enemies.EnemyType;
 import platformer.model.gameObjects.GameObject;
 import platformer.model.gameObjects.ObjType;
 import platformer.model.gameObjects.npc.NpcType;
+import platformer.model.gameObjects.objects.Barricade;
 import platformer.model.gameObjects.objects.Brick;
 import platformer.model.levels.Level;
 import platformer.model.levels.info.RoomData;
@@ -49,6 +51,7 @@ public class WorldMemoryManager {
         EventBus eventBus = EventBus.getInstance();
         eventBus.register(EnemyDefeatedEvent.class, this::onEnemyDefeated);
         eventBus.register(BrickDestroyedEvent.class, e -> recordBrickBroken(e.brick()));
+        eventBus.register(BarricadeDestroyedEvent.class, e -> recordBarricadeBroken(e.barricade()));
         eventBus.register(TotemDiscoveredEvent.class, e -> unlockCurrentRoomTotem());
         eventBus.register(PreSaveEvent.class, e -> syncToAccount());
     }
@@ -84,13 +87,21 @@ public class WorldMemoryManager {
     }
 
     /**
-     * Strips permanently destroyed objects, defeated bosses, and cleared enemy groups from a Level.
+     * Strips permanently destroyed objects, barricades, defeated bosses, and cleared enemy groups from a Level.
      */
     public void applyPermMemory(String levelId, Level level) {
         List<GameObject> bricks = level.getObjectsMap().get(ObjType.BRICK);
         if (bricks != null) {
             bricks.removeIf(obj -> permanentFlags.contains(createBrickFlag(levelId, obj)));
         }
+
+        for (ObjType bType : new ObjType[]{ObjType.WOOD_BARRICADE, ObjType.BRIAR_BARRICADE}) {
+            List<GameObject> barricades = level.getObjectsMap().get(bType);
+            if (barricades != null) {
+                barricades.removeIf(obj -> obj instanceof Barricade b && permanentFlags.contains(createBarricadeFlag(levelId, b)));
+            }
+        }
+
         for (List<Enemy> enemyList : level.getEnemiesMap().values()) {
             if (enemyList != null) {
                 enemyList.removeIf(enemy -> enemy.isPersistentBoss() && permanentFlags.contains(createBossFlag(levelId, enemy.getEnemyType())));
@@ -128,6 +139,12 @@ public class WorldMemoryManager {
     public void recordBrickBroken(Brick brick) {
         String levelId = context.getLevelManager().getCurrentLevelId();
         permanentFlags.add(createBrickFlag(levelId, brick));
+        syncToAccount();
+    }
+
+    public void recordBarricadeBroken(Barricade barricade) {
+        String levelId = context.getLevelManager().getCurrentLevelId();
+        permanentFlags.add(createBarricadeFlag(levelId, barricade));
         syncToAccount();
     }
 
@@ -170,6 +187,10 @@ public class WorldMemoryManager {
         int tileX = (int) Math.round(brick.getHitBox().x / TILES_SIZE);
         int tileY = (int) Math.round(brick.getHitBox().y / TILES_SIZE);
         return "BRICK_" + levelId + "_" + tileX + "_" + tileY;
+    }
+
+    private String createBarricadeFlag(String levelId, Barricade barricade) {
+        return "BARRICADE_" + levelId + "_" + barricade.getTileX() + "_" + barricade.getTileY();
     }
 
     private String createBossFlag(String levelId, EnemyType type) {
