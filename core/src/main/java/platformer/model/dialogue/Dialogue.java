@@ -21,6 +21,8 @@ public class Dialogue {
     private int priority = 0;
     private List<String> lines;
     private Question question;
+    private boolean requireNight;
+    private boolean requireDay;
 
     private boolean activated;
 

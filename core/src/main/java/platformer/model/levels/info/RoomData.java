@@ -187,6 +187,8 @@ public class RoomData {
         private String type;
         private int x;
         private int y;
+        private Integer offsetX;
+        private Integer offsetY;
         private String destination;
         private String requiredFlag;
         private String excludeFlag;
@@ -194,6 +196,11 @@ public class RoomData {
         private String dialogueId;
         private String promptLabel;
         private Boolean invisible;
+
+        private String puzzleId;
+        private Integer puzzleOrder;
+        private Boolean requireNight;
+        private String rewardFlag;
 
         public ObjectPlacement(String type, int x, int y) {
             this.type = type;

@@ -29,6 +29,7 @@ public class Answer {
     private String failureDialogue;
     private String objectiveQuest;
     private String objectiveText;
+    private int damagePlayer;
 
     public Answer(String answer, String next) {
         this.answer = answer;

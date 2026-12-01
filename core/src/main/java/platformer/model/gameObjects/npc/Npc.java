@@ -1,10 +1,14 @@
 package platformer.model.gameObjects.npc;
 
+import platformer.animation.SpriteManager;
+import platformer.core.GameContext;
 import platformer.model.entities.Direction;
 import platformer.model.entities.player.Player;
 import platformer.model.gameObjects.GameObject;
 import platformer.model.gameObjects.Interactable;
 import platformer.model.gameObjects.ObjType;
+import platformer.model.gameObjects.RenderLayer;
+import platformer.physics.CollisionDetector;
 import platformer.ui.buttons.UIButtonRenderer;
 
 import java.awt.*;
@@ -23,7 +27,7 @@ public class Npc extends GameObject implements Interactable {
     private static final double TURN_DEAD_ZONE_FACTOR = 0.3;
 
     public Npc(ObjType objType, int xPos, int yPos, NpcType npcType) {
-        super(objType, xPos - (int)(25*SCALE), yPos + npcType.getHei() - TILES_SIZE);
+        super(objType, xPos - (int) (25 * SCALE), yPos + npcType.getHei() - TILES_SIZE);
         configureAnimSpeed();
         this.npcType = npcType;
         generateHitBox();
@@ -66,6 +70,30 @@ public class Npc extends GameObject implements Interactable {
     }
 
     @Override
+    public void configure(GameContext context) {
+        if (npcType == NpcType.BLACKSMITH || npcType == NpcType.SIR_DEJANOVIC) {
+            int[][] lvlData = context.getLevelManager().getCurrentLevel().getLvlData();
+            double groundY = CollisionDetector.getGroundY(hitBox.getCenterX(), hitBox.y, lvlData);
+            hitBox.y = groundY - hitBox.height + (int) (2 * SCALE);
+        }
+    }
+
+    @Override
+    public RenderLayer getRenderLayer() {
+        return RenderLayer.FOREGROUND_ENTITIES;
+    }
+
+    @Override
+    public boolean requiresSpriteSheet() {
+        return false;
+    }
+
+    @Override
+    public boolean emitsDynamicLightCutout() {
+        return true;
+    }
+
+    @Override
     protected void updateAnimation() {
         animTick++;
         if (animTick >= animSpeed) {
@@ -75,7 +103,6 @@ public class Npc extends GameObject implements Interactable {
         }
     }
 
-    // Core
     @Override
     public void update() {
         if (animate) updateAnimation();
@@ -83,14 +110,15 @@ public class Npc extends GameObject implements Interactable {
 
     @Override
     public void render(Graphics g, int xLevelOffset, int yLevelOffset, BufferedImage[] animations) {
+        BufferedImage[] npcAnims = SpriteManager.getInstance().getNpcAnimations(npcType);
+        if (npcAnims == null || animIndex >= npcAnims.length) return;
+
         int x = (int) hitBox.x - xOffset - xLevelOffset, y = (int) hitBox.y - yOffset - yLevelOffset;
-        BufferedImage image = animations[animIndex];
+        BufferedImage image = npcAnims[animIndex];
 
         if (direction == Direction.RIGHT) {
             int hitBoxCenterX = (int) (hitBox.x + hitBox.width / 2);
             x = hitBoxCenterX - (npcType.getWid() / 2) - xLevelOffset;
-
-            // Bad sprite alignment fix >.<
             if (npcType == NpcType.KRYSANTHE) x += (int) (20 * SCALE);
             g.drawImage(image, x + npcType.getWid(), y, -npcType.getWid(), npcType.getHei(), null);
         }

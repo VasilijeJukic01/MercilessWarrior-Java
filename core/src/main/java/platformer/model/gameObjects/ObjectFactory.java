@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.function.Function;
 
 import static platformer.constants.Constants.TILES_SIZE;
+import static platformer.constants.Constants.scale;
 
 /**
  * Centralizes instantiation of {@link GameObject} instances from {@link RoomData.ObjectPlacement}.
@@ -45,6 +46,7 @@ public final class ObjectFactory {
         CREATORS.put(ObjType.SAW_TRAP, op -> new SawTrap(op.getX() * TILES_SIZE, op.getY() * TILES_SIZE));
         CREATORS.put(ObjType.WOOD_BARRICADE, op -> new Barricade(ObjType.WOOD_BARRICADE, op.getX() * TILES_SIZE, op.getY() * TILES_SIZE));
         CREATORS.put(ObjType.BRIAR_BARRICADE, op -> new Barricade(ObjType.BRIAR_BARRICADE, op.getX() * TILES_SIZE, op.getY() * TILES_SIZE));
+        CREATORS.put(ObjType.PUZZLE_BRAZIER, op -> new PuzzleBrazier(op.getX() * TILES_SIZE, op.getY() * TILES_SIZE, op.getPuzzleId(), op.getPuzzleOrder() != null ? op.getPuzzleOrder() : 1, Boolean.TRUE.equals(op.getRequireNight()), op.getRewardFlag()));
     }
 
     private ObjectFactory() {}
@@ -57,6 +59,12 @@ public final class ObjectFactory {
         if (creator == null) return null;
         GameObject obj = creator.apply(op);
         if (obj != null) {
+            if (op.getOffsetX() != null && obj.getHitBox() != null) {
+                obj.getHitBox().x += scale(op.getOffsetX());
+            }
+            if (op.getOffsetY() != null && obj.getHitBox() != null) {
+                obj.getHitBox().y += scale(op.getOffsetY());
+            }
             obj.setSpawnConditions(op.getRequiredFlag(), op.getExcludeFlag(), op.getExcludeQuestActive());
         }
         return obj;

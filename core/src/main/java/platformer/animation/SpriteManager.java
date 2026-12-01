@@ -246,6 +246,7 @@ public class SpriteManager {
         objectAnimations.put(ObjType.BRICK, loadFromSprite(BRICK_SHEET, 8, 0, BRICK_WID, BRICK_HEI, 0, BRICK_W, BRICK_H));
         objectAnimations.put(ObjType.WOOD_BARRICADE, new BufferedImage[]{ImageUtils.importImage(WOOD_BARRICADE_IMG, -1, -1)});
         objectAnimations.put(ObjType.BRIAR_BARRICADE, new BufferedImage[]{ImageUtils.importImage(BRIAR_BARRICADE_IMG, -1, -1)});
+        objectAnimations.put(ObjType.PUZZLE_BRAZIER, new BufferedImage[]{ImageUtils.importImage(PUZZLE_BRAZIER_IMG, -1, -1)});
 
         loadCoinAnimations();
         objectAnimations.put(ObjType.COIN, coinAnimations[0]);

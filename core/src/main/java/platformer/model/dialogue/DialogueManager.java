@@ -244,6 +244,11 @@ public class DialogueManager {
     private void executeAnswer(Answer answer, boolean isAccept) {
         Player player = context.getPlayer();
 
+        if (answer.getDamagePlayer() > 0 && player != null) {
+            player.getFeedbackHandler().onPlayerDamaged(answer.getDamagePlayer());
+            player.applyStatusDamage(-answer.getDamagePlayer());
+        }
+
         if (answer.getQuest() != null) startQuestIfNeeded(answer.getQuest());
         else if (answer.getNext() != null && answer.getNext().startsWith("Quest: ")) {
             startQuestIfNeeded(answer.getNext().replace("Quest: ", ""));
@@ -420,6 +425,7 @@ public class DialogueManager {
                 .filter(d -> d.getLocation() == null || d.getLocation().equals(currentLocation))
                 .filter(d -> hasAllRequiredFlags(d.getRequiredFlag()))
                 .filter(d -> hasNoExcludedFlags(d.getExcludeFlag()))
+                .filter(this::matchesTimeOfDay)
                 .collect(Collectors.toList());
     }
 
@@ -437,6 +443,14 @@ public class DialogueManager {
             if (context.getWorldMemoryManager().hasFlag(flag.trim())) return false;
         }
         return true;
+    }
+
+    private boolean matchesTimeOfDay(Dialogue d) {
+        if (!d.isRequireNight() && !d.isRequireDay()) return true;
+        if (context == null || context.getTimeCycleManager() == null) return true;
+        boolean isDark = context.getTimeCycleManager().isNight() || context.getTimeCycleManager().getNightFactor() >= 0.5f;
+        if (d.isRequireNight()) return isDark;
+        return !isDark;
     }
 
     /**
