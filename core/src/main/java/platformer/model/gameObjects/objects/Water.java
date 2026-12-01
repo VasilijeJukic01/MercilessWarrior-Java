@@ -1,5 +1,6 @@
 package platformer.model.gameObjects.objects;
 
+import platformer.core.GameContext;
 import platformer.model.effects.EffectManager;
 import platformer.model.effects.particles.DustType;
 import platformer.model.entities.player.Player;
@@ -7,6 +8,7 @@ import platformer.model.entities.player.PlayerAction;
 import platformer.model.gameObjects.GameObject;
 import platformer.model.gameObjects.Interactable;
 import platformer.model.gameObjects.ObjType;
+import platformer.model.gameObjects.RenderLayer;
 import platformer.utils.ImageUtils;
 
 import java.awt.*;
@@ -555,6 +557,37 @@ public class Water extends GameObject implements Interactable {
             g2d.setPaint(rayPaint);
             g2d.fill(ray);
         }
+    }
+
+    @Override
+    public void configure(GameContext context) {
+        setEffectManager(context.getEffectManager());
+    }
+
+    @Override
+    public RenderLayer getRenderLayer() {
+        return RenderLayer.FLUID_OVERLAY;
+    }
+
+    @Override
+    public boolean requiresSpriteSheet() {
+        return false;
+    }
+
+    @Override
+    public void update(GameContext context, int[][] levelData) {
+        update(levelData);
+        updatePlayerPhysics(context.getPlayer());
+    }
+
+    @Override
+    public void onPlayerAttack(Rectangle2D.Double attackBox, int flipSign, GameContext context) {
+        onAttackSlash(attackBox, flipSign);
+    }
+
+    @Override
+    public void onEnemyAttack(Rectangle2D.Double attackBox, GameContext context) {
+        onAttackSlash(attackBox, 0);
     }
 
     @Override

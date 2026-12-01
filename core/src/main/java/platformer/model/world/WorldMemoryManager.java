@@ -5,24 +5,18 @@ import platformer.core.GameContext;
 import platformer.debug.logger.Logger;
 import platformer.debug.logger.Message;
 import platformer.event.EventBus;
-import platformer.event.events.BarricadeDestroyedEvent;
-import platformer.event.events.BrickDestroyedEvent;
 import platformer.event.events.EnemyDefeatedEvent;
+import platformer.event.events.ObjectStatePersistedEvent;
 import platformer.event.events.PreSaveEvent;
 import platformer.event.events.TotemDiscoveredEvent;
 import platformer.model.entities.enemies.Enemy;
 import platformer.model.entities.enemies.EnemyType;
 import platformer.model.gameObjects.GameObject;
-import platformer.model.gameObjects.ObjType;
 import platformer.model.gameObjects.npc.NpcType;
-import platformer.model.gameObjects.objects.Barricade;
-import platformer.model.gameObjects.objects.Brick;
 import platformer.model.levels.Level;
 import platformer.model.levels.info.RoomData;
 
 import java.util.*;
-
-import static platformer.constants.Constants.TILES_SIZE;
 
 /**
  * Centralizes all short-term and long-term world state persistence across named rooms.
@@ -50,8 +44,7 @@ public class WorldMemoryManager {
     private void registerEvents() {
         EventBus eventBus = EventBus.getInstance();
         eventBus.register(EnemyDefeatedEvent.class, this::onEnemyDefeated);
-        eventBus.register(BrickDestroyedEvent.class, e -> recordBrickBroken(e.brick()));
-        eventBus.register(BarricadeDestroyedEvent.class, e -> recordBarricadeBroken(e.barricade()));
+        eventBus.register(ObjectStatePersistedEvent.class, e -> recordObjectState(e.object()));
         eventBus.register(TotemDiscoveredEvent.class, e -> unlockCurrentRoomTotem());
         eventBus.register(PreSaveEvent.class, e -> syncToAccount());
     }
@@ -87,18 +80,15 @@ public class WorldMemoryManager {
     }
 
     /**
-     * Strips permanently destroyed objects, barricades, defeated bosses, and cleared enemy groups from a Level.
+     * Strips permanently persisted objects, defeated persistent bosses, and cleared enemy groups from a Level.
      */
     public void applyPermMemory(String levelId, Level level) {
-        List<GameObject> bricks = level.getObjectsMap().get(ObjType.BRICK);
-        if (bricks != null) {
-            bricks.removeIf(obj -> permanentFlags.contains(createBrickFlag(levelId, obj)));
-        }
-
-        for (ObjType bType : new ObjType[]{ObjType.WOOD_BARRICADE, ObjType.BRIAR_BARRICADE}) {
-            List<GameObject> barricades = level.getObjectsMap().get(bType);
-            if (barricades != null) {
-                barricades.removeIf(obj -> obj instanceof Barricade b && permanentFlags.contains(createBarricadeFlag(levelId, b)));
+        for (List<GameObject> objList : level.getObjectsMap().values()) {
+            if (objList != null) {
+                objList.removeIf(obj -> {
+                    String key = obj.getPersistenceKey(levelId);
+                    return key != null && permanentFlags.contains(key);
+                });
             }
         }
 
@@ -133,19 +123,13 @@ public class WorldMemoryManager {
         return null;
     }
 
-    /**
-     * Records a permanently broken shortcut brick.
-     */
-    public void recordBrickBroken(Brick brick) {
-        String levelId = context.getLevelManager().getCurrentLevelId();
-        permanentFlags.add(createBrickFlag(levelId, brick));
-        syncToAccount();
-    }
-
-    public void recordBarricadeBroken(Barricade barricade) {
-        String levelId = context.getLevelManager().getCurrentLevelId();
-        permanentFlags.add(createBarricadeFlag(levelId, barricade));
-        syncToAccount();
+    private void recordObjectState(GameObject object) {
+        if (object == null || context == null || context.getLevelManager() == null) return;
+        String key = object.getPersistenceKey(context.getLevelManager().getCurrentLevelId());
+        if (key != null && !key.isBlank()) {
+            permanentFlags.add(key);
+            syncToAccount();
+        }
     }
 
     private void onEnemyDefeated(EnemyDefeatedEvent event) {
@@ -180,17 +164,6 @@ public class WorldMemoryManager {
 
     public void syncToAccount() {
         Framework.getInstance().getAccount().setWorldFlags(new ArrayList<>(permanentFlags));
-    }
-
-    // Actions
-    private String createBrickFlag(String levelId, GameObject brick) {
-        int tileX = (int) Math.round(brick.getHitBox().x / TILES_SIZE);
-        int tileY = (int) Math.round(brick.getHitBox().y / TILES_SIZE);
-        return "BRICK_" + levelId + "_" + tileX + "_" + tileY;
-    }
-
-    private String createBarricadeFlag(String levelId, Barricade barricade) {
-        return "BARRICADE_" + levelId + "_" + barricade.getTileX() + "_" + barricade.getTileY();
     }
 
     private String createBossFlag(String levelId, EnemyType type) {

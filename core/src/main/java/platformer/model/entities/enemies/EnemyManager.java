@@ -19,9 +19,6 @@ import platformer.model.entities.player.HitResult;
 import platformer.model.entities.player.Player;
 import platformer.model.entities.player.PlayerAction;
 import platformer.model.gameObjects.GameObject;
-import platformer.model.gameObjects.objects.Lava;
-import platformer.model.gameObjects.objects.traps.SmashTrap;
-import platformer.model.gameObjects.objects.traps.Spike;
 import platformer.model.levels.Level;
 import platformer.model.projectiles.Projectile;
 import platformer.model.projectiles.types.Arrow;
@@ -292,12 +289,7 @@ public class EnemyManager {
     }
 
     public void checkEnemyTrapHit(GameObject object) {
-        if (!(object instanceof Spike) && !(object instanceof SmashTrap) && !(object instanceof Lava)) return;
-        if (object instanceof SmashTrap) {
-            if (object.getAnimIndex() < 1 || object.getAnimIndex() > 7) {
-                return;
-            }
-        }
+        if (!object.canDamageEnemies()) return;
         for (Enemy enemy : getAllEnemies()) {
             if (enemy.isDamageable() && enemy.isAlive() && enemy.getEnemyAction() != Anim.DEATH && object.intersects(enemy.getHitBox())) {
                 enemy.hit(BalanceManager.getInstance().getCombat().getTrapInstantKillDamage(), false, false);

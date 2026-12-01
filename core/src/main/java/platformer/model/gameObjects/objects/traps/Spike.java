@@ -163,6 +163,21 @@ public class Spike extends GameObject implements Interactable {
     }
 
     @Override
+    public boolean isHazard() {
+        return true;
+    }
+
+    @Override
+    public boolean canDamageEnemies() {
+        return true;
+    }
+
+    @Override
+    public void renderPostOverlay(Graphics g, int xLevelOffset, int yLevelOffset) {
+        renderTipGlint(g, xLevelOffset, yLevelOffset);
+    }
+
+    @Override
     public void hitBoxRenderer(Graphics g, int xLevelOffset, int yLevelOffset, Color color) {
         renderHitBox(g, xLevelOffset, yLevelOffset, color);
     }

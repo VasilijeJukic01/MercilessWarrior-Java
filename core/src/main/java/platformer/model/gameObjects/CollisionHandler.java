@@ -2,21 +2,14 @@ package platformer.model.gameObjects;
 
 import platformer.model.entities.Direction;
 import platformer.model.entities.Entity;
-import platformer.model.gameObjects.objects.Barricade;
-import platformer.model.gameObjects.objects.Brick;
-import platformer.model.gameObjects.objects.Container;
-import platformer.model.gameObjects.objects.Loot;
-import platformer.model.gameObjects.objects.traps.CrumblingPlatform;
 import platformer.model.levels.LevelManager;
 
 import java.awt.geom.Rectangle2D;
-import java.util.List;
-import java.util.stream.Stream;
 
 import static platformer.physics.CollisionDetector.canMoveHere;
 
 /**
- * Handles collisions between game objects and entities.
+ * Handles polymorphic solid, standable, and gravity collisions between entities and {@link GameObject}s.
  */
 public class CollisionHandler {
 
@@ -42,56 +35,60 @@ public class CollisionHandler {
     }
 
     /**
-     * Checks for collision with solid objects (bricks and active barricades) and resolves the collision by adjusting the X coordinate.
+     * Checks for collision with horizontally blocking solid objects and resolves the X displacement.
      */
     public double checkSolidObjectCollision(Rectangle2D.Double hitbox, double dx) {
         Rectangle2D.Double sweptHitbox = getSweptHitbox(hitbox, dx);
 
-        for (Brick obj : objectManager.getObjects(Brick.class)) {
-            if (obj.isAlive() && obj.getHitBox().intersects(sweptHitbox)) {
+        for (GameObject obj : objectManager.getAllObjects()) {
+            if (obj.isAlive() && obj.blocksHorizontalMovement() && obj.getHitBox().intersects(sweptHitbox)) {
                 if (dx > 0) return obj.getHitBox().x - hitbox.x - hitbox.width - 1;
                 else return obj.getHitBox().x + obj.getHitBox().width - hitbox.x + 1;
             }
         }
-
-        for (Barricade obj : objectManager.getObjects(Barricade.class)) {
-            if (obj.isSolidActive() && obj.getHitBox().intersects(sweptHitbox)) {
-                if (dx > 0) return obj.getHitBox().x - hitbox.x - hitbox.width - 1;
-                else return obj.getHitBox().x + obj.getHitBox().width - hitbox.x + 1;
-            }
-        }
-
         return dx;
     }
 
     /**
      * Checks if an entity is touching a specific type of game object.
      *
-     * @param objectClass The class of the game object.
      * @param entity The entity.
      * @return true if the entity is touching the game object, false otherwise.
      */
-    public <T extends GameObject> boolean isTouchingObject(Class<T> objectClass, Entity entity) {
+    public boolean isTouchingStandableObject(Entity entity) {
         if (entity == null) return false;
-        return getObjects(objectClass).stream()
-                .filter(o -> !(o instanceof CrumblingPlatform cp) || cp.isSolidActive())
-                .filter(o -> !(o instanceof Barricade b) || b.isSolidActive())
-                .anyMatch(o -> o.isAlive() && o.getAnimIndex() < 1 && o.getHitBox().intersects(entity.getHitBox()));
+        for (GameObject obj : objectManager.getAllObjects()) {
+            if (obj.isAlive() && obj.isStandableSurface() && obj.getHitBox().intersects(entity.getHitBox())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
      * Checks if an entity is glitched inside a specific type of game object.
      *
-     * @param objectClass The class of the game object.
      * @param entity The entity.
      * @return true if the entity is glitched inside the game object, false otherwise.
      */
-    public <T extends GameObject> boolean isGlitchedInObject(Class<T> objectClass, Entity entity) {
+    public boolean isTouchingFollowerSurface(Entity entity) {
         if (entity == null) return false;
-        return getObjects(objectClass).stream()
-                .filter(o -> !(o instanceof CrumblingPlatform cp) || cp.isSolidActive())
-                .filter(o -> !(o instanceof Barricade b) || b.isSolidActive())
-                .anyMatch(o -> o.isAlive() && o.getAnimIndex() < 1 && checkTouch(o, entity.getHitBox(), "Y", 2));
+        for (GameObject obj : objectManager.getAllObjects()) {
+            if (obj.isAlive() && (obj.isStandableSurface() || obj.isOneWayPlatform()) && obj.getHitBox().intersects(entity.getHitBox())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean isGlitchedInObject(Entity entity) {
+        if (entity == null) return false;
+        for (GameObject obj : objectManager.getAllObjects()) {
+            if (obj.isAlive() && obj.canGlitchEntityInside() && obj.isStandableSurface() && checkTouch(obj, entity.getHitBox(), "Y", 2)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -102,15 +99,12 @@ public class CollisionHandler {
      * @return The X coordinate of the object's boundary.
      */
     public double getXObjectBound(Rectangle2D.Double hitBox, double dx) {
-        return Stream.of(
-                        getObjects(Container.class).stream(),
-                        getObjects(Brick.class).stream(),
-                        getObjects(Barricade.class).stream().filter(Barricade::isSolidActive)
-                )
-                .flatMap(s -> s)
-                .filter(o -> o.isAlive() && (checkTouch(o, hitBox, "X", 0) || checkTouch(o, hitBox, "Y", 0)))
-                .mapToDouble(o -> checkTouch(o, hitBox, "X", 0) ? hittingObjectBySide(o, hitBox, dx) : standingOnObject(hitBox, dx))
-                .findFirst().orElse(hitBox.x);
+        for (GameObject o : objectManager.getAllObjects()) {
+            if (!o.isAlive() || !o.isStandableSurface()) continue;
+            if (checkTouch(o, hitBox, "X", 0)) return hittingObjectBySide(o, hitBox, dx);
+            if (checkTouch(o, hitBox, "Y", 0)) return standingOnObject(hitBox, dx);
+        }
+        return hitBox.x;
     }
 
     /**
@@ -123,13 +117,10 @@ public class CollisionHandler {
      * @return true if the entity is touching the game object, false otherwise.
      */
     private boolean checkTouch(GameObject o, Rectangle2D.Double hitBox, String axis, double offset) {
-        if (o instanceof CrumblingPlatform cp && !cp.isSolidActive()) return false;
-        if (o instanceof Barricade b && !b.isSolidActive()) return false;
-
         int x = (int) hitBox.x, y = (int) hitBox.y;
         int width = (int) hitBox.width, height = (int) hitBox.height;
 
-        if (o.isAlive() && o.getAnimIndex() < 1) {
+        if (o.isAlive() && o.isStandableSurface()) {
             if (axis.equals("X")) {
                 if (o.getHitBox().contains(x, y)) return true;
                 if (o.getHitBox().contains(x + width, y)) return true;
@@ -141,7 +132,6 @@ public class CollisionHandler {
                 return o.getHitBox().contains(x + width - offset, y + height + 3);
             }
         }
-
         return false;
     }
 
@@ -150,14 +140,11 @@ public class CollisionHandler {
      *
      * @param direction The direction of the player's movement.
      * @param hitBox The hitbox of the player.
-     * @param objectClass The class of the game object.
      * @return The game object that the player is colliding with.
      */
-    private <T extends GameObject> GameObject getCollidingObject(Direction direction, Rectangle2D.Double hitBox, Class<T> objectClass) {
-        for (T o : getObjects(objectClass)) {
-            if (o instanceof CrumblingPlatform cp && !cp.isSolidActive()) continue;
-            if (o instanceof Barricade b && !b.isSolidActive()) continue;
-            if (o.isAlive() && checkTouch(o, hitBox, "X", 0)) {
+    private GameObject getCollidingStandableObject(Direction direction, Rectangle2D.Double hitBox) {
+        for (GameObject o : objectManager.getAllObjects()) {
+            if (o.isAlive() && o.isStandableSurface() && checkTouch(o, hitBox, "X", 0)) {
                 if (o.getHitBox().x < hitBox.x && direction == Direction.LEFT) return o;
                 else if (o.getHitBox().x > hitBox.x && direction == Direction.RIGHT) return o;
             }
@@ -183,24 +170,9 @@ public class CollisionHandler {
         return hitBox.x;
     }
 
-    /**
-     * Determines the new X coordinate of the player when they are standing on an object.
-     *
-     * @param hitBox The hitbox of the player.
-     * @param dx The desired change in the player's X coordinate.
-     * @return The new X coordinate of the player.
-     */
     private double standingOnObject(Rectangle2D.Double hitBox, double dx) {
-        GameObject left = firstNonNull(
-                getCollidingObject(Direction.LEFT, hitBox, Container.class),
-                getCollidingObject(Direction.LEFT, hitBox, Brick.class),
-                getCollidingObject(Direction.LEFT, hitBox, Barricade.class)
-        );
-        GameObject right = firstNonNull(
-                getCollidingObject(Direction.RIGHT, hitBox, Container.class),
-                getCollidingObject(Direction.RIGHT, hitBox, Brick.class),
-                getCollidingObject(Direction.RIGHT, hitBox, Barricade.class)
-        );
+        GameObject left = getCollidingStandableObject(Direction.LEFT, hitBox);
+        GameObject right = getCollidingStandableObject(Direction.RIGHT, hitBox);
 
         if (dx < 0 && left == null) {
             if (canMove(hitBox.x - 1, hitBox.y, hitBox.width, hitBox.height)) return hitBox.x - 1;
@@ -219,34 +191,19 @@ public class CollisionHandler {
         return hitBox.x;
     }
 
-    private GameObject firstNonNull(GameObject... objects) {
-        for (GameObject o : objects) {
-            if (o != null) return o;
-        }
-        return null;
-    }
-
-    private <T extends GameObject> boolean isObjectInAir(T object, Class<T> objectClass) {
-        for (T obj : getObjects(objectClass)) {
-            if (obj.isAlive() && obj instanceof Container && obj != object) {
-                if (obj.getHitBox().intersects(object.getHitBox())) return false;
+    private boolean isObjectInAir(GameObject object) {
+        for (GameObject other : objectManager.getAllObjects()) {
+            if (other != object && other.isAlive() && other.isStandableSurface() && other.getHitBox().intersects(object.getHitBox())) {
+                return false;
             }
         }
-        double xPos = object.getHitBox().x;
-        double yPos = object.getHitBox().y + 1;
-        return canMove(xPos, yPos, object.getHitBox().width, object.getHitBox().height);
+        return canMove(object.getHitBox().x, object.getHitBox().y + 1, object.getHitBox().width, object.getHitBox().height);
     }
 
-    /**
-     * Lands a game object that is in the air.
-     *
-     * @param gameObject The game object to land.
-     * @param objectClass The class of the game object.
-     */
-    private <T extends GameObject> void landObject(T gameObject, Class<T> objectClass) {
+    private void landObject(GameObject gameObject) {
         boolean isSafe = true;
         while (isSafe) {
-            isSafe = isObjectInAir(gameObject, objectClass);
+            isSafe = isObjectInAir(gameObject);
             if (isSafe) {
                 double xPos = gameObject.getHitBox().x;
                 double yPos = gameObject.getHitBox().y + 1;
@@ -263,27 +220,17 @@ public class CollisionHandler {
 
     /**
      * Updates the state of all game objects of a specific type that are in the air.
-     *
-     * @param objectClass The class of the game objects to update.
      */
-    private <T extends GameObject> void updateObjectInAir(Class<T> objectClass) {
-        for (T object : getObjects(objectClass)) {
-            if (isObjectInAir(object, objectClass)) object.setOnGround(false);
-            if (!object.isOnGround) landObject(object, objectClass);
-        }
-    }
-
     public void updateObjectInAir() {
-        updateObjectInAir(Container.class);
-        updateObjectInAir(Loot.class);
+        for (GameObject obj : objectManager.getAllObjects()) {
+            if (!obj.isAlive() || !obj.isAffectedByGravity()) continue;
+            if (isObjectInAir(obj)) obj.setOnGround(false);
+            if (!obj.isOnGround) landObject(obj);
+        }
     }
 
     // Helper
     private boolean canMove(double x, double y, double w, double h) {
         return canMoveHere(x, y, w, h, levelManager.getCurrentLevel().getLvlData());
-    }
-
-    private <T extends GameObject> List<T> getObjects(Class<T> objectType) {
-        return objectManager.getObjects(objectType);
     }
 }

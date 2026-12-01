@@ -8,6 +8,7 @@ import platformer.model.entities.enemies.EnemyFactory;
 import platformer.model.entities.enemies.EnemyType;
 import platformer.model.gameObjects.GameObject;
 import platformer.model.gameObjects.ObjType;
+import platformer.model.gameObjects.ObjectFactory;
 import platformer.model.gameObjects.npc.Npc;
 import platformer.model.gameObjects.npc.NpcType;
 import platformer.model.gameObjects.objects.Container;
@@ -206,53 +207,17 @@ public class Level {
     }
 
     private void spawnObject(RoomData.ObjectPlacement op, ObjType objType, boolean[][] waterGrid, boolean[][] lavaGrid, int w, int h) {
-        int i = op.getX();
-        int j = op.getY();
-        GameObject created = null;
-
-        switch (objType) {
-            case HEAL_POTION, STAMINA_POTION -> created = new Potion(objType, (int) ((i + 0.5) * TILES_SIZE), j * TILES_SIZE);
-            case BOX, BARREL -> created = new Container(objType, i * TILES_SIZE, j * TILES_SIZE);
-            case ARROW_TRAP_LEFT, ARROW_TRAP_RIGHT -> created = new ArrowLauncher(objType, i * TILES_SIZE, j * TILES_SIZE);
-            case SHOP -> created = new Shop(objType, i * TILES_SIZE, j * TILES_SIZE);
-            case BLOCKER -> created = new Blocker(objType, (int) ((i - 1.75) * TILES_SIZE), (j - 1) * TILES_SIZE);
-            case SAVE_TOTEM -> created = new SaveTotem(objType, i * TILES_SIZE, j * TILES_SIZE);
-            case SMASH_TRAP -> created = new SmashTrap(objType, i * TILES_SIZE, j * TILES_SIZE);
-            case CANDLE -> created = new Candle(objType, i * TILES_SIZE, j * TILES_SIZE);
-            case TABLE -> created = new Table(objType, i * TILES_SIZE, (j + 1) * TILES_SIZE);
-            case BOARD -> {
-                Board board = new Board(objType, i * TILES_SIZE, j * TILES_SIZE);
-                if (op.getDialogueId() != null) board.setDialogueKey(op.getDialogueId());
-                if (op.getPromptLabel() != null) board.setPromptLabel(op.getPromptLabel());
-                if (op.getInvisible() != null) board.setInvisible(op.getInvisible());
-                created = board;
-            }
-            case LAVA -> {
-                if (i >= 0 && i < w && j >= 0 && j < h) lavaGrid[i][j] = true;
-            }
-            case BRICK -> created = new Brick(objType, i * TILES_SIZE, j * TILES_SIZE);
-            case JUMP_PAD -> created = new JumpPad(objType, i * TILES_SIZE, j * TILES_SIZE);
-            case SPIKE_UP, SPIKE_DOWN, SPIKE_LEFT, SPIKE_RIGHT -> created = new Spike(objType, i * TILES_SIZE, j * TILES_SIZE);
-            case HERB -> created = new Herb(ObjType.HERB, i * TILES_SIZE, j * TILES_SIZE);
-            case DOOR -> {
-                String dest = (op.getDestination() != null && !op.getDestination().isBlank()) ? op.getDestination() : "exit";
-                created = new Door(ObjType.DOOR, i * TILES_SIZE, j * TILES_SIZE, dest);
-            }
-            case WATER -> {
-                if (i >= 0 && i < w && j >= 0 && j < h) waterGrid[i][j] = true;
-            }
-            case CRUMBLING_PLATFORM -> created = new CrumblingPlatform(i * TILES_SIZE, j * TILES_SIZE);
-            case PENDULUM_TRAP -> created = new PendulumTrap(i * TILES_SIZE, j * TILES_SIZE);
-            case SPORE_TRAP -> created = new SporeTrap(i * TILES_SIZE, j * TILES_SIZE);
-            case SAW_TRAP -> created = new SawTrap(i * TILES_SIZE, j * TILES_SIZE);
-            case WOOD_BARRICADE, BRIAR_BARRICADE -> created = new Barricade(objType, i * TILES_SIZE, (j + 1) * TILES_SIZE);
-            default -> {}
+        int i = op.getX(), j = op.getY();
+        if (objType == ObjType.WATER) {
+            if (i >= 0 && i < w && j >= 0 && j < h) waterGrid[i][j] = true;
+            return;
         }
-
-        if (created != null) {
-            created.setSpawnConditions(op.getRequiredFlag(), op.getExcludeFlag(), op.getExcludeQuestActive());
-            addGameObject(created);
+        if (objType == ObjType.LAVA) {
+            if (i >= 0 && i < w && j >= 0 && j < h) lavaGrid[i][j] = true;
+            return;
         }
+        GameObject created = ObjectFactory.create(objType, op);
+        if (created != null) addGameObject(created);
     }
 
     private void addGameObject(GameObject gameObject) {

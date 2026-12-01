@@ -1,5 +1,6 @@
 package platformer.model.gameObjects.objects.traps;
 
+import platformer.core.GameContext;
 import platformer.debug.DebugSettings;
 import platformer.model.effects.EffectManager;
 import platformer.model.effects.particles.DustType;
@@ -257,6 +258,27 @@ public class SporeTrap extends GameObject implements Interactable {
         g2d.fillOval(sx - scale(2), sy - scale(1), scale(4), scale(4));
 
         g2d.dispose();
+    }
+
+    @Override
+    public void configure(GameContext context) {
+        setEffectManager(context.getEffectManager());
+    }
+
+    @Override
+    public void update(GameContext context, int[][] levelData) {
+        update(levelData);
+        checkPlayerDropHit(context.getPlayer());
+    }
+
+    @Override
+    public boolean isHazard() {
+        return true;
+    }
+
+    @Override
+    public boolean emitsDynamicLightCutout() {
+        return true;
     }
 
     @Override

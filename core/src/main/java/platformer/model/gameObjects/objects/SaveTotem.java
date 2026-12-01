@@ -110,6 +110,11 @@ public class SaveTotem extends GameObject implements Interactable {
     }
 
     @Override
+    public boolean emitsDynamicLightCutout() {
+        return true;
+    }
+
+    @Override
     public void renderInteractionUI(Graphics g, int xLevelOffset, int yLevelOffset) {
         if (!active) return;
         UIButtonRenderer.drawInteractionPrompt(g, "TOTEM", (int) (hitBox.getCenterX() - xLevelOffset), (int) (hitBox.y - yLevelOffset - 10 * SCALE));

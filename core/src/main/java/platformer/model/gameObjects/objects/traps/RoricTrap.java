@@ -1,13 +1,16 @@
 package platformer.model.gameObjects.objects.traps;
 
 import platformer.audio.Audio;
+import platformer.core.GameContext;
 import platformer.core.config.BalanceManager;
 import platformer.model.entities.Direction;
+import platformer.model.entities.player.Player;
 import platformer.model.gameObjects.GameObject;
 import platformer.model.gameObjects.ObjType;
 
 import java.awt.*;
 import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 
 import static platformer.constants.Constants.*;
@@ -28,6 +31,23 @@ public class RoricTrap extends GameObject {
         super.yOffset = (int) (35 * SCALE);
         hitBox.y += yOffset;
         super.animate = true;
+    }
+
+    @Override
+    public boolean emitsDynamicLightCutout() {
+        return true;
+    }
+
+    @Override
+    public void checkPlayerHazard(Player player) {
+        if (!animate && hitBox.intersects(player.getHitBox())) {
+            player.changeHealth(-BalanceManager.getInstance().getCombat().getRoricTrapDamage(), this);
+        }
+    }
+
+    @Override
+    public void onPlayerAttack(Rectangle2D.Double attackBox, int flipSign, GameContext context) {
+        hit(10);
     }
 
     @Override

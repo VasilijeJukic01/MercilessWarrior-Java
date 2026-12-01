@@ -1,5 +1,6 @@
 package platformer.model.gameObjects.objects.traps;
 
+import platformer.model.entities.player.Player;
 import platformer.model.gameObjects.GameObject;
 import platformer.model.gameObjects.ObjType;
 
@@ -20,14 +21,26 @@ public class Blocker extends GameObject {
     }
 
     @Override
+    public boolean emitsDynamicLightCutout() {
+        return true;
+    }
+
+    @Override
+    public void checkPlayerHazard(Player player) {
+        if (animate && hitBox.intersects(player.getHitBox())) {
+            player.kill();
+        }
+    }
+
+    @Override
     public void update() {
         if (animate) updateAnimation();
     }
 
     @Override
     public void render(Graphics g, int xLevelOffset, int yLevelOffset, BufferedImage[] animations) {
-        int x = (int)hitBox.x  - xOffset - xLevelOffset;
-        int y = (int)hitBox.y - yOffset - yLevelOffset + (int)(12 * SCALE);
+        int x = (int) hitBox.x - xOffset - xLevelOffset;
+        int y = (int) hitBox.y - yOffset - yLevelOffset + (int) (12 * SCALE);
         g.drawImage(animations[animIndex], x, y, BLOCKER_WID, BLOCKER_HEI, null);
         hitBoxRenderer(g, xLevelOffset, yLevelOffset, Color.MAGENTA);
     }
@@ -45,5 +58,4 @@ public class Blocker extends GameObject {
     public void attackBoxRenderer(Graphics g, int xLevelOffset, int yLevelOffset) {
 
     }
-
 }

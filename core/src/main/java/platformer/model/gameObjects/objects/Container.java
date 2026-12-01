@@ -1,13 +1,21 @@
 package platformer.model.gameObjects.objects;
 
+import platformer.audio.Audio;
+import platformer.core.GameContext;
+import platformer.debug.logger.Logger;
+import platformer.debug.logger.Message;
+import platformer.event.EventBus;
+import platformer.event.events.CrateDestroyedEvent;
 import platformer.model.entities.player.Player;
 import platformer.model.gameObjects.GameObject;
 import platformer.model.gameObjects.Interactable;
 import platformer.model.gameObjects.ObjType;
 import platformer.model.inventory.item.InventoryItem;
+import platformer.model.projectiles.Projectile;
 import platformer.ui.buttons.UIButtonRenderer;
 
 import java.awt.*;
+import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,7 +25,6 @@ import static platformer.constants.Constants.*;
 public class Container extends GameObject implements Interactable {
 
     private boolean active = false;
-
     private final List<InventoryItem> items = new ArrayList<>();
 
     public Container(ObjType objType, int xPos, int yPos) {
@@ -36,8 +43,74 @@ public class Container extends GameObject implements Interactable {
             super.xOffset = BARREL_OFFSET_X;
             super.yOffset = BARREL_OFFSET_Y;
         }
-        hitBox.y += yOffset + (int)(6 * SCALE);
+        hitBox.y += yOffset + (int) (6 * SCALE);
         hitBox.x += xOffset / 2.0;
+    }
+
+    @Override
+    public void configure(GameContext context) {
+        if (items.isEmpty() && context.getObjectManager().getLootHandler() != null) {
+            context.getObjectManager().getLootHandler().generateCrateLoot(this);
+        }
+    }
+
+    @Override
+    public boolean isStandableSurface() {
+        return alive && animIndex < 1;
+    }
+
+    @Override
+    public boolean canGlitchEntityInside() {
+        return true;
+    }
+
+    @Override
+    public boolean isAffectedByGravity() {
+        return true;
+    }
+
+    @Override
+    public boolean emitsDynamicLightCutout() {
+        return true;
+    }
+
+    @Override
+    public void onPlayerAttack(Rectangle2D.Double attackBox, int flipSign, GameContext context) {
+        breakByPlayer();
+    }
+
+    @Override
+    public void onPlayerFlame(Rectangle2D.Double flameBox, GameContext context) {
+        breakByPlayer();
+    }
+
+    @Override
+    public void onProjectileHit(Projectile projectile, GameContext context) {
+        breakByPlayer();
+    }
+
+    @Override
+    public void onEnemyAttack(Rectangle2D.Double attackBox, GameContext context) {
+        if (animate) return;
+        setAnimate(true);
+        Audio.getInstance().getAudioPlayer().playCrateSound();
+        Logger.getInstance().notify("Enemy breaks container.", Message.NOTIFICATION);
+    }
+
+    @Override
+    public void onPlayerPush(Rectangle2D.Double playerBox, GameContext context) {
+        if (animate) return;
+        setAnimate(true);
+        Audio.getInstance().getAudioPlayer().playCrateSound();
+        Logger.getInstance().notify("Player was pushed into a container, breaking it.", Message.INFORMATION);
+    }
+
+    private void breakByPlayer() {
+        if (animate) return;
+        setAnimate(true);
+        Audio.getInstance().getAudioPlayer().playCrateSound();
+        Logger.getInstance().notify("Player breaks container.", Message.NOTIFICATION);
+        EventBus.getInstance().publish(new CrateDestroyedEvent(this));
     }
 
     @Override
@@ -47,8 +120,8 @@ public class Container extends GameObject implements Interactable {
 
     @Override
     public void render(Graphics g, int xLevelOffset, int yLevelOffset, BufferedImage[] animations) {
-        int x = (int)hitBox.x - xOffset - xLevelOffset;
-        int y = (int)hitBox.y - yOffset - yLevelOffset;
+        int x = (int) hitBox.x - xOffset - xLevelOffset;
+        int y = (int) hitBox.y - yOffset - yLevelOffset;
         g.drawImage(animations[animIndex], x, y, CONTAINER_WID, CONTAINER_HEI, null);
         hitBoxRenderer(g, xLevelOffset, yLevelOffset, Color.ORANGE);
     }

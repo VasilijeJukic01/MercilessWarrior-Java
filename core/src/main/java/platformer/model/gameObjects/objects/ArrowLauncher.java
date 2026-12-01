@@ -1,7 +1,14 @@
 package platformer.model.gameObjects.objects;
 
+import platformer.audio.Audio;
+import platformer.audio.types.Sound;
+import platformer.core.GameContext;
+import platformer.model.entities.Direction;
+import platformer.model.entities.player.Player;
 import platformer.model.gameObjects.GameObject;
 import platformer.model.gameObjects.ObjType;
+import platformer.model.projectiles.ProjectileFactory;
+import platformer.physics.CollisionDetector;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -14,11 +21,36 @@ public class ArrowLauncher extends GameObject {
 
     public ArrowLauncher(ObjType objType, int xPos, int yPos) {
         super(objType, xPos, yPos);
-        this.yTile = yPos/TILES_SIZE;
+        this.yTile = yPos / TILES_SIZE;
         initHitBox(ARROW_TRAP_HB_SIZE, ARROW_TRAP_HB_SIZE);
         if (objType == ObjType.ARROW_TRAP_LEFT) hitBox.x -= ARROW_TRAP_OFFSET;
         else if (objType == ObjType.ARROW_TRAP_RIGHT) hitBox.x += ARROW_TRAP_OFFSET;
-        hitBox.y += (int)(2 * SCALE);
+        hitBox.y += (int) (2 * SCALE);
+    }
+
+    @Override
+    public void update(GameContext context, int[][] levelData) {
+        Player player = context.getPlayer();
+        if (player != null) {
+            boolean ready = !animate;
+            double playerTopTile = player.getHitBox().y / TILES_SIZE;
+            double playerBottomTile = (player.getHitBox().y + player.getHitBox().height) / TILES_SIZE;
+
+            if (yTile < playerTopTile || yTile > playerBottomTile) ready = false;
+            int distance = (int) Math.abs(player.getHitBox().x - hitBox.x);
+            boolean inFront = (objType == ObjType.ARROW_TRAP_LEFT) ? (hitBox.x > player.getHitBox().x) : (hitBox.x < player.getHitBox().x);
+            if (distance > TILES_SIZE * 5 || !inFront) ready = false;
+            if (!CollisionDetector.canLauncherSeeEntity(levelData, player.getHitBox(), hitBox, yTile)) ready = false;
+
+            if (ready) setAnimate(true);
+        }
+
+        update();
+        if (animIndex == 9 && animTick == 0) {
+            Audio.getInstance().getAudioPlayer().playSound(Sound.ARROW);
+            Direction direction = (objType == ObjType.ARROW_TRAP_RIGHT) ? Direction.LEFT : Direction.RIGHT;
+            ProjectileFactory.createArrow(new Point((int) hitBox.x, (int) hitBox.y), direction);
+        }
     }
 
     @Override
@@ -35,14 +67,10 @@ public class ArrowLauncher extends GameObject {
             fC = ARROW_TRAP_WID;
             sideOffset = 34;
         }
-        int x = (int)hitBox.x - xOffset - xLevelOffset + fC - (int)(sideOffset * SCALE);
-        int y = (int)hitBox.y - yOffset - yLevelOffset + (int)(1 * SCALE);
+        int x = (int) hitBox.x - xOffset - xLevelOffset + fC - (int) (sideOffset * SCALE);
+        int y = (int) hitBox.y - yOffset - yLevelOffset + (int) (1 * SCALE);
         g.drawImage(animations[animIndex], x, y, fS * ARROW_TRAP_WID, ARROW_TRAP_HEI, null);
         hitBoxRenderer(g, xLevelOffset, yLevelOffset, Color.BLUE);
-    }
-
-    public int getYTile() {
-        return yTile;
     }
 
     @Override

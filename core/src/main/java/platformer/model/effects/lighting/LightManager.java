@@ -4,9 +4,7 @@ import platformer.core.GameContext;
 import platformer.model.effects.TimeCycleManager;
 import platformer.model.entities.enemies.Enemy;
 import platformer.model.gameObjects.GameObject;
-import platformer.model.gameObjects.npc.Npc;
 import platformer.model.gameObjects.objects.*;
-import platformer.model.gameObjects.objects.Container;
 import platformer.model.gameObjects.objects.traps.*;
 import platformer.model.levels.Level;
 import platformer.model.levels.PlacedDecoration;
@@ -651,16 +649,11 @@ public class LightManager {
     }
 
     private void renderGameObjectLights(Graphics2D g2d, int xLevelOffset, int yLevelOffset) {
-        List<Class<?>> sources = getLightSourceClasses();
-        for (Class<?> s : sources) renderLightsForClass(g2d, s, xLevelOffset, yLevelOffset);
-    }
-
-    @SuppressWarnings("unchecked")
-    private void renderLightsForClass(Graphics2D g2d, Class<?> lightSourceClass, int xLevelOffset, int yLevelOffset) {
-        List<GameObject> objects = (List<GameObject>) context.getObjectManager().getObjects((Class<? extends GameObject>) lightSourceClass);
-        BufferedImage tex = (lightSourceClass == Shop.class) ? shopLightTexture : objectLightTexture;
-        for (GameObject obj : objects) {
-            if (obj.isAlive()) drawLightSource(g2d, tex, obj.getHitBox(), xLevelOffset, yLevelOffset);
+        for (GameObject obj : context.getObjectManager().getAllObjects()) {
+            if (obj.isAlive() && obj.emitsDynamicLightCutout()) {
+                BufferedImage tex = obj.usesLargeLightCutout() ? shopLightTexture : objectLightTexture;
+                drawLightSource(g2d, tex, obj.getHitBox(), xLevelOffset, yLevelOffset);
+            }
         }
     }
 
@@ -934,21 +927,6 @@ public class LightManager {
         int g = (int) (c1.getGreen() + (c2.getGreen() - c1.getGreen()) * progress);
         int b = (int) (c1.getBlue() + (c2.getBlue() - c1.getBlue()) * progress);
         return new Color(r, g, b);
-    }
-
-    /**
-     * Returns the list of {@link GameObject} classes that emit dynamic light cutouts in the game world.
-     *
-     * @return A list of light-emitting {@link GameObject} classes.
-     */
-    private List<Class<?>> getLightSourceClasses() {
-        return List.of(
-                Container.class, Blocker.class, SmashTrap.class,
-                SaveTotem.class, Shop.class, Table.class, Npc.class,
-                Board.class, JumpPad.class, Herb.class, RoricTrap.class,
-                CrumblingPlatform.class, PendulumTrap.class, SporeTrap.class,
-                SawTrap.class
-        );
     }
 
     public void setCurrentAmbientAlpha(int currentAmbientAlpha) {

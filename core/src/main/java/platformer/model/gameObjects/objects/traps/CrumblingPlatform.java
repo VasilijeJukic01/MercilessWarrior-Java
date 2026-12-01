@@ -1,6 +1,7 @@
 package platformer.model.gameObjects.objects.traps;
 
 import platformer.audio.Audio;
+import platformer.core.GameContext;
 import platformer.model.effects.EffectManager;
 import platformer.model.effects.particles.DustType;
 import platformer.model.gameObjects.GameObject;
@@ -228,6 +229,21 @@ public class CrumblingPlatform extends GameObject {
         if (isSolidActive()) {
             hitBoxRenderer(g, xLevelOffset, yLevelOffset, Color.CYAN);
         }
+    }
+
+    @Override
+    public void configure(GameContext context) {
+        setEffectManager(context.getEffectManager());
+    }
+
+    @Override
+    public boolean isOneWayPlatform() {
+        return isSolidActive();
+    }
+
+    @Override
+    public boolean emitsDynamicLightCutout() {
+        return true;
     }
 
     @Override

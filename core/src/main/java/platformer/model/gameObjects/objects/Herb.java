@@ -67,6 +67,11 @@ public class Herb extends GameObject implements Interactable {
     }
 
     @Override
+    public boolean emitsDynamicLightCutout() {
+        return true;
+    }
+
+    @Override
     public String getInteractionPrompt() {
         return "Herb";
     }

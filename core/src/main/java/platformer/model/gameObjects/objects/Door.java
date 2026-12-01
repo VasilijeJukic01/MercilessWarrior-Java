@@ -61,6 +61,11 @@ public class Door extends GameObject implements Interactable {
     }
 
     @Override
+    public boolean requiresSpriteSheet() {
+        return false;
+    }
+
+    @Override
     public String getInteractionPrompt() {
         return "Door:" + destination;
     }

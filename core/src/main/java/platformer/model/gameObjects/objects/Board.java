@@ -72,6 +72,11 @@ public class Board extends GameObject implements Interactable {
     }
 
     @Override
+    public boolean emitsDynamicLightCutout() {
+        return true;
+    }
+
+    @Override
     public String getInteractionPrompt() {
         return dialogueKey;
     }

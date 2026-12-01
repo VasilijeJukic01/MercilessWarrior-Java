@@ -1,5 +1,6 @@
 package platformer.model.gameObjects.objects;
 
+import platformer.core.GameContext;
 import platformer.debug.DebugSettings;
 import platformer.model.effects.EffectManager;
 import platformer.model.effects.particles.DustType;
@@ -8,6 +9,7 @@ import platformer.model.entities.player.PlayerAction;
 import platformer.model.gameObjects.GameObject;
 import platformer.model.gameObjects.Interactable;
 import platformer.model.gameObjects.ObjType;
+import platformer.model.gameObjects.RenderLayer;
 import platformer.physics.CollisionDetector;
 import platformer.utils.ImageUtils;
 
@@ -913,6 +915,42 @@ public class Lava extends GameObject implements Interactable {
     public void onExit(Player player) {
         player.removeAction(PlayerAction.LAVA);
         updatePlayerPhysics(player);
+    }
+
+    @Override
+    public void configure(GameContext context) {
+        setEffectManager(context.getEffectManager());
+    }
+
+    @Override
+    public RenderLayer getRenderLayer() {
+        return RenderLayer.FLUID_OVERLAY;
+    }
+
+    @Override
+    public boolean requiresSpriteSheet() {
+        return false;
+    }
+
+    @Override
+    public boolean isHazard() {
+        return true;
+    }
+
+    @Override
+    public boolean canDamageEnemies() {
+        return true;
+    }
+
+    @Override
+    public void update(GameContext context, int[][] levelData) {
+        update(levelData);
+        updatePlayerPhysics(context.getPlayer());
+    }
+
+    @Override
+    public void onPlayerAttack(Rectangle2D.Double attackBox, int flipSign, GameContext context) {
+        onAttackSlash(attackBox, flipSign);
     }
 
     @Override

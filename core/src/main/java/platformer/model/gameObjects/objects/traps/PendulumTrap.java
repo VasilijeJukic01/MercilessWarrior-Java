@@ -117,6 +117,16 @@ public class PendulumTrap extends GameObject implements Interactable {
     }
 
     @Override
+    public boolean isHazard() {
+        return true;
+    }
+
+    @Override
+    public boolean emitsDynamicLightCutout() {
+        return true;
+    }
+
+    @Override
     public String getInteractionPrompt() {
         return null;
     }

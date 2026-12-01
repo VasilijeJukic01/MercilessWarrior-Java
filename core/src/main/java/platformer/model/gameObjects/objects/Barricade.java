@@ -2,19 +2,24 @@ package platformer.model.gameObjects.objects;
 
 import platformer.audio.Audio;
 import platformer.audio.types.Sound;
+import platformer.core.GameContext;
 import platformer.event.EventBus;
 import platformer.event.events.BarricadeDestroyedEvent;
+import platformer.event.events.ObjectStatePersistedEvent;
 import platformer.event.events.effects.ScreenShakeEvent;
 import platformer.model.effects.EffectManager;
 import platformer.model.effects.particles.DustType;
 import platformer.model.gameObjects.GameObject;
 import platformer.model.gameObjects.ObjType;
+import platformer.model.projectiles.Projectile;
+import platformer.model.projectiles.types.Fireball;
 import platformer.utils.ImageUtils;
 
 import java.awt.*;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.Random;
 
@@ -172,6 +177,7 @@ public class Barricade extends GameObject {
         Audio.getInstance().getAudioPlayer().playCrateSound();
         EventBus.getInstance().publish(new ScreenShakeEvent(12, 6.0));
         EventBus.getInstance().publish(new BarricadeDestroyedEvent(this));
+        EventBus.getInstance().publish(new ObjectStatePersistedEvent(this));
 
         if (effectManager != null) {
             if (burned) {
@@ -428,6 +434,44 @@ public class Barricade extends GameObject {
             g2d.setTransform(old);
         }
         g2d.dispose();
+    }
+
+    @Override
+    public void configure(GameContext context) {
+        setEffectManager(context.getEffectManager());
+    }
+
+    @Override
+    public boolean blocksHorizontalMovement() {
+        return isSolidActive();
+    }
+
+    @Override
+    public boolean isStandableSurface() {
+        return isSolidActive();
+    }
+
+    @Override
+    public void onPlayerAttack(Rectangle2D.Double attackBox, int flipSign, GameContext context) {
+        hitBySword(flipSign);
+    }
+
+    @Override
+    public void onPlayerFlame(Rectangle2D.Double flameBox, GameContext context) {
+        applyFlameTick();
+    }
+
+    @Override
+    public void onProjectileHit(Projectile projectile, GameContext context) {
+        if (isSolidActive() && projectile instanceof Fireball) {
+            igniteByFireball();
+            projectile.setAlive(false);
+        }
+    }
+
+    @Override
+    public String getPersistenceKey(String levelId) {
+        return "BARRICADE_" + levelId + "_" + tileX + "_" + tileY;
     }
 
     @Override

@@ -1,7 +1,9 @@
 package platformer.model.gameObjects.objects;
 
+import platformer.animation.SpriteManager;
 import platformer.model.gameObjects.GameObject;
 import platformer.model.gameObjects.ObjType;
+import platformer.model.gameObjects.RenderLayer;
 
 import java.awt.*;
 import java.awt.geom.Rectangle2D;
@@ -26,7 +28,7 @@ public class Coin extends GameObject {
         this.coinType = coinType;
         this.xSpeed = xSpeed;
         this.airSpeed = ySpeed;
-        this.maxFloatOffset = (int)(5*SCALE);
+        this.maxFloatOffset = (int) (5 * SCALE);
         generateHitBox();
     }
 
@@ -37,37 +39,18 @@ public class Coin extends GameObject {
         super.yOffset = COIN_OFFSET;
     }
 
+    @Override
+    public RenderLayer getRenderLayer() {
+        return RenderLayer.FOREGROUND_ENTITIES;
+    }
+
     private void updateFloating() {
         floatOffset += (0.065 * SCALE * floatDir);
         if (floatOffset >= maxFloatOffset) floatDir = -1;
         else if (floatOffset < 0) floatDir = 1;
-        hitBox.y = yPos+floatOffset;
+        hitBox.y = yPos + floatOffset;
     }
 
-    /**
-     * Updates the coin's position based on simple physics simulation, including, air friction, and collisions with the level's terrain.
-     * This method is only active while the coin is in the air.
-     * <p>
-     * The simulation uses basic kinematic equations for projectile motion under constant acceleration:
-     * <ul>
-     *     <li><b>Velocity Update:</b> {@code v = u + at}, where gravity 'g' is the constant acceleration 'a'.
-     *         This is implemented as {@code airSpeed += COIN_GRAVITY}.</li>
-     *     <li><b>Position Update:</b> {@code s = ut + (1/2)at^2}. In each frame (where t=1), this simplifies to
-     *         updating the position by the current velocity: {@code hitBox.y += airSpeed}.</li>
-     * </ul>
-     * The collision handling works as follows:
-     * <ul>
-     *     <li><b>Vertical Collision:</b>
-     *         <ul>
-     *             <li>If the coin is moving upwards ({@code airSpeed < 0}) and hits a ceiling, its vertical velocity is reversed and dampened, simulating an inelastic collision.</li>
-     *             <li>If the coin is moving downwards ({@code airSpeed > 0}) and hits a floor, its movement is halted, and it transitions to its idle floating state.</li>
-     *         </ul>
-     *     </li>
-     *     <li><b>Horizontal Collision:</b> While in the air, if the coin hits a vertical wall, its horizontal velocity is also reversed and dampened to simulate a bounce.</li>
-     * </ul>
-     *
-     * @param levelData The current level data, used for collision detection.
-     */
     private void updatePhysics(int[][] levelData) {
         airSpeed += COIN_GRAVITY;
         if (canMoveHere(hitBox.x, hitBox.y + airSpeed, hitBox.width, hitBox.height, levelData)) {
@@ -91,7 +74,6 @@ public class Coin extends GameObject {
             if (canMoveHere(hitBox.x + xSpeed, hitBox.y, hitBox.width, hitBox.height, levelData)) {
                 hitBox.x += xSpeed;
             }
-            // Bounce
             else xSpeed *= -0.4;
         }
     }
@@ -110,16 +92,18 @@ public class Coin extends GameObject {
 
     @Override
     public void render(Graphics g, int xLevelOffset, int yLevelOffset, BufferedImage[] animations) {
-        int x, y;
-        x = (int)hitBox.x - xOffset - xLevelOffset;
-        y = (int)hitBox.y - yOffset - yLevelOffset;
-        g.drawImage(animations[animIndex], x, y, COIN_WID, COIN_HEI, null);
+        BufferedImage[][] coinAnims = SpriteManager.getInstance().getCoinAnimations();
+        BufferedImage[] rowAnims = (coinAnims != null) ? coinAnims[coinType.getAnimationRow()] : animations;
+        if (rowAnims == null) return;
+
+        int x = (int) hitBox.x - xOffset - xLevelOffset;
+        int y = (int) hitBox.y - yOffset - yLevelOffset;
+        g.drawImage(rowAnims[animIndex], x, y, COIN_WID, COIN_HEI, null);
         hitBoxRenderer(g, xLevelOffset, yLevelOffset, Color.ORANGE);
     }
 
     @Override
     public void update() {
-        // Should be empty
     }
 
     @Override
@@ -132,7 +116,6 @@ public class Coin extends GameObject {
 
     }
 
-    // Getters
     public int getValue() {
         return coinType.getValue();
     }

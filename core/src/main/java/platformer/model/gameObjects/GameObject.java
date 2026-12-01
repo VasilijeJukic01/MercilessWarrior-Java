@@ -1,8 +1,11 @@
 package platformer.model.gameObjects;
 
+import platformer.core.GameContext;
 import platformer.debug.Debug;
 import platformer.debug.DebugSettings;
 import platformer.model.AdvancedRenderable;
+import platformer.model.entities.player.Player;
+import platformer.model.projectiles.Projectile;
 import platformer.model.quests.QuestManager;
 import platformer.model.world.WorldMemoryManager;
 import platformer.physics.DamageSource;
@@ -12,7 +15,7 @@ import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 
 /**
- * Abstract class representing a game object in the game.
+ * Abstract base class for all game objects in the world, exposing polymorphic lifecycle, collision, combat, lighting, and persistence hooks.
  */
 public abstract class GameObject implements DamageSource, AdvancedRenderable<Graphics>, Debug<Graphics> {
 
@@ -31,7 +34,6 @@ public abstract class GameObject implements DamageSource, AdvancedRenderable<Gra
     protected int animTick, animIndex;
     protected boolean isOnGround;
 
-    // Optional inline spawn / visibility conditions from room JSON
     protected String requiredFlag;
     protected String excludeFlag;
     protected String excludeQuestActive;
@@ -53,9 +55,7 @@ public abstract class GameObject implements DamageSource, AdvancedRenderable<Gra
     }
 
     public boolean hasSpawnConditions() {
-        return (requiredFlag != null && !requiredFlag.isBlank())
-                || (excludeFlag != null && !excludeFlag.isBlank())
-                || (excludeQuestActive != null && !excludeQuestActive.isBlank());
+        return (requiredFlag != null && !requiredFlag.isBlank()) || (excludeFlag != null && !excludeFlag.isBlank()) || (excludeQuestActive != null && !excludeQuestActive.isBlank());
     }
 
     /**
@@ -75,6 +75,84 @@ public abstract class GameObject implements DamageSource, AdvancedRenderable<Gra
         return true;
     }
 
+    // Polymorphic Lifecycle & Rendering Hooks
+    public void configure(GameContext context) {}
+
+    public RenderLayer getRenderLayer() {
+        return RenderLayer.BELOW_TERRAIN;
+    }
+
+    public boolean requiresSpriteSheet() {
+        return true;
+    }
+
+    public void update(GameContext context, int[][] levelData) {
+        update(levelData);
+    }
+
+    public void update(int[][] levelData) {
+        update();
+    }
+
+    public abstract void update();
+
+    public void renderPostOverlay(Graphics g, int xLevelOffset, int yLevelOffset) { }
+
+    // Polymorphic Collision & Physics Hooks
+    public boolean blocksHorizontalMovement() {
+        return false;
+    }
+
+    public boolean isStandableSurface() {
+        return false;
+    }
+
+    public boolean isOneWayPlatform() {
+        return false;
+    }
+
+    public boolean canGlitchEntityInside() {
+        return false;
+    }
+
+    public boolean isAffectedByGravity() {
+        return false;
+    }
+
+    // Polymorphic Combat, Hazard & Interaction Hooks
+    public boolean isHazard() {
+        return false;
+    }
+
+    public boolean canDamageEnemies() {
+        return false;
+    }
+
+    public void checkPlayerHazard(Player player) {}
+
+    public void onPlayerAttack(Rectangle2D.Double attackBox, int flipSign, GameContext context) { }
+
+    public void onPlayerFlame(Rectangle2D.Double flameBox, GameContext context) { }
+
+    public void onEnemyAttack(Rectangle2D.Double attackBox, GameContext context) { }
+
+    public void onPlayerPush(Rectangle2D.Double playerBox, GameContext context) { }
+
+    public void onProjectileHit(Projectile projectile, GameContext context) {}
+
+    // Polymorphic Lighting & Persistence Hooks
+    public boolean emitsDynamicLightCutout() {
+        return false;
+    }
+
+    public boolean usesLargeLightCutout() {
+        return false;
+    }
+
+    public String getPersistenceKey(String levelId) {
+        return null;
+    }
+
     protected void updateAnimation() {
         animTick++;
         if (animTick >= animSpeed) {
@@ -84,12 +162,6 @@ public abstract class GameObject implements DamageSource, AdvancedRenderable<Gra
                 finishAnimation();
             }
         }
-    }
-
-    public abstract void update();
-
-    public void update(int[][] levelData) {
-        update();
     }
 
     @Override
@@ -135,7 +207,6 @@ public abstract class GameObject implements DamageSource, AdvancedRenderable<Gra
         return hitBox != null && area != null && hitBox.intersects(area);
     }
 
-    // Getters & Setters
     public ObjType getObjType() {
         return objType;
     }

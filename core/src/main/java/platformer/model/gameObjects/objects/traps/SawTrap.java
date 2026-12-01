@@ -1,5 +1,6 @@
 package platformer.model.gameObjects.objects.traps;
 
+import platformer.core.GameContext;
 import platformer.model.effects.EffectManager;
 import platformer.model.effects.particles.DustType;
 import platformer.model.entities.player.Player;
@@ -259,6 +260,22 @@ public class SawTrap extends GameObject implements Interactable {
         g2d.setColor(new Color(55, 235, 245, 190));
         g2d.fillOval(x1 - capR, y1 - capR, capR * 2, capR * 2);
         g2d.fillOval(x2 - capR, y2 - capR, capR * 2, capR * 2);
+    }
+
+    @Override
+    public void configure(GameContext context) {
+        setEffectManager(context.getEffectManager());
+        setLevelTriggers(context.getLevelManager().getCurrentLevel().getTriggers());
+    }
+
+    @Override
+    public boolean isHazard() {
+        return true;
+    }
+
+    @Override
+    public boolean emitsDynamicLightCutout() {
+        return true;
     }
 
     @Override

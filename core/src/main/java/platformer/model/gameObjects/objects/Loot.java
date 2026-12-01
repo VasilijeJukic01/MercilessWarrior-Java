@@ -70,6 +70,16 @@ public class Loot extends GameObject implements Interactable {
     }
 
     @Override
+    public boolean isAffectedByGravity() {
+        return true;
+    }
+
+    @Override
+    public boolean emitsDynamicLightCutout() {
+        return true;
+    }
+
+    @Override
     public String getInteractionPrompt() {
         return "Loot";
     }

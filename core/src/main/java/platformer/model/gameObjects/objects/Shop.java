@@ -1,5 +1,7 @@
 package platformer.model.gameObjects.objects;
 
+import platformer.core.Framework;
+import platformer.core.GameContext;
 import platformer.model.entities.player.Player;
 import platformer.model.gameObjects.GameObject;
 import platformer.model.gameObjects.Interactable;
@@ -11,6 +13,7 @@ import java.awt.*;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.List;
 
 import static platformer.constants.Constants.*;
 
@@ -130,6 +133,25 @@ public class Shop extends GameObject implements Interactable {
     public void onExit(Player player) {
         this.active = false;
         this.lookOffsetX = 0;
+    }
+
+    @Override
+    public void configure(GameContext context) {
+        List<ShopItem> inventory = Framework.getInstance().getStorageStrategy().getShopInventory("DEFAULT_SHOP");
+        if (inventory != null) {
+            shopItems.clear();
+            shopItems.addAll(inventory);
+        }
+    }
+
+    @Override
+    public boolean emitsDynamicLightCutout() {
+        return true;
+    }
+
+    @Override
+    public boolean usesLargeLightCutout() {
+        return true;
     }
 
     @Override

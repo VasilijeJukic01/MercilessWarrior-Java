@@ -1,11 +1,8 @@
 package platformer.model.gameObjects;
 
 import platformer.animation.SpriteManager;
-import platformer.audio.Audio;
-import platformer.audio.types.Sound;
 import platformer.core.Framework;
 import platformer.core.GameContext;
-import platformer.core.config.BalanceManager;
 import platformer.debug.logger.Logger;
 import platformer.debug.logger.Message;
 import platformer.model.entities.Direction;
@@ -15,16 +12,14 @@ import platformer.model.entities.player.Player;
 import platformer.model.gameObjects.npc.Npc;
 import platformer.model.gameObjects.npc.NpcType;
 import platformer.model.gameObjects.objects.*;
-import platformer.model.gameObjects.objects.Container;
-import platformer.model.gameObjects.objects.traps.*;
+import platformer.model.gameObjects.objects.traps.Blocker;
+import platformer.model.gameObjects.objects.traps.CrumblingPlatform;
+import platformer.model.gameObjects.objects.traps.RoricTrap;
 import platformer.model.inventory.item.ShopItem;
 import platformer.model.levels.Level;
-import platformer.model.levels.Trigger;
-import platformer.model.projectiles.ProjectileFactory;
 import platformer.model.quests.QuestManager;
 import platformer.model.spells.SpellManager;
 import platformer.model.world.WorldMemoryManager;
-import platformer.physics.CollisionDetector;
 import platformer.state.types.PlayingState;
 import platformer.storage.StorageStrategy;
 
@@ -37,13 +32,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import static platformer.constants.Constants.*;
-import static platformer.physics.CollisionDetector.canLauncherSeeEntity;
+import static platformer.constants.Constants.SCALE;
 
 /**
- * Manages all game objects in the active level: loading, inline condition visibility, updating, rendering, and interactions.
+ * Manages all game objects in the active level polymorphically: loading, configuring, updating, rendering by layer, and interactions.
  */
-@SuppressWarnings({"unchecked", "SameParameterValue"})
+@SuppressWarnings("unchecked")
 public class ObjectManager {
 
     private GameContext context;
@@ -54,41 +48,18 @@ public class ObjectManager {
     private Interactable intersection = null;
     private Follower activeFollower;
 
-    Class<? extends GameObject>[] updateClasses = new Class[]{
-            Coin.class, Container.class, Potion.class, Spike.class,
-            Shop.class, Blocker.class, SaveTotem.class, SmashTrap.class,
-            Candle.class, Loot.class, Table.class, Board.class, Npc.class,
-            Lava.class, Water.class, Brick.class, JumpPad.class,
-            Herb.class, RoricTrap.class, Door.class, SawTrap.class,
-            CrumblingPlatform.class, PendulumTrap.class, SporeTrap.class,
-            Barricade.class
-    };
-    Class<? extends GameObject>[] renderBelow = new Class[]{
-            Container.class, Potion.class, Spike.class,
-            Blocker.class, SmashTrap.class, Loot.class, Brick.class,
-            SaveTotem.class, Shop.class, Table.class,
-            Board.class, JumpPad.class, Herb.class, RoricTrap.class,
-            Door.class, Candle.class, SawTrap.class, Barricade.class,
-            CrumblingPlatform.class, PendulumTrap.class, SporeTrap.class
-    };
-    Class<? extends GameObject>[] renderBehind = new Class[]{
-            Lava.class, Water.class
-    };
-
     private Map<ObjType, List<GameObject>> objectsMap = new HashMap<>();
-
-    // Cache
     private final Map<Class<?>, List<? extends GameObject>> classCache = new ConcurrentHashMap<>();
     private final List<GameObject> cachedAllObjects = new ArrayList<>();
+    private final List<GameObject> unmodifiableAllObjects = Collections.unmodifiableList(cachedAllObjects);
 
-    // Debug
     private long lastRenderErrorLogMs = 0;
 
     public void wire(GameContext context) {
         this.context = context;
         this.collisionHandler = new CollisionHandler(context.getLevelManager(), this);
         this.lootHandler = new LootHandler(context);
-        this.objectBreakHandler = new ObjectBreakHandler(this);
+        this.objectBreakHandler = new ObjectBreakHandler(context, this);
     }
 
     public void loadObjects(Level level) {
@@ -101,36 +72,10 @@ public class ObjectManager {
     }
 
     private void configureObjects() {
-        if (lootHandler == null) return;
-        int[][] lvlData = context.getLevelManager().getCurrentLevel().getLvlData();
-
-        getObjects(Container.class).forEach(container -> {
-            if (container.getItems().isEmpty()) lootHandler.generateCrateLoot(container);
-        });
-        StorageStrategy storageStrategy = Framework.getInstance().getStorageStrategy();
-        getObjects(Shop.class).forEach(shop -> {
-            List<ShopItem> inventory = storageStrategy.getShopInventory("DEFAULT_SHOP");
-            if (inventory != null) {
-                shop.getShopItems().clear();
-                shop.getShopItems().addAll(inventory);
-            }
-        });
-        for (Npc npc : getObjects(Npc.class)) {
-            if (npc.getNpcType() == NpcType.BLACKSMITH || npc.getNpcType() == NpcType.SIR_DEJANOVIC) {
-                double groundY = CollisionDetector.getGroundY(npc.getHitBox().getCenterX(), npc.getHitBox().y, lvlData);
-                npc.getHitBox().y = groundY - npc.getHitBox().height + (int) (2 * SCALE);
-            }
+        if (context == null) return;
+        for (GameObject obj : cachedAllObjects) {
+            obj.configure(context);
         }
-        getObjects(Water.class).forEach(w -> w.setEffectManager(context.getEffectManager()));
-        getObjects(Lava.class).forEach(l -> l.setEffectManager(context.getEffectManager()));
-        getObjects(CrumblingPlatform.class).forEach(cp -> cp.setEffectManager(context.getEffectManager()));
-        getObjects(SporeTrap.class).forEach(st -> st.setEffectManager(context.getEffectManager()));
-        getObjects(Barricade.class).forEach(b -> b.setEffectManager(context.getEffectManager()));
-        List<Trigger> triggers = context.getLevelManager().getCurrentLevel().getTriggers();
-        getObjects(SawTrap.class).forEach(saw -> {
-            saw.setEffectManager(context.getEffectManager());
-            saw.setLevelTriggers(triggers);
-        });
     }
 
     /**
@@ -155,25 +100,15 @@ public class ObjectManager {
         }
     }
 
-    /**
-     * Handles the interactions between the player and interactable objects in the game.
-     * It checks if the player is intersecting with any interactable object and updates the intersection accordingly.
-     * <p>
-     * It resolves overlapping hitboxes by prioritizing the object nearest to the player's center.
-     * It manages the interaction lifecycle by triggering onEnter, onExit, and onIntersect events for the chosen target.
-     *
-     * @param player The player object that is interacting with the game world.
-     */
     private void handleInteractions(Player player) {
         Interactable interactable = null;
         double minDistance = Double.MAX_VALUE;
 
-        for (GameObject obj : getAllObjects()) {
+        for (GameObject obj : cachedAllObjects) {
             if (obj instanceof Interactable && obj.isAlive() && obj.intersects(player.getHitBox())) {
-                double dist = player.getHitBox().getCenterX() - obj.getHitBox().getCenterX();
-                double currentDistance = Math.abs(dist);
-                if (currentDistance < minDistance) {
-                    minDistance = currentDistance;
+                double dist = Math.abs(player.getHitBox().getCenterX() - obj.getHitBox().getCenterX());
+                if (dist < minDistance) {
+                    minDistance = dist;
                     interactable = (Interactable) obj;
                 }
             }
@@ -192,40 +127,6 @@ public class ObjectManager {
         if (intersection != null) intersection.onIntersect(player);
     }
 
-    private void checkPlayerTrapCollision(Player player) {
-        for (Blocker b : getObjects(Blocker.class)) {
-            if (b.isAlive() && b.isAnimate()) {
-                if (b.getHitBox().intersects(player.getHitBox())) {
-                    player.kill();
-                }
-            }
-        }
-        for (SmashTrap st : getObjects(SmashTrap.class)) {
-            if (st.isAlive() && st.getAnimIndex() >= 1 && st.getAnimIndex() <= 6) {
-                if (st.getHitBox().intersects(player.getHitBox())) {
-                    player.triggerHazardRespawn(30);
-                }
-            }
-        }
-        for (RoricTrap trap : getObjects(RoricTrap.class)) {
-            if (trap.isAlive() && !trap.isAnimate() && trap.getHitBox().intersects(player.getHitBox())) {
-                player.changeHealth(-BalanceManager.getInstance().getCombat().getRoricTrapDamage(), trap);
-            }
-        }
-    }
-
-    private void checkEnemyTrapCollisions() {
-        for (Spike spike : getObjects(Spike.class)) {
-            context.getEnemyManager().checkEnemyTrapHit(spike);
-        }
-        for (SmashTrap smashTrap : getObjects(SmashTrap.class)) {
-            context.getEnemyManager().checkEnemyTrapHit(smashTrap);
-        }
-        for (Lava lava : getObjects(Lava.class)) {
-            context.getEnemyManager().checkEnemyTrapHit(lava);
-        }
-    }
-
     private void handleCollectibles(Player player) {
         Stream.concat(getObjects(Coin.class).stream(), getObjects(Potion.class).stream())
                 .filter(object -> object.isAlive() && player.getHitBox().intersects(object.getHitBox()))
@@ -240,9 +141,6 @@ public class ObjectManager {
         return collisionHandler.checkSolidObjectCollision(hitbox, dx);
     }
 
-    /**
-     * Returns an active one-way CrumblingPlatform currently supporting the player's feet from above, or null.
-     */
     public CrumblingPlatform getSupportingCrumblingPlatform(Player player) {
         if (player == null) return null;
         for (CrumblingPlatform cp : getObjects(CrumblingPlatform.class)) {
@@ -254,20 +152,15 @@ public class ObjectManager {
     }
 
     public boolean isPlayerTouchingObject(Player player) {
-        return collisionHandler.isTouchingObject(Container.class, player)
-                || collisionHandler.isTouchingObject(Brick.class, player)
-                || collisionHandler.isTouchingObject(Barricade.class, player);
+        return collisionHandler.isTouchingStandableObject(player);
     }
 
     public boolean isFollowerTouchingObject(Follower follower) {
-        return collisionHandler.isTouchingObject(Container.class, follower)
-                || collisionHandler.isTouchingObject(Brick.class, follower)
-                || collisionHandler.isTouchingObject(CrumblingPlatform.class, follower)
-                || collisionHandler.isTouchingObject(Barricade.class, follower);
+        return collisionHandler.isTouchingFollowerSurface(follower);
     }
 
     public boolean isPlayerGlitchedInObject(Player player) {
-        return collisionHandler.isGlitchedInObject(Container.class, player);
+        return collisionHandler.isGlitchedInObject(player);
     }
 
     public double getXObjectBound(Rectangle2D.Double hitBox, double dx) {
@@ -284,58 +177,21 @@ public class ObjectManager {
     }
 
     public void checkObjectBreakByPush(Rectangle2D.Double hitBox) {
-        List<Container> containers = getObjects(Container.class);
-        for (Container container : containers) {
-            if (container.isAlive() && !container.isAnimate() && hitBox.intersects(container.getHitBox()))
-                objectBreakHandler.breakContainerOnPush(container);
-        }
+        objectBreakHandler.checkObjectBreakByPush(hitBox);
     }
 
     public void generateLoot(Enemy e) {
-        Rectangle2D.Double location = e.getHitBox();
-        lootHandler.generateEnemyLoot(location, e.getEnemyType());
+        lootHandler.generateEnemyLoot(e.getHitBox(), e.getEnemyType());
     }
 
     /**
-     * Checks if the provided area intersects with any environmental hazards.
-     *
-     * @param area The hitbox to check.
-     * @return true if danger is detected.
+     * Checks whether the given area intersects any active environmental hazard.
      */
     public boolean isDangerous(Rectangle2D.Double area) {
-        for (Spike s : getObjects(Spike.class)) {
-            if (s.getHitBox().intersects(area)) return true;
-        }
-        for (Lava l : getObjects(Lava.class)) {
-            if (l.intersects(area)) return true;
-        }
-        for (SmashTrap st : getObjects(SmashTrap.class)) {
-            if (st.getHitBox().intersects(area)) return true;
-        }
-        for (PendulumTrap pt : getObjects(PendulumTrap.class)) {
-            if (pt.getHitBox().intersects(area)) return true;
-        }
-        for (SporeTrap st : getObjects(SporeTrap.class)) {
-            if (st.getHitBox().intersects(area)) return true;
-        }
-        for (SawTrap saw : getObjects(SawTrap.class)) {
-            if (saw.getHitBox().intersects(area)) return true;
-        }
-        return false;
-    }
-
-    // Launchers
-    private boolean isPlayerInRangeForTrap(ArrowLauncher arrowLauncher, Player player) {
-        int distance = (int) Math.abs(player.getHitBox().x - arrowLauncher.getHitBox().x);
-        return distance <= TILES_SIZE * 5;
-    }
-
-    private boolean isPlayerInFrontOfTrap(ArrowLauncher arrowLauncher, Player player) {
-        if (arrowLauncher.getObjType() == ObjType.ARROW_TRAP_LEFT) {
-            return arrowLauncher.getHitBox().x > player.getHitBox().x;
-        }
-        else if (arrowLauncher.getObjType() == ObjType.ARROW_TRAP_RIGHT) {
-            return arrowLauncher.getHitBox().x < player.getHitBox().x;
+        for (GameObject obj : cachedAllObjects) {
+            if (obj.isAlive() && obj.isHazard() && obj.intersects(area)) {
+                return true;
+            }
         }
         return false;
     }
@@ -348,45 +204,27 @@ public class ObjectManager {
     }
 
     public void spawnRoricTrap(int x, int y, Direction direction) {
-        addGameObject(new RoricTrap(x, y - (int) (65 * SCALE), direction));
+        RoricTrap trap = new RoricTrap(x, y - (int) (65 * SCALE), direction);
+        trap.configure(context);
+        addGameObject(trap);
     }
 
-    // Core
-    private <T extends GameObject> void updateObjects(Class<T> objectClass, int[][] lvlData) {
-        getObjects(objectClass).forEach(obj -> obj.update(lvlData));
-    }
-
-    private <T extends GameObject> void renderObjects(Graphics g, int xLevelOffset, int yLevelOffset, Class<T> objectType) {
-        try {
-            if (objectType.equals(Coin.class)) return;
-            getObjects(objectType).stream()
-                    .filter(GameObject::isAlive)
-                    .forEach(obj -> {
-                        BufferedImage[] animations = SpriteManager.getInstance().getObjectAnimations(obj.getObjType());
-                        if (animations != null || obj.getObjType() == ObjType.DOOR || obj.getObjType() == ObjType.WATER || obj.getObjType() == ObjType.LAVA) {
-                            obj.render(g, xLevelOffset, yLevelOffset, animations);
-                        }
-                    });
-        } catch (Exception e) {
-            long now = System.currentTimeMillis();
-            if (now - lastRenderErrorLogMs >= 1000) {
-                lastRenderErrorLogMs = now;
-                Logger.getInstance().notify("Render error in " + getClass().getSimpleName() + ": " + e.getMessage(), Message.ERROR);
+    // Core Update & Render
+    public void update(int[][] lvlData, Player player) {
+        List<GameObject> snapshot = new ArrayList<>(cachedAllObjects);
+        for (GameObject obj : snapshot) {
+            if (!obj.isAlive()) continue;
+            obj.update(context, lvlData);
+            obj.checkPlayerHazard(player);
+            if (obj.canDamageEnemies()) {
+                context.getEnemyManager().checkEnemyTrapHit(obj);
             }
         }
-    }
 
-    public void update(int[][] lvlData, Player player) {
-        Arrays.stream(updateClasses).forEach(clazz -> updateObjects(clazz, lvlData));
-        getObjects(Water.class).forEach(w -> w.updatePlayerPhysics(player));
-        getObjects(Lava.class).forEach(l -> l.updatePlayerPhysics(player));
-        getObjects(SporeTrap.class).forEach(st -> st.checkPlayerDropHit(player));
-        updateArrowLaunchers(lvlData, player);
         handleInteractions(player);
         handleCollectibles(player);
-        checkPlayerTrapCollision(player);
-        checkEnemyTrapCollisions();
         collisionHandler.updateObjectInAir();
+
         if (activeFollower != null) {
             List<Enemy> enemies = context.getEnemyManager().getAllEnemies();
             activeFollower.update(lvlData, player, enemies);
@@ -399,72 +237,40 @@ public class ObjectManager {
     }
 
     public void render(Graphics g, int xLevelOffset, int yLevelOffset) {
-        Arrays.stream(renderBelow).forEach(renderClass -> renderObjects(g, xLevelOffset, yLevelOffset, renderClass));
-        renderArrowLaunchers(g, xLevelOffset, yLevelOffset);
+        renderLayer(g, xLevelOffset, yLevelOffset, RenderLayer.BELOW_TERRAIN);
     }
 
     public void secondRender(Graphics g, int xLevelOffset, int yLevelOffset) {
-        Arrays.stream(renderBehind).forEach(renderClass -> renderObjects(g, xLevelOffset, yLevelOffset, renderClass));
-        for (Spike spike : getObjects(Spike.class)) {
-            if (spike.isAlive()) spike.renderTipGlint(g, xLevelOffset, yLevelOffset);
+        renderLayer(g, xLevelOffset, yLevelOffset, RenderLayer.FLUID_OVERLAY);
+        for (GameObject obj : cachedAllObjects) {
+            if (obj.isAlive()) obj.renderPostOverlay(g, xLevelOffset, yLevelOffset);
         }
-        renderCoins(g, xLevelOffset, yLevelOffset);
-        renderNpcs(g, xLevelOffset, yLevelOffset);
+        renderLayer(g, xLevelOffset, yLevelOffset, RenderLayer.FOREGROUND_ENTITIES);
+
+        if (activeFollower != null) {
+            activeFollower.render(g, xLevelOffset, yLevelOffset);
+        }
+
         boolean hidePrompt = (context.getGameState() != null && context.getGameState().getActiveState() == PlayingState.DIALOGUE) || (context.getCutsceneManager() != null && context.getCutsceneManager().isActive());
         if (intersection != null && !hidePrompt) {
             intersection.renderInteractionUI(g, xLevelOffset, yLevelOffset);
         }
     }
 
-    private void renderCoins(Graphics g, int xLevelOffset, int yLevelOffset) {
-        for (Coin coin : getObjects(Coin.class)) {
-            if (coin.isAlive()) {
-                BufferedImage[][] coinAnimations = SpriteManager.getInstance().getCoinAnimations();
-                BufferedImage[] anims = coinAnimations[coin.getCoinType().getAnimationRow()];
-                coin.render(g, xLevelOffset, yLevelOffset, anims);
+    private void renderLayer(Graphics g, int xLevelOffset, int yLevelOffset, RenderLayer layer) {
+        try {
+            for (GameObject obj : cachedAllObjects) {
+                if (!obj.isAlive() || obj.getRenderLayer() != layer) continue;
+                BufferedImage[] animations = SpriteManager.getInstance().getObjectAnimations(obj.getObjType());
+                if (animations != null || !obj.requiresSpriteSheet()) {
+                    obj.render(g, xLevelOffset, yLevelOffset, animations);
+                }
             }
-        }
-    }
-
-    private void renderNpcs(Graphics g, int xLevelOffset, int yLevelOffset) {
-        for (Npc npc : getObjects(Npc.class)) {
-            if (npc.isAlive()) {
-                BufferedImage[] anims = SpriteManager.getInstance().getNpcAnimations(npc.getNpcType());
-                npc.render(g, xLevelOffset, yLevelOffset, anims);
-            }
-        }
-        if (activeFollower != null) {
-            activeFollower.render(g, xLevelOffset, yLevelOffset);
-        }
-    }
-
-    private void updateArrowLaunchers(int[][] lvlData, Player player) {
-        for (ArrowLauncher arrowLauncher : getObjects(ArrowLauncher.class)) {
-            boolean ready = !arrowLauncher.animate;
-
-            double playerTopTile = player.getHitBox().y / TILES_SIZE;
-            double playerBottomTile = (player.getHitBox().y + player.getHitBox().height) / TILES_SIZE;
-            int arrowLauncherTile = arrowLauncher.getYTile();
-
-            if (arrowLauncherTile < playerTopTile || arrowLauncherTile > playerBottomTile) ready = false;
-            if (!isPlayerInRangeForTrap(arrowLauncher, player) || !isPlayerInFrontOfTrap(arrowLauncher, player)) ready = false;
-            if (!canLauncherSeeEntity(lvlData, player.getHitBox(), arrowLauncher.getHitBox(), arrowLauncherTile)) ready = false;
-
-            if (ready) arrowLauncher.setAnimate(true);
-            arrowLauncher.update();
-            if (arrowLauncher.getAnimIndex() == 9 && arrowLauncher.getAnimTick() == 0) {
-                Audio.getInstance().getAudioPlayer().playSound(Sound.ARROW);
-                Direction direction = (arrowLauncher.getObjType() == ObjType.ARROW_TRAP_RIGHT) ? Direction.LEFT : Direction.RIGHT;
-                ProjectileFactory.createArrow(new Point((int) arrowLauncher.getHitBox().x, (int) arrowLauncher.getHitBox().y), direction);
-            }
-        }
-    }
-
-    private void renderArrowLaunchers(Graphics g, int xLevelOffset, int yLevelOffset) {
-        for (ArrowLauncher al : getObjects(ArrowLauncher.class)) {
-            if (al.isAlive()) {
-                BufferedImage[] anims = SpriteManager.getInstance().getObjectAnimations(al.getObjType());
-                al.render(g, xLevelOffset, yLevelOffset, anims);
+        } catch (Exception e) {
+            long now = System.currentTimeMillis();
+            if (now - lastRenderErrorLogMs >= 1000) {
+                lastRenderErrorLogMs = now;
+                Logger.getInstance().notify("Render error in " + getClass().getSimpleName() + ": " + e.getMessage(), Message.ERROR);
             }
         }
     }
@@ -478,8 +284,7 @@ public class ObjectManager {
     }
 
     public Npc getNpcByType(NpcType type) {
-        List<Npc> npcs = getObjects(Npc.class);
-        for (Npc npc : npcs) {
+        for (Npc npc : getObjects(Npc.class)) {
             if (npc.getNpcType() == type) return npc;
         }
         return null;
@@ -525,14 +330,13 @@ public class ObjectManager {
         else despawnFollower();
     }
 
-    // Hashmap operations
-    private List<GameObject> getAllObjects() {
-        return cachedAllObjects;
+    public List<GameObject> getAllObjects() {
+        return unmodifiableAllObjects;
     }
 
     public <T extends GameObject> List<T> getObjects(Class<T> objectType) {
         return (List<T>) classCache.computeIfAbsent(objectType, k ->
-                getAllObjects().stream()
+                cachedAllObjects.stream()
                         .filter(objectType::isInstance)
                         .map(objectType::cast)
                         .collect(Collectors.toList())
@@ -567,5 +371,9 @@ public class ObjectManager {
 
     public ObjectBreakHandler getObjectBreakHandler() {
         return objectBreakHandler;
+    }
+
+    public LootHandler getLootHandler() {
+        return lootHandler;
     }
 }
