@@ -11,9 +11,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Manages the multi-phase structure of the Roric boss fight.
- * This class acts as a "fight choreographer," tracking the elapsed time of the battle and dictating which attacks are available
- * to Roric based on the current musical phase. It also provides phase-specific modifiers like attack speed and cooldowns.
+ * Manages the multi-phase musical choreography and pacing of the Roric boss fight.
  */
 public class RoricPhaseManager {
 
@@ -23,12 +21,14 @@ public class RoricPhaseManager {
         INTRO, ASSAULT, BRIDGE, STORM, FINALE, VICTORY
     }
 
-    // Phase timings
-    private static final long PHASE_2_START_TIME = 53 * 1000;
-    private static final long PHASE_3_START_TIME = (int) (92.75 * 1000);
-    private static final long PHASE_4_START_TIME = 106 * 1000;
-    private static final long PHASE_5_START_TIME = 132 * 1000;
-    private static final long PHASE_6_START_TIME = 162 * 1000;
+    public static final long PHASE_2_START_TIME = 53 * 1000L;
+    public static final long PHASE_3_START_TIME = (long) (92.75 * 1000);
+    public static final long PHASE_4_START_TIME = 106 * 1000L;
+    public static final long PHASE_5_START_TIME = 132 * 1000L;
+    public static final long PHASE_6_START_TIME = 162 * 1000L;
+
+    private static final long FINALE_SKYBEAM_INTERVAL_MS = 2800L;
+    private static final long FINALE_INITIAL_GRACE_MS = 2200L;
 
     private RoricShuffleBag phaseOneBag;
     private RoricShuffleBag phaseTwoBag;
@@ -36,17 +36,20 @@ public class RoricPhaseManager {
     private RoricShuffleBag phaseFourBag;
     private RoricShuffleBag phaseFiveBag;
 
-    private long fightStartTime = 0;
-    private long lastSkybeamSpawnTime = 0;
-    private RoricPhase currentPhase = RoricPhase.INTRO;
+    private boolean fightActive = false;
+    private long fightStartWallMs = 0;
+    private long pausedAtWallMs = 0;
+    private long totalPausedMs = 0;
     private boolean isPaused = false;
-    private long pauseStartTime = 0;
+    private long phaseStartMs = 0;
+    private long lastSkybeamSpawnMs = 0;
+    private RoricPhase currentPhase = RoricPhase.INTRO;
 
     private final Random random = new Random();
 
     public RoricPhaseManager(Roric roric) {
         this.roric = roric;
-       initShuffleBag();
+        initShuffleBag();
     }
 
     private void initShuffleBag() {
@@ -56,64 +59,74 @@ public class RoricPhaseManager {
                 RoricState.ARROW_STRIKE,
                 RoricState.ARROW_ATTACK
         );
-        this.phaseOneBag = new RoricShuffleBag(buildAttacks(baseAttacks, RoricState.JUMPING,RoricState.ARROW_ATTACK));
-        this.phaseTwoBag = new RoricShuffleBag(buildAttacks(phaseOneBag.getMasterList(), RoricState.SKYFALL_BARRAGE, RoricState.SKYFALL_BARRAGE));
+        this.phaseOneBag = new RoricShuffleBag(buildAttacks(baseAttacks, RoricState.JUMPING, RoricState.ARROW_STRIKE, RoricState.PHANTOM_BARRAGE));
+        this.phaseTwoBag = new RoricShuffleBag(buildAttacks(baseAttacks, RoricState.JUMPING, RoricState.ARROW_STRIKE, RoricState.PHANTOM_BARRAGE, RoricState.SKYFALL_BARRAGE));
         this.phaseThreeBag = new RoricShuffleBag(List.of(RoricState.ARROW_ATTACK));
         this.phaseFourBag = new RoricShuffleBag(List.of(RoricState.CELESTIAL_RAIN));
-        this.phaseFiveBag = new RoricShuffleBag(buildAttacks(baseAttacks, RoricState.PHANTOM_BARRAGE, RoricState.PHANTOM_BARRAGE));
+        this.phaseFiveBag = new RoricShuffleBag(buildAttacks(baseAttacks, RoricState.ARROW_STRIKE, RoricState.PHANTOM_BARRAGE, RoricState.JUMPING));
     }
 
     /**
      * Starts the fight timer. Should be called when the Roric fight begins.
      */
     public void startFight() {
-        if (fightStartTime == 0) {
-            fightStartTime = System.currentTimeMillis();
-            if (DebugSettings.getInstance().isRoricDebugMode()) {
-                fightStartTime -= DebugSettings.getInstance().getRoricFightStartOffsetMs();
-            }
+        if (!fightActive) {
+            fightActive = true;
+            long startOffsetMs = DebugSettings.getInstance().isRoricDebugMode() ? DebugSettings.getInstance().getRoricFightStartOffsetMs() : 0L;
+            this.fightStartWallMs = System.currentTimeMillis() - startOffsetMs;
+            this.totalPausedMs = 0L;
+            this.pausedAtWallMs = 0L;
+            this.isPaused = false;
+            this.phaseStartMs = startOffsetMs;
+            this.lastSkybeamSpawnMs = 0L;
         }
     }
 
-    /**
-     * Updates the current phase based on the elapsed fight time.
-     * This should be called every frame during the fight.
-     */
+    public void pause() {
+        if (fightActive && !isPaused) {
+            isPaused = true;
+            pausedAtWallMs = System.currentTimeMillis();
+        }
+    }
+
+    public void unpause() {
+        if (fightActive && isPaused) {
+            totalPausedMs += (System.currentTimeMillis() - pausedAtWallMs);
+            isPaused = false;
+        }
+    }
+
     public void update() {
-        if (fightStartTime == 0) return;
-        long elapsedTime = System.currentTimeMillis() - fightStartTime;
+        if (!fightActive) return;
+        long elapsedTime = getFightElapsedMs();
         RoricPhase oldPhase = currentPhase;
 
-        if (elapsedTime >= PHASE_6_START_TIME) {
-            currentPhase = RoricPhase.VICTORY;
-        }
-        else if (elapsedTime >= PHASE_5_START_TIME) {
-            currentPhase = RoricPhase.FINALE;
-        }
-        else if (elapsedTime >= PHASE_4_START_TIME) {
-            currentPhase = RoricPhase.STORM;
-        }
-        else if (elapsedTime >= PHASE_3_START_TIME) {
-            currentPhase = RoricPhase.BRIDGE;
-        }
-        else if (elapsedTime >= PHASE_2_START_TIME) {
-            currentPhase = RoricPhase.ASSAULT;
-        }
+        if (elapsedTime >= PHASE_6_START_TIME) currentPhase = RoricPhase.VICTORY;
+        else if (elapsedTime >= PHASE_5_START_TIME) currentPhase = RoricPhase.FINALE;
+        else if (elapsedTime >= PHASE_4_START_TIME) currentPhase = RoricPhase.STORM;
+        else if (elapsedTime >= PHASE_3_START_TIME) currentPhase = RoricPhase.BRIDGE;
+        else if (elapsedTime >= PHASE_2_START_TIME) currentPhase = RoricPhase.ASSAULT;
         else currentPhase = RoricPhase.INTRO;
 
         if (oldPhase != currentPhase) {
+            phaseStartMs = elapsedTime;
+            if (currentPhase == RoricPhase.FINALE) {
+                lastSkybeamSpawnMs = elapsedTime - (FINALE_SKYBEAM_INTERVAL_MS - FINALE_INITIAL_GRACE_MS);
+            }
             EventBus.getInstance().publish(new RoricPhaseChangeEvent(currentPhase));
         }
+
         if (currentPhase == RoricPhase.FINALE) {
-            long now = System.currentTimeMillis();
-            if (now - lastSkybeamSpawnTime >= 1000) {
+            RoricState st = roric.getState();
+            boolean suppressSkybeam = roric.isInCombatSequence() || st == RoricState.ARROW_RAIN || st == RoricState.PHANTOM_BARRAGE;
+            if (!suppressSkybeam && elapsedTime - lastSkybeamSpawnMs >= FINALE_SKYBEAM_INTERVAL_MS) {
                 if (roric.getSpellManager() != null) {
                     roric.getSpellManager().spawnSkyBeam();
                 }
-                lastSkybeamSpawnTime = now;
+                lastSkybeamSpawnMs = elapsedTime;
             }
         }
-        else lastSkybeamSpawnTime = 0;
+        else lastSkybeamSpawnMs = 0;
     }
 
     /**
@@ -138,94 +151,58 @@ public class RoricPhaseManager {
      * @return true if a trap should be spawned, false otherwise.
      */
     public boolean shouldAerialAttackDropTrap() {
-        if (currentPhase == RoricPhase.ASSAULT) {
+        if (currentPhase == RoricPhase.ASSAULT || currentPhase == RoricPhase.FINALE) {
             return random.nextBoolean();
         }
-        else if (currentPhase == RoricPhase.FINALE) return true;
         return false;
     }
 
-    /**
-     * A helper method to build an attack list by combining a base list with additional attacks.
-     *
-     * @param base The base list of RoricState attacks.
-     * @param additions A varargs array of additional RoricState attacks to add.
-     * @return A new, combined list of attacks.
-     */
     private static List<RoricState> buildAttacks(List<RoricState> base, RoricState... additions) {
         return Stream.concat(base.stream(), Stream.of(additions)).collect(Collectors.toList());
     }
 
-    /**
-     * Gets the global cooldown multiplier for the current phase.
-     * This can be used to speed up the fight in later phases.
-     *
-     * @return A multiplier (e.g., 1.0 for normal, 0.60 for 40% faster).
-     */
     public double getCooldownModifier() {
-        if (currentPhase == RoricPhase.ASSAULT) return 0.5;
-        if (currentPhase == RoricPhase.FINALE) return 0.5;
-        return 0.8;
+        if (currentPhase == RoricPhase.FINALE) return 0.72;
+        if (currentPhase == RoricPhase.ASSAULT) return 0.58;
+        return 0.68;
     }
 
-    /**
-     * Gets the animation speed modifier for the current phase.
-     * A value less than 1.0 means faster animations.
-     *
-     * @return A multiplier for animation speed (e.g., 0.6 for 40% faster).
-     */
     public double getAnimationSpeedModifier() {
-        if (currentPhase == RoricPhase.ASSAULT) return 0.8;
-        if (currentPhase == RoricPhase.BRIDGE) return 0.8;
-        return 1.0;
+        if (currentPhase == RoricPhase.FINALE) return 0.84;
+        if (currentPhase == RoricPhase.ASSAULT) return 0.78;
+        if (currentPhase == RoricPhase.BRIDGE) return 0.78;
+        return 0.84;
     }
 
-    /**
-     * Gets the arrow speed multiplier for the current phase.
-     * A value greater than 1.0 means faster arrows.
-     *
-     * @return A multiplier for arrow speed (e.g., 1.5 for 50% faster).
-     */
     public double getArrowSpeedMultiplier() {
-        if (currentPhase == RoricPhase.BRIDGE) return 1.8;
-        return 1.0;
+        if (currentPhase == RoricPhase.BRIDGE) return 1.80;
+        if (currentPhase == RoricPhase.FINALE) return 1.15;
+        return 1.05;
     }
 
-    /**
-     * Pauses the fight timer if the fight is active.
-     */
-    public void pauseFightTimer() {
-        if (fightStartTime != 0 && !isPaused) {
-            isPaused = true;
-            pauseStartTime = System.currentTimeMillis();
-        }
+    public long getFightElapsedMs() {
+        if (!fightActive) return 0L;
+        long now = isPaused ? pausedAtWallMs : System.currentTimeMillis();
+        return Math.max(0L, (now - fightStartWallMs) - totalPausedMs);
     }
 
-    /**
-     * Unpauses the fight timer and adjusts the start time to account for the pause duration.
-     */
-    public void unpauseFightTimer() {
-        if (fightStartTime != 0 && isPaused) {
-            long pauseDuration = System.currentTimeMillis() - pauseStartTime;
-            fightStartTime += pauseDuration;
-            isPaused = false;
-            pauseStartTime = 0;
-        }
-    }
-
-    /**
-     * Resets the manager to its initial state for a new fight.
-     */
     public void reset() {
-        fightStartTime = 0;
-        currentPhase = RoricPhase.INTRO;
+        fightActive = false;
+        fightStartWallMs = 0L;
+        pausedAtWallMs = 0L;
+        totalPausedMs = 0L;
         isPaused = false;
-        pauseStartTime = 0;
+        phaseStartMs = 0L;
+        lastSkybeamSpawnMs = 0L;
+        currentPhase = RoricPhase.INTRO;
     }
 
-    // Getters
-    public long getFightStartTime() {
-        return fightStartTime;
+    public long getPhaseElapsedMs() {
+        return Math.max(0L, getFightElapsedMs() - phaseStartMs);
+    }
+
+    public boolean isFightActive() {
+        return fightActive;
     }
 
     public RoricPhase getCurrentPhase() {

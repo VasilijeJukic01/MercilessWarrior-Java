@@ -70,7 +70,7 @@ public final class Constants {
 
     // Minimap Constants
     public static final double MIN_ZOOM = 1.0;
-    public static final double MAX_ZOOM = 2.0;
+    public static final double MAX_ZOOM = 4.0;
     public static final double MINIMAP_ZOOM = 4.5;
 
     public static final int MINIMAP_ICONS_COUNT = 10;
@@ -90,52 +90,23 @@ public final class Constants {
 
     // Level Constants
     public static final int EMPTY_TILE = -1;
-    public static final int MAX_TILE_VALUE = 49;
     public static final int PARTICLES_CAP = 50;
 
     // Enemy Constants
-    public static final int SKELETON_WIDTH = scale(100);
-    public static final int SKELETON_HEIGHT = scale(90);
-    public static final int SKELETON_X_OFFSET = scale(40);
-    public static final int SKELETON_Y_OFFSET = scale(24);
-    public static final int SKELETON_HB_WID = scale(21);
-    public static final int SKELETON_HB_HEI = scale(42);
-    public static final int SKELETON_AB_WID = scale(60);
-    public static final int SKELETON_AB_HEI = scale(45);
-
-    public static final int GHOUL_WIDTH = scale(120);
-    public static final int GHOUL_HEIGHT = scale(80);
-    public static final int GHOUL_X_OFFSET = scale(50);
-    public static final int GHOUL_Y_OFFSET = scale(18);
-    public static final int GHOUL_HB_WID = scale(21);
-    public static final int GHOUL_HB_HEI = scale(42);
-    public static final int GHOUL_AB_WID = scale(60);
-    public static final int GHOUL_AB_HEI = scale(45);
-
     public static final int KNIGHT_WIDTH = scale(120);
     public static final int KNIGHT_HEIGHT = scale(80);
     public static final int KNIGHT_X_OFFSET = scale(50);
     public static final int KNIGHT_Y_OFFSET = scale(18);
-    public static final int KNIGHT_HB_WID = scale(21);
-    public static final int KNIGHT_HB_HEI = scale(42);
-    public static final int KNIGHT_AB_WID = scale(60);
-    public static final int KNIGHT_AB_HEI = scale(45);
 
     public static final int WRAITH_WIDTH = scale(200);
     public static final int WRAITH_HEIGHT = scale(130);
     public static final int WRAITH_X_OFFSET = scale(90);
     public static final int WRAITH_Y_OFFSET = scale(45);
-    public static final int WRAITH_HB_WID = scale(21);
-    public static final int WRAITH_HB_HEI = scale(42);
-    public static final int WRAITH_AB_WID = scale(100);
-    public static final int WRAITH_AB_HEI = scale(45);
 
     public static final int LANCER_WIDTH = scale(153);
     public static final int LANCER_HEIGHT = scale(138);
     public static final int LANCER_X_OFFSET = scale(54);
     public static final int LANCER_Y_OFFSET = scale(63);
-    public static final int LANCER_HB_WID = scale(25);
-    public static final int LANCER_HB_HEI = scale(50);
     public static final int LANCER_AB_WID = scale(96);
     public static final int LANCER_AB_WID_REDUCE = scale(48);
     public static final int LANCER_AB_HEI = scale(54);
@@ -151,21 +122,6 @@ public final class Constants {
     public static final int RORIC_AB_WID = scale(96);
     public static final int RORIC_AB_WID_REDUCE = scale(48);
     public static final int RORIC_AB_HEI = scale(50);
-
-    public static final double SKELETON_SPEED_FAST = dScale(0.35);
-    public static final double GHOUL_SPEED_FAST = dScale(0.45);
-    public static final double KNIGHT_SPEED_FAST = dScale(0.4);
-    public static final double WRAITH_SPEED_FAST = dScale(0.5);
-
-    private static final double RANGE = 1.25 * TILES_SIZE;
-    public static final double SIGHT_RANGE = RANGE * 5;
-    public static final double SKELETON_ATT_RANGE = RANGE / 1.25;
-    public static final double GHOUL_ATT_RANGE = RANGE * 2;
-    public static final double KNIGHT_ATT_RANGE = RANGE / 1.3;
-    public static final double WRAITH_ATT_RANGE = RANGE;
-    public static final double LANCER_ATT_RANGE = RANGE * 1.8;
-    public static final double RORIC_ATT_RANGE = RANGE * 1.8;
-    public static final double ENEMY_SPEED_SLOW = dScale(0.2);
 
     // Follower Constants
     public static final int FLW_WIDTH = scale(270);
@@ -196,12 +152,13 @@ public final class Constants {
     public static final int POTION_OFFSET_X = scale(3);
     public static final int POTION_OFFSET_Y = scale(2);
 
-    public static final int SPIKE_WID = scale(40);
-    public static final int SPIKE_HEI = scale(30);
-    public static final int SPIKE_HB_WID = scale(32);
-    public static final int SPIKE_HB_HEI = scale(18);
-    public static final int SPIKE_OFFSET_X = scale(12);
-    public static final int SPIKE_OFFSET_Y = scale(10);
+    public static final int SPIKE_WID = scale(36);
+    public static final int SPIKE_HEI = scale(28);
+    public static final int SPIKE_HB_WID = scale(24);
+    public static final int SPIKE_HB_HEI = scale(9);
+
+    public static final int SAW_TRAP_SIZE = scale(54);
+    public static final int SAW_TRAP_HB_SIZE = scale(38);
 
     public static final int ARROW_TRAP_WID = scale(96);
     public static final int ARROW_TRAP_HEI = scale(32);
@@ -227,20 +184,6 @@ public final class Constants {
     public static final int BLOCKER_HB_HEI = scale(32 * 3.5);
     public static final int BLOCKER_OFFSET_X = scale(32);
     public static final int BLOCKER_OFFSET_Y = scale(22);
-
-    public static final int BLACKSMITH_WID = scale(110);
-    public static final int BLACKSMITH_HEI = scale(85);
-    public static final int BLACKSMITH_HB_WID = scale(43);
-    public static final int BLACKSMITH_HB_HEI = scale(45);
-    public static final int BLACKSMITH_OFFSET_X = scale(32);
-    public static final int BLACKSMITH_OFFSET_Y = scale(20);
-
-    public static final int DOG_WID = scale(72);
-    public static final int DOG_HEI = scale(72);
-    public static final int DOG_HB_WID = scale(32);
-    public static final int DOG_HB_HEI = scale(32);
-    public static final int DOG_OFFSET_X = scale(18);
-    public static final int DOG_OFFSET_Y = scale(18);
 
     public static final int SAVE_TOTEM_WID = scale(50);
     public static final int SAVE_TOTEM_HEI = scale(55);
@@ -286,10 +229,6 @@ public final class Constants {
 
     public static final int LAVA_WID = scale(32);
     public static final int LAVA_HEI = scale(32);
-    public static final int LAVA_HB_WID = scale(32);
-    public static final int LAVA_HB_HEI = scale(25);
-    public static final int LAVA_OFFSET_X = scale(0);
-    public static final int LAVA_OFFSET_Y = scale(10);
 
     public static final int BRICK_WID = scale(68);
     public static final int BRICK_HEI = scale(73);
@@ -312,6 +251,29 @@ public final class Constants {
     public static final int HERB_OFFSET_X = scale(6);
     public static final int HERB_OFFSET_Y = scale(3);
 
+    public static final int CRUMBLING_PLAT_WID = scale(72);
+    public static final int CRUMBLING_PLAT_HEI = scale(40);
+    public static final int CRUMBLING_PLAT_HB_WID = scale(56);
+    public static final int CRUMBLING_PLAT_HB_HEI = scale(12);
+    public static final int CRUMBLING_PLAT_OFFSET_X = (TILES_SIZE - CRUMBLING_PLAT_HB_WID) / 2;
+    public static final int CRUMBLING_PLAT_OFFSET_Y = scale(4);
+
+    public static final int PENDULUM_WID = scale(74);
+    public static final int PENDULUM_HEI = scale(148);
+    public static final int PENDULUM_BLADE_HB_SIZE = scale(32);
+
+    public static final int SPORE_TRAP_WID = scale(74);
+    public static final int SPORE_TRAP_HEI = scale(80);
+    public static final int SPORE_TRAP_HB_WID = scale(28);
+    public static final int SPORE_TRAP_HB_HEI = scale(46);
+    public static final int SPORE_TRAP_OFFSET_X = (TILES_SIZE - SPORE_TRAP_HB_WID) / 2;
+    public static final int SPORE_TRAP_OFFSET_Y = scale(6);
+
+    public static final int BARRICADE_WID = scale(78);
+    public static final int BARRICADE_HEI = scale(138);
+    public static final int BARRICADE_HB_WID = scale(78);
+    public static final int BARRICADE_HB_HEI = scale(138);
+
     // Projectile Constants
     public static final int ARROW_WID = scale(32);
     public static final int ARROW_HEI = scale(4);
@@ -320,24 +282,15 @@ public final class Constants {
     public static final int ARROW_OFFSET_X_LEFT = scale(10);
     public static final int ARROW_OFFSET_Y = scale(20);
 
-    public static final int LB_WID = scale(60);
-    public static final int LB_HEI = scale(60);
-    public static final double LB_SPEED_FAST = dScale(1);
-    public static final double LB_SPEED_SLOW = dScale(0.5);
-
     public static final int FB_WID = scale(50);
     public static final int FB_HEI = scale(50);
     public static final int FB_OFFSET_X = scale(40);
     public static final int FB_OFFSET_Y = scale(15);
     public static final double FIREBALL_SPEED = dScale(1.5);
 
-    public static final int TRACKING_PROJECTILE_DISTANCE = scale(50);
-
     public static final int RORIC_BEAM_WID = scale(800);
     public static final int RORIC_BEAM_HEI = scale(148);
     public static final int RORIC_BEAM_HB_HEI = scale(18);
-    public static final int RORIC_BEAM_OFFSET_X_RIGHT = scale(50);
-    public static final int RORIC_BEAM_OFFSET_X_LEFT = scale(10);
     public static final int RORIC_BEAM_OFFSET_Y = scale(12);
 
     public static final int RORIC_RAIN_WID = scale(370);
@@ -369,16 +322,11 @@ public final class Constants {
     public static final int LIGHTNING_HEIGHT = scale(256);
     public static final int LIGHTNING_OFFSET_X = (int)(LIGHTNING_WIDTH / 3.8);
 
-    public static final int FLASH_WIDTH = scale(48);
-    public static final int FLASH_HEIGHT = scale(192);
-
     // Button Constants
     public static final int BIG_BTN_WID = scale(136);
     public static final int BIG_BTN_HEI = scale(42);
     public static final int MEDIUM_BTN_WID = scale(96);
     public static final int MEDIUM_BTN_HEI = scale(34);
-    public static final int SMALL_BTN_WID = scale(68);
-    public static final int SMALL_BTN_HEI = scale(26);
     public static final int TINY_BTN_WID = scale(52);
     public static final int TINY_BTN_HEI = scale(23);
     public static final int SOUND_BTN_SIZE = scale(30);
@@ -405,8 +353,6 @@ public final class Constants {
     public static final int DASH_BURST = 18;
     public static final int LAND_DUST_BURST = 6;
     public static final int JUMP_DUST_BURST = 4;
-    public static final int RUN_DUST_BURST = 1;
-    public static final Color DUST_COLOR = new Color(180, 160, 130);
     public static final Color DUST_COLOR_DASH = new Color(220, 220, 255);
     public static final float DAMAGE_TEXT_Y_SPEED = 0.5f;
     public static final float DAMAGE_TEXT_FADE_SPEED = 0.02f;

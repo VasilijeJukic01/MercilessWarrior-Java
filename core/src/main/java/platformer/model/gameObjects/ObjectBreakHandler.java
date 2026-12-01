@@ -7,14 +7,16 @@ import platformer.event.EventBus;
 import platformer.event.events.BrickDestroyedEvent;
 import platformer.event.events.CrateDestroyedEvent;
 import platformer.model.gameObjects.objects.*;
+import platformer.model.gameObjects.objects.traps.RoricTrap;
 import platformer.model.projectiles.Projectile;
+import platformer.model.projectiles.types.Fireball;
 import platformer.model.spells.types.Flame;
 
 import java.awt.geom.Rectangle2D;
 import java.util.List;
 
 /**
- * Class that handles breaking of objects.
+ * Class that handles breaking and burning of destructible game objects.
  */
 public class ObjectBreakHandler {
 
@@ -25,11 +27,7 @@ public class ObjectBreakHandler {
     }
 
     /**
-     * Checks if an object should be broken by an attack or flame.
-     *
-     * @param attackBox The attack box.
-     * @param flame The flame.
-     * @param flipSign The flip sign of the player (1 for right, -1 for left).
+     * Checks if an object should be broken or burned by an attack or active flame spell.
      */
     public void checkObjectBreak(Rectangle2D.Double attackBox, Flame flame, int flipSign) {
         for (Container container : getObjects(Container.class)) {
@@ -41,19 +39,29 @@ public class ObjectBreakHandler {
             }
         }
 
+        for (Barricade barricade : getObjects(Barricade.class)) {
+            if (!barricade.isSolidActive()) continue;
+            if (flame.isActive() && flame.getHitBox().intersects(barricade.getHitBox())) {
+                barricade.applyFlameTick();
+            }
+            else if (!flame.isActive() && attackBox.intersects(barricade.getHitBox())) {
+                barricade.hitBySword(flipSign);
+            }
+        }
+
         for (Water water : getObjects(Water.class)) {
             if (attackBox.intersects(water.getHitBox())) {
                 water.onAttackSlash(attackBox, flipSign);
             }
         }
         for (Lava lava : getObjects(Lava.class)) {
-            if (attackBox.intersects(lava.getHitBox())) {
+            if (lava.intersects(attackBox)) {
                 lava.onAttackSlash(attackBox, flipSign);
             }
         }
 
         for (RoricTrap trap : getObjects(RoricTrap.class)) {
-            if (trap.isAlive() && !trap.isAnimate() && attackBox.intersects(trap.getHitBox())) {
+            if (trap.isAlive() && attackBox.intersects(trap.getHitBox())) {
                 trap.hit(10);
             }
         }
@@ -61,8 +69,6 @@ public class ObjectBreakHandler {
 
     /**
      * Checks if an object should be broken by an enemy attack.
-     *
-     * @param attackBox The attack box of the enemy.
      */
     public void checkObjectBreakByEnemy(Rectangle2D.Double attackBox) {
         for (Container container : getObjects(Container.class)) {
@@ -92,9 +98,7 @@ public class ObjectBreakHandler {
     }
 
     /**
-     * Checks if a projectile should break an object.
-     *
-     * @param projectiles The list of projectiles.
+     * Checks if a projectile should break or ignite an object.
      */
     public void checkProjectileBreak(List<Projectile> projectiles) {
         for (Container container : getObjects(Container.class)) {
@@ -113,6 +117,17 @@ public class ObjectBreakHandler {
             for (Projectile projectile : projectiles) {
                 if (projectile.isAlive()) {
                     if (projectile.getShapeBounds().intersects(brick.getHitBox())) breakBrick(brick);
+                }
+            }
+        }
+
+        for (Barricade barricade : getObjects(Barricade.class)) {
+            if (!barricade.isSolidActive()) continue;
+
+            for (Projectile projectile : projectiles) {
+                if (projectile.isAlive() && projectile instanceof Fireball && projectile.getShapeBounds().intersects(barricade.getHitBox())) {
+                    barricade.igniteByFireball();
+                    projectile.setAlive(false);
                 }
             }
         }
@@ -141,5 +156,4 @@ public class ObjectBreakHandler {
     private <T extends GameObject> List<T> getObjects(Class<T> objectType) {
         return objectManager.getObjects(objectType);
     }
-
 }

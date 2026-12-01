@@ -3,8 +3,7 @@ package platformer.audio.types;
 import platformer.utils.ValueEnum;
 
 /**
- * Enum representing all available sound effects in the game.
- * Implements {@link platformer.utils.ValueEnum} to associate each enum constant with its corresponding file name (without the .wav extension).
+ * Enum representing all available sound effects in the game with optional per-sound mix gain multipliers.
  */
 public enum Sound implements ValueEnum<String> {
     // Player
@@ -65,6 +64,29 @@ public enum Sound implements ValueEnum<String> {
     LANCER_SLASH_2("bosses/lancer/LancerSlash2"),
     LANCER_TRANSFORMING("bosses/lancer/LancerTransforming"),
 
+    // Roric
+    RORIC_ARROW_RAIN("bosses/roric/RoricArrowRain", 0.90f),
+    RORIC_ARROW_RAIN_THORN_QUAKE("bosses/roric/RoricArrowRainThornQuake", 1.10f),
+    RORIC_ARROW_SHOOT_1("bosses/roric/RoricArrowShoot1", 0.85f),
+    RORIC_ARROW_SHOOT_2("bosses/roric/RoricArrowShoot2", 0.85f),
+    RORIC_BEAM_CHARGE("bosses/roric/RoricBeamCharge", 0.90f),
+    RORIC_BEAM_FIRE("bosses/roric/RoricBeamFire", 1.15f),
+    RORIC_BLADE_STRIKE_1("bosses/roric/RoricBladeStrike1", 1.00f),
+    RORIC_BLADE_STRIKE_2("bosses/roric/RoricBladeStrike2", 1.00f),
+    RORIC_CLONE_SHATTER_1("bosses/roric/RoricCloneShatter1", 1.05f),
+    RORIC_CLONE_SHATTER_2("bosses/roric/RoricCloneShatter2", 1.05f),
+    RORIC_CLONE_SUMMON("bosses/roric/RoricCloneSummon", 0.85f),
+    RORIC_FAN_VOLLEY("bosses/roric/RoricFanVolley", 0.95f),
+    RORIC_NOVA_SHATTER("bosses/roric/RoricNovaShatter", 1.25f),
+    RORIC_ORB_VOLLEY("bosses/roric/RoricOrbVolley", 0.72f),
+    RORIC_SNIPER_SHOT("bosses/roric/RoricSniperShot", 1.15f),
+    RORIC_TELEPORT("bosses/roric/RoricTeleport", 0.78f),
+    RORIC_HAH_1("bosses/roric/RoricHah1", 0.95f),
+    RORIC_HAH_2("bosses/roric/RoricHah2", 0.95f),
+    RORIC_HMPH_1("bosses/roric/RoricHmph1", 0.95f),
+    RORIC_HMPH_2("bosses/roric/RoricHmph2", 0.95f),
+    RORIC_HYAH("bosses/roric/RoricHyah", 1.00f),
+
     // Anita
     ANITA_ATTACK_1("followers/anita/AnitaAttack1"),
     ANITA_ATTACK_2("followers/anita/AnitaAttack2"),
@@ -76,16 +98,25 @@ public enum Sound implements ValueEnum<String> {
     ANITA_SLASH_2("followers/anita/AnitaSlash2"),
     ANITA_WIND_SPELL("followers/anita/AnitaWindSpell");
 
-
     private static final String PREFIX = "sfx/";
     private final String value;
+    private final float gain;
 
     Sound(String fileName) {
+        this(fileName, 1.0f);
+    }
+
+    Sound(String fileName, float gain) {
         this.value = PREFIX + fileName;
+        this.gain = gain;
     }
 
     @Override
     public String getValue() {
         return value;
+    }
+
+    public float getGain() {
+        return gain;
     }
 }

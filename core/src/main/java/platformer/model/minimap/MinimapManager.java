@@ -5,8 +5,9 @@ import platformer.debug.logger.Logger;
 import platformer.debug.logger.Message;
 import platformer.model.levels.Level;
 import platformer.model.levels.LevelManager;
-import platformer.model.levels.metadata.LevelMetadata;
+import platformer.model.levels.info.RoomData;
 import platformer.model.levels.metadata.MinimapIconMetadata;
+import platformer.model.levels.metadata.RoomNodeMetadata;
 import platformer.model.levels.metadata.WorldMapMetadata;
 import platformer.model.minimap.astar.AStarPathfinding;
 import platformer.model.quests.Quest;
@@ -16,25 +17,24 @@ import platformer.utils.ImageUtils;
 
 import java.awt.*;
 import java.awt.geom.Point2D;
-import java.awt.image.*;
+import java.awt.image.BufferedImage;
 import java.util.*;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.stream.IntStream;
 
 import static platformer.constants.AnimConstants.MINIMAP_FLASH_ANIM_SPEED;
 import static platformer.constants.AnimConstants.MINIMAP_ICON_SIZE;
 import static platformer.constants.Constants.*;
-import static platformer.constants.FilePaths.*;
+import static platformer.constants.FilePaths.MINIMAP;
+import static platformer.constants.FilePaths.MINIMAP_ICONS;
 
 /**
- * MinimapManager handles minimap operations such as finding player spawn, level positions and updating player position.
+ * MinimapManager handles minimap operations such as finding player spawn, level positions, fog of war, hidden-room masking, and pathfinding.
  */
 public class MinimapManager {
 
+    public record QuestMinimapMarker(Point position, String questName, String objectiveDescription) { }
+
     private GameContext context;
-    private int[][] minimapGray;
 
     private BufferedImage minimapImage;
     private BufferedImage[] minimapIcons;
@@ -55,10 +55,14 @@ public class MinimapManager {
     private MinimapIcon hoveredIcon = null;
     private MinimapIcon pinnedIcon = null;
 
+    private final AStarPathfinding pathfinding = new AStarPathfinding();
+
     private boolean fogDirty = true;
+    private int dirtyMinX = Integer.MAX_VALUE, dirtyMinY = Integer.MAX_VALUE;
+    private int dirtyMaxX = -1, dirtyMaxY = -1;
     private float[][] explorationMap;
     private BufferedImage fogImage;
-    private ConvolveOp convolution;
+    private Set<String> lastLockedRoomIds = Collections.emptySet();
 
     public MinimapManager() {
         init();
@@ -66,27 +70,29 @@ public class MinimapManager {
 
     public void wire(GameContext context) {
         this.context = context;
+        markFullFogDirty();
     }
 
     private void init() {
         this.minimapImage = ImageUtils.importImage(MINIMAP, -1, -1);
         this.explorationMap = new float[minimapImage.getWidth()][minimapImage.getHeight()];
         this.fogImage = new BufferedImage(minimapImage.getWidth(), minimapImage.getHeight(), BufferedImage.TYPE_INT_ARGB);
-        initializeBlurFilter();
         this.minimap = new BufferedImage(minimapImage.getWidth(), minimapImage.getHeight(), BufferedImage.TYPE_INT_ARGB);
         this.levelPositions = new LinkedHashMap<>();
         loadMinimapIcons();
-        this.minimapGray = ImageUtils.toGrayscale(minimapImage);
         colorizeMinimap();
         updateMinimap();
         this.visualMinimap = buildSmoothVisualMinimap(minimapImage);
+        markFullFogDirty();
+        updateFogImage();
     }
 
-    private void initializeBlurFilter() {
-        float[] kernel = new float[BLUR_KERNEL_SIZE * BLUR_KERNEL_SIZE];
-        Arrays.fill(kernel, 1.0f / (BLUR_KERNEL_SIZE * BLUR_KERNEL_SIZE));
-        Kernel blurKernel = new Kernel(BLUR_KERNEL_SIZE, BLUR_KERNEL_SIZE, kernel);
-        this.convolution = new ConvolveOp(blurKernel, ConvolveOp.EDGE_NO_OP, null);
+    private void markFullFogDirty() {
+        this.dirtyMinX = 0;
+        this.dirtyMinY = 0;
+        this.dirtyMaxX = minimapImage.getWidth() - 1;
+        this.dirtyMaxY = minimapImage.getHeight() - 1;
+        this.fogDirty = true;
     }
 
     private void loadMinimapIcons() {
@@ -104,23 +110,8 @@ public class MinimapManager {
 
         // Lookup coordinates in world_map.json
         Point configuredPos = context.getLevelManager().getConfiguredMinimapPosition(levelId);
-        if (configuredPos != null) {
-            levelPositions.put(levelId, configuredPos);
-            return configuredPos;
-        }
-
-        // Fallback to SAD image matching
-        BufferedImage levelImage = ImageUtils.importImage(LEVEL_SPRITES.replace("$", levelId), -1, -1);
-        if (levelImage == null) {
-            levelPositions.put(levelId, null);
-            return null;
-        }
-
-        int width = levelImage.getWidth() / 3;
-        BufferedImage img = levelImage.getSubimage(0, 0, width, levelImage.getHeight());
-        Point position = findImageOnMinimap(img);
-        levelPositions.put(levelId, position);
-        return position;
+        levelPositions.put(levelId, configuredPos);
+        return configuredPos;
     }
 
     private void colorizeMinimap() {
@@ -192,70 +183,7 @@ public class MinimapManager {
     }
 
     /**
-     * Finds the position of a level image on the minimap using the Sum of Absolute Differences (SAD) technique.
-     * <p>
-     * Time complexity: O(W_minimap × H_minimap × W_level × H_level).
-     * <p>
-     * @param levelImage The smaller image (level) to locate on the larger image (minimap).
-     * @return The top-left position of the level image on the minimap if found.
-     */
-    public Point findImageOnMinimap(BufferedImage levelImage) {
-        int levelWidth = levelImage.getWidth(), levelHeight = levelImage.getHeight();
-        int minimapHeight = minimapGray.length, minimapWidth = minimapGray[0].length;
-
-        int[][] levelGray = ImageUtils.toGrayscale(levelImage);
-
-        // Thread-safe SAD Tracking
-        AtomicInteger minSAD = new AtomicInteger(Integer.MAX_VALUE);
-        AtomicReference<Point> bestMatch = new AtomicReference<>(null);
-
-        // Parallelized Sliding Window
-        IntStream.range(0, minimapHeight - levelHeight + 1).parallel().forEach(y -> {
-            for (int x = 0; x <= minimapWidth - levelWidth; x++) {
-                // Computing SAD for the current window
-                int sad = computeSAD(minimapGray, levelGray, x, y, levelWidth, levelHeight, minSAD.get());
-                if (sad < minSAD.get()) {
-                    minSAD.set(sad);
-                    bestMatch.set(new Point(x, y));
-                }
-            }
-        });
-
-        return bestMatch.get();
-    }
-
-    /**
-     * Computes the Sum of Absolute Differences (SAD) for a specific window in the minimap.
-     * SAD is a pixel-by-pixel comparison metric (measures the difference between two images by summing the absolute differences of their pixel values).
-     *
-     * @param minimapGray Grayscale representation of the minimap image.
-     * @param levelGray Grayscale representation of the level image.
-     * @param startX Top-left X coordinate of the current window in the minimap.
-     * @param startY Top-left Y coordinate of the current window in the minimap.
-     * @param levelWidth Width of the level image.
-     * @param levelHeight Height of the level image.
-     * @param currentMinSAD Current minimum SAD (for early stopping).
-     * @return The SAD value for the current window.
-     */
-    private int computeSAD(int[][] minimapGray, int[][] levelGray, int startX, int startY, int levelWidth, int levelHeight, int currentMinSAD) {
-        int sad = 0;
-        for (int j = 0; j < levelHeight; j++) {
-            for (int i = 0; i < levelWidth; i++) {
-                int minimapPixel = minimapGray[startY + j][startX + i];
-                int levelPixel = levelGray[j][i];
-                // Computing the absolute difference
-                int dx = Math.abs(minimapPixel - levelPixel);
-                sad += dx;
-
-                // Early stopping
-                if (sad > currentMinSAD) return Integer.MAX_VALUE;
-            }
-        }
-        return sad;
-    }
-
-    /**
-     * Updates the flashing effect for the player's position.
+     * Updates the flashing effect for the player's position and refreshes fog if any hidden room flag changed.
      */
     public void update() {
         flashTick++;
@@ -263,15 +191,71 @@ public class MinimapManager {
             flashTick = 0;
             flashVisible = !flashVisible;
         }
+        syncLockedRoomState();
         updateFogImage();
     }
 
+    private void syncLockedRoomState() {
+        Set<String> currentLocked = getLockedRoomIds();
+        if (!currentLocked.equals(lastLockedRoomIds)) {
+            lastLockedRoomIds = currentLocked;
+            markFullFogDirty();
+        }
+    }
+
+    private boolean isRoomLocked(String levelId) {
+        if (context == null || context.getLevelManager() == null || context.getWorldMemoryManager() == null) return false;
+        WorldMapMetadata worldMap = context.getLevelManager().getWorldMap();
+        if (worldMap == null || worldMap.getRooms() == null) return false;
+
+        RoomNodeMetadata node = worldMap.getRooms().get(levelId);
+        if (node == null || node.getRequiredFlag() == null || node.getRequiredFlag().isBlank()) return false;
+        return !context.getWorldMemoryManager().hasFlag(node.getRequiredFlag().trim());
+    }
+
+    private Set<String> getLockedRoomIds() {
+        if (context == null || context.getLevelManager() == null || context.getWorldMemoryManager() == null) {
+            return Collections.emptySet();
+        }
+        WorldMapMetadata worldMap = context.getLevelManager().getWorldMap();
+        if (worldMap == null || worldMap.getRooms() == null) return Collections.emptySet();
+
+        Set<String> locked = new HashSet<>();
+        for (Map.Entry<String, RoomNodeMetadata> entry : worldMap.getRooms().entrySet()) {
+            RoomNodeMetadata node = entry.getValue();
+            if (node.getRequiredFlag() != null && !node.getRequiredFlag().isBlank()) {
+                if (!context.getWorldMemoryManager().hasFlag(node.getRequiredFlag().trim())) {
+                    locked.add(entry.getKey());
+                }
+            }
+        }
+        return locked;
+    }
+
+    private List<Rectangle> getLockedRoomRects() {
+        Set<String> lockedIds = getLockedRoomIds();
+        if (lockedIds.isEmpty()) return Collections.emptyList();
+
+        List<Rectangle> rects = new ArrayList<>(lockedIds.size());
+        for (String levelId : lockedIds) {
+            Point pos = getOrFindLevelPosition(levelId);
+            if (pos == null) continue;
+            RoomData rData = context.getLevelManager().getRoomData(levelId);
+            if (rData == null) continue;
+            rects.add(new Rectangle(pos.x, pos.y, rData.getWidth(), rData.getHeight()));
+        }
+        return rects;
+    }
+
+    private boolean isInsideAnyRect(int x, int y, List<Rectangle> rects) {
+        for (Rectangle r : rects) {
+            if (r.contains(x, y)) return true;
+        }
+        return false;
+    }
+
     /**
-     * Updates the player's position on the minimap based on their world coordinates.
-     * This ensures the player's icon is accurately placed on the minimap, reflecting their position within the level.
-     *
-     * @param playerWorldX The player's X coordinate in world pixels.
-     * @param playerWorldY The player's Y coordinate in world pixels.
+     * Updates the player's position on the minimap and reveals fog strictly within the current room's bounds.
      */
     public void updatePlayerPosition(double playerWorldX, double playerWorldY) {
         LevelManager levelManager = context.getLevelManager();
@@ -295,20 +279,29 @@ public class MinimapManager {
         if (playerLocation == null) playerLocation = new Point2D.Double(playerMapX, playerMapY);
         else playerLocation.setLocation(playerMapX, playerMapY);
 
-        revealMapArea((int) playerLocation.x, (int) playerLocation.y);
+        int roomMinX = Math.max(0, levelPosOnMinimap.x);
+        int roomMaxX = Math.min(explorationMap.length - 1, levelPosOnMinimap.x + levelWidthOnMinimap - 1);
+        int roomMinY = Math.max(0, levelPosOnMinimap.y);
+        int roomMaxY = Math.min(explorationMap[0].length - 1, levelPosOnMinimap.y + levelHeightOnMinimap - 1);
+
+        revealMapArea((int) playerLocation.x, (int) playerLocation.y, roomMinX, roomMaxX, roomMinY, roomMaxY);
         updatePinnedLocation();
     }
 
-    private void revealMapArea(int centerX, int centerY) {
-        int startX = Math.max(0, centerX - MAP_FOG_RADIUS);
-        int endX = Math.min(explorationMap.length - 1, centerX + MAP_FOG_RADIUS);
-        int startY = Math.max(0, centerY - MAP_FOG_RADIUS);
-        int endY = Math.min(explorationMap[0].length - 1, centerY + MAP_FOG_RADIUS);
+    private void revealMapArea(int centerX, int centerY, int roomMinX, int roomMaxX, int roomMinY, int roomMaxY) {
+        int startX = Math.max(roomMinX, centerX - MAP_FOG_RADIUS);
+        int endX = Math.min(roomMaxX, centerX + MAP_FOG_RADIUS);
+        int startY = Math.max(roomMinY, centerY - MAP_FOG_RADIUS);
+        int endY = Math.min(roomMaxY, centerY + MAP_FOG_RADIUS);
 
         for (int x = startX; x <= endX; x++) {
             for (int y = startY; y <= endY; y++) {
                 if (explorationMap[x][y] < 1.0f && Point2D.distance(centerX, centerY, x, y) <= MAP_FOG_RADIUS) {
                     explorationMap[x][y] = 1.0f;
+                    if (x < dirtyMinX) dirtyMinX = x;
+                    if (x > dirtyMaxX) dirtyMaxX = x;
+                    if (y < dirtyMinY) dirtyMinY = y;
+                    if (y > dirtyMaxY) dirtyMaxY = y;
                     fogDirty = true;
                 }
             }
@@ -318,7 +311,7 @@ public class MinimapManager {
     private void updatePinnedLocation() {
         if (pinnedLocation == null) return;
         Point playerIntLocation = getPlayerIntegerLocation();
-        if (playerIntLocation != null && playerIntLocation.equals(pinnedLocation)) {
+        if (playerIntLocation != null && playerIntLocation.distance(pinnedLocation) <= 2.0) {
             unpin();
             return;
         }
@@ -336,61 +329,67 @@ public class MinimapManager {
     }
 
     /**
-     * Updates the fog overlay on the minimap by applying a blur effect to simulate a smooth transition between explored and unexplored areas.
-     * <ul>
-     *   <li>Generates a hard fog image based on the exploration map, where unexplored areas are opaque.</li>
-     *   <li>Applies edge replication to handle boundary conditions for the blur operation.</li>
-     *   <li>Uses a convolution filter to blur the fog image.</li>
-     *   <li>Combines the blurred fog with a predefined fog color and updates the fog image.</li>
-     * </ul>
+     * Performs a fast separable 2-pass box blur strictly over the newly revealed dirty region, keeping locked hidden rooms completely opaque even along shared walls.
      */
     public void updateFogImage() {
-        if (!fogDirty) return;
+        if (!fogDirty || dirtyMaxX < dirtyMinX || dirtyMaxY < dirtyMinY) return;
         fogDirty = false;
+
         int width = minimapImage.getWidth();
         int height = minimapImage.getHeight();
-        int padding = BLUR_KERNEL_SIZE;
+        int r = Math.max(1, BLUR_KERNEL_SIZE / 2);
 
-        BufferedImage hardFog = new BufferedImage(width + 2 * padding, height + 2 * padding, BufferedImage.TYPE_BYTE_GRAY);
-        WritableRaster raster = hardFog.getRaster();
+        int rx0 = Math.max(0, dirtyMinX - r);
+        int ry0 = Math.max(0, dirtyMinY - r);
+        int rx1 = Math.min(width - 1, dirtyMaxX + r);
+        int ry1 = Math.min(height - 1, dirtyMaxY + r);
 
-        for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) {
-                int value = explorationMap[x][y] < 1.0f ? 255 : 0;
-                raster.setSample(x + padding, y + padding, 0, value);
+        int roiW = rx1 - rx0 + 1;
+        int hy0 = Math.max(0, ry0 - r);
+        int hy1 = Math.min(height - 1, ry1 + r);
+        int hRows = hy1 - hy0 + 1;
+
+        float[] horiz = new float[roiW * hRows];
+        float invWindow = 1.0f / (2 * r + 1);
+        List<Rectangle> lockedRects = getLockedRoomRects();
+
+        // Pass 1: Horizontal box blur with edge clamping
+        for (int y = hy0; y <= hy1; y++) {
+            int rowBase = (y - hy0) * roiW;
+            for (int x = rx0; x <= rx1; x++) {
+                float sum = 0f;
+                for (int dx = -r; dx <= r; dx++) {
+                    int sx = Math.max(0, Math.min(width - 1, x + dx));
+                    boolean concealed = (explorationMap[sx][y] < 1.0f) || isInsideAnyRect(sx, y, lockedRects);
+                    sum += concealed ? 255f : 0f;
+                }
+                horiz[rowBase + (x - rx0)] = sum * invWindow;
             }
         }
 
-        // Edge Replication
-        for (int x = 0; x < width; x++) {
-            int topPixel = raster.getSample(x + padding, padding, 0);
-            int bottomPixel = raster.getSample(x + padding, height + padding - 1, 0);
-            for (int p = 0; p < padding; p++) {
-                raster.setSample(x + padding, p, 0, topPixel);
-                raster.setSample(x + padding, height + padding + p, 0, bottomPixel);
-            }
-        }
-        for (int y = 0; y < height + 2 * padding; y++) {
-            int leftPixel = raster.getSample(padding, y, 0);
-            int rightPixel = raster.getSample(width + padding - 1, y, 0);
-            for (int p = 0; p < padding; p++) {
-                raster.setSample(p, y, 0, leftPixel);
-                raster.setSample(width + padding + p, y, 0, rightPixel);
-            }
-        }
-
-        BufferedImage blurredPaddedFog = convolution.filter(hardFog, null);
-        BufferedImage blurredFog = blurredPaddedFog.getSubimage(padding, padding, width, height);
-
+        // Pass 2: Vertical box blur writing directly into fogImage
         int fogRgb = MAP_FOG_COLOR.getRGB() & 0x00FFFFFF;
-        Raster blurredRaster = blurredFog.getRaster();
-        for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) {
-                int alpha = blurredRaster.getSample(x, y, 0);
-                int finalColor = (alpha << 24) | fogRgb;
-                fogImage.setRGB(x, y, finalColor);
+        for (int y = ry0; y <= ry1; y++) {
+            for (int x = rx0; x <= rx1; x++) {
+                if (isInsideAnyRect(x, y, lockedRects)) {
+                    fogImage.setRGB(x, y, (255 << 24) | fogRgb);
+                    continue;
+                }
+                float sum = 0f;
+                int col = x - rx0;
+                for (int dy = -r; dy <= r; dy++) {
+                    int sy = Math.max(hy0, Math.min(hy1, y + dy));
+                    sum += horiz[(sy - hy0) * roiW + col];
+                }
+                int alpha = Math.max(0, Math.min(255, Math.round(sum * invWindow)));
+                fogImage.setRGB(x, y, (alpha << 24) | fogRgb);
             }
         }
+
+        dirtyMinX = Integer.MAX_VALUE;
+        dirtyMinY = Integer.MAX_VALUE;
+        dirtyMaxX = -1;
+        dirtyMaxY = -1;
     }
 
     public void loadExplorationData(String base64) {
@@ -398,7 +397,11 @@ public class MinimapManager {
         int width = minimapImage.getWidth();
         int height = minimapImage.getHeight();
         this.explorationMap = new float[width][height];
-        if (base64 == null || base64.isEmpty()) return;
+        if (base64 == null || base64.isEmpty()) {
+            markFullFogDirty();
+            updateFogImage();
+            return;
+        }
         try {
             int savedW = width;
             String payload = base64;
@@ -420,12 +423,13 @@ public class MinimapManager {
                     this.explorationMap[x][y] = (data[i] & 0xFF) / 255.0f;
                 }
             }
-            fogDirty = true;
-            updateFogImage();
         } catch (Exception e) {
             this.explorationMap = new float[width][height];
             Logger.getInstance().notify("Could not load minimap exploration data. Resetting fog.", Message.WARNING);
         }
+        lastLockedRoomIds = getLockedRoomIds();
+        markFullFogDirty();
+        updateFogImage();
     }
 
     public String getExplorationDataForSave() {
@@ -441,11 +445,11 @@ public class MinimapManager {
     }
 
     /**
-     * Computes the global minimap coordinates for all active quest objectives that specify a target levelId.
+     * Returns quest markers (with quest name and objective text) for all active quests whose current objective has a valid overworld room coordinate.
      */
-    public List<Point> getActiveQuestMinimapTargets() {
-        List<Point> targets = new ArrayList<>();
-        if (context == null || context.getQuestManager() == null) return targets;
+    public List<QuestMinimapMarker> getActiveQuestMarkers() {
+        List<QuestMinimapMarker> markers = new ArrayList<>();
+        if (context == null || context.getQuestManager() == null) return markers;
 
         for (QuestSlot slot : context.getQuestManager().getSlots()) {
             Quest quest = slot.getQuest();
@@ -453,21 +457,33 @@ public class MinimapManager {
             int idx = quest.getActiveObjectiveIndex();
             if (idx >= 0 && idx < quest.getObjectives().size()) {
                 QuestObjective obj = quest.getObjectives().get(idx);
-                if (obj.getLevelId() != null) {
-                    Point roomPos = getOrFindLevelPosition(obj.getLevelId());
-                    if (roomPos != null) {
-                        int tx = obj.getTargetX() != null ? obj.getTargetX() : 20;
-                        int ty = obj.getTargetY() != null ? obj.getTargetY() : 15;
-                        targets.add(new Point(roomPos.x + tx, roomPos.y + ty));
-                    }
+                String targetRoomId = (obj.getMapLevelId() != null && !obj.getMapLevelId().isBlank()) ? obj.getMapLevelId() : obj.getLevelId();
+                if (targetRoomId == null || targetRoomId.isBlank()) continue;
+                Point roomPos = context.getLevelManager().getConfiguredMinimapPosition(targetRoomId);
+                if (roomPos != null) {
+                    RoomData rData = context.getLevelManager().getRoomData(targetRoomId);
+                    int defaultX = (rData != null) ? rData.getWidth() / 2 : 20;
+                    int defaultY = (rData != null) ? rData.getHeight() / 2 : 12;
+                    int tx = obj.getTargetX() != null ? obj.getTargetX() : defaultX;
+                    int ty = obj.getTargetY() != null ? obj.getTargetY() : defaultY;
+                    markers.add(new QuestMinimapMarker(new Point(roomPos.x + tx, roomPos.y + ty), quest.getName(), obj.getDescription()));
                 }
             }
         }
-        return targets;
+        return markers;
+    }
+
+    public List<Point> getActiveQuestMinimapTargets() {
+        List<Point> points = new ArrayList<>();
+        for (QuestMinimapMarker m : getActiveQuestMarkers()) {
+            points.add(m.position());
+        }
+        return points;
     }
 
     public void changeLevel() {
         this.playerLocation = null;
+        syncLockedRoomState();
     }
 
     // Path
@@ -476,13 +492,13 @@ public class MinimapManager {
             if (icon.equals(pinnedIcon)) unpin();
             else {
                 pinnedIcon = icon;
-                pinnedLocation = icon.position();
+                pinnedLocation = location;
                 findPath();
                 Logger.getInstance().notify("Minimap icon pinned: " + icon.type(), Message.NOTIFICATION);
             }
         }
         else {
-            if (location.equals(pinnedLocation)) unpin();
+            if (pinnedLocation != null && location.distance(pinnedLocation) <= 2.0) unpin();
             else {
                 pinnedIcon = null;
                 pinnedLocation = location;
@@ -506,37 +522,38 @@ public class MinimapManager {
             pathPoints.clear();
             return;
         }
-        AStarPathfinding pathfinding = new AStarPathfinding();
         pathPoints = pathfinding.findPath(minimapImage, playerIntLocation, pinnedLocation);
     }
 
     public boolean isExplored(Point point) {
+        List<Rectangle> lockedRects = getLockedRoomRects();
+        if (isInsideAnyRect(point.x, point.y, lockedRects)) return false;
         for (int dx = -2; dx <= 2; dx++) {
             for (int dy = -2; dy <= 2; dy++) {
                 int nx = point.x + dx;
                 int ny = point.y + dy;
                 if (nx >= 0 && nx < explorationMap.length && ny >= 0 && ny < explorationMap[0].length) {
-                    if (explorationMap[nx][ny] >= 0.5f) return true;
+                    if (explorationMap[nx][ny] >= 0.5f && !isInsideAnyRect(nx, ny, lockedRects)) return true;
                 }
             }
         }
         return false;
     }
 
-    // Hide
     /**
-     * Determines whether a minimap icon should currently be displayed based on live world, boss, and follower state.
+     * Determines whether a minimap icon should currently be displayed based on live world, locked-room, boss, and follower state.
      */
     public boolean isIconVisible(MinimapIcon icon) {
         if (!isExplored(icon.position())) return false;
         if (context == null) return true;
         String roomId = iconRoomCache.computeIfAbsent(icon.position(), this::findOwningRoomId);
         if (roomId == null) return true;
+        if (isRoomLocked(roomId)) return false;
 
-        LevelMetadata meta = context.getLevelManager().getLevelMetadata(roomId);
-        if (meta == null || meta.getMinimapIcons() == null) return true;
-        boolean bossFightActive = context.getGameState() != null && context.getGameState().getBossInterface() != null && context.getGameState().getBossInterface().isActive() && roomId.equals(context.getLevelManager().getCurrentLevelId());
-        for (MinimapIconMetadata rule : meta.getMinimapIcons()) {
+        RoomData roomData = context.getLevelManager().getRoomData(roomId);
+        if (roomData == null || roomData.getMinimapIcons() == null) return true;
+        boolean bossFightActive = context.getEnemyManager() != null && context.getEnemyManager().isBossFightActive() && roomId.equals(context.getLevelManager().getCurrentLevelId());
+        for (MinimapIconMetadata rule : roomData.getMinimapIcons()) {
             if (rule.getType() == icon.type()) {
                 if (!rule.isConditionMet(context.getWorldMemoryManager(), context.getQuestManager(), bossFightActive)) {
                     return false;
@@ -556,8 +573,9 @@ public class MinimapManager {
             String levelId = entry.getKey();
             Point roomPos = getOrFindLevelPosition(levelId);
             if (roomPos == null) continue;
-            Level lvl = context.getLevelManager().getLevel(levelId);
-            int w = (lvl != null) ? lvl.getLevelTilesWidth() : 45, h = (lvl != null) ? lvl.getLevelTilesHeight() : 30;
+            RoomData rData = context.getLevelManager().getRoomData(levelId);
+            int w = (rData != null) ? rData.getWidth() : 45;
+            int h = (rData != null) ? rData.getHeight() : 30;
             if (iconPos.x >= roomPos.x && iconPos.x < roomPos.x + w && iconPos.y >= roomPos.y && iconPos.y < roomPos.y + h) {
                 int cx = roomPos.x + w / 2;
                 int cy = roomPos.y + h / 2;
@@ -591,7 +609,7 @@ public class MinimapManager {
 
     private Point getPlayerIntegerLocation() {
         if (playerLocation == null) return null;
-        return new Point((int)Math.round(playerLocation.x), (int)Math.round(playerLocation.y));
+        return new Point((int) Math.round(playerLocation.x), (int) Math.round(playerLocation.y));
     }
 
     public Point getPinnedLocation() {

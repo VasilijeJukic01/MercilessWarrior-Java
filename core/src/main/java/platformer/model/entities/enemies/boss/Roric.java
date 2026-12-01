@@ -4,8 +4,10 @@ import platformer.animation.Anim;
 import platformer.animation.SpriteManager;
 import platformer.audio.Audio;
 import platformer.audio.types.Song;
+import platformer.core.GameContext;
 import platformer.debug.DebugSettings;
 import platformer.event.EventBus;
+import platformer.event.events.roric.RoricBarrageRequestedEvent;
 import platformer.event.events.roric.RoricEffectEvent;
 import platformer.event.events.roric.RoricPhaseChangeEvent;
 import platformer.model.entities.Cooldown;
@@ -15,9 +17,12 @@ import platformer.model.entities.enemies.Enemy;
 import platformer.model.entities.enemies.EnemyManager;
 import platformer.model.entities.enemies.EnemyType;
 import platformer.model.entities.enemies.boss.roric.RoricAttackHandler;
+import platformer.model.entities.enemies.boss.roric.RoricAudioHandler;
 import platformer.model.entities.enemies.boss.roric.RoricPhaseManager;
 import platformer.model.entities.enemies.boss.roric.RoricState;
+import platformer.model.entities.enemies.renderer.AfterimageTrail;
 import platformer.model.entities.player.Player;
+import platformer.model.entities.player.PlayerAction;
 import platformer.model.gameObjects.ObjectManager;
 import platformer.model.spells.SpellManager;
 import platformer.ui.overlays.hud.BossInterface;
@@ -44,15 +49,24 @@ public class Roric extends Enemy {
 
     private final RoricAttackHandler attackHandler;
     private final RoricPhaseManager phaseManager;
+    private final RoricAudioHandler audioHandler;
+    private final AfterimageTrail afterimageTrail = new AfterimageTrail(4, 3);
+
     private RoricState state = RoricState.IDLE;
     private boolean start = false;
+    private boolean inCombatSequence = false;
     private boolean isVisible = true;
+
+    // Phase 3
+    private boolean sniperTelegraphActive = false;
+    private double sniperAimAngle = 0.0;
+    private float sniperTelegraphProgress = 0.0f;
 
     // Physics
     private static final double COLLISION_FALL_SPEED = 0.6 * SCALE;
     protected double xSpeed = 0;
 
-    // Current state
+    // Current context references
     private ObjectManager objectManager;
     private SpellManager spellManager;
     private Player currentPlayerTarget;
@@ -62,11 +76,12 @@ public class Roric extends Enemy {
     private final int attackBoxOffsetX = (int) (40 * SCALE);
 
     public Roric(int xPos, int yPos) {
-        super(xPos, yPos, RORIC_WIDTH, RORIC_HEIGHT, EnemyType.RORIC, 16);
+        super(xPos, yPos, EnemyType.RORIC);
         super.setDirection(Direction.LEFT);
         super.inAir = true;
         initHitBox();
         initAttackBox();
+        this.audioHandler = new RoricAudioHandler();
         this.phaseManager = new RoricPhaseManager(this);
         this.attackHandler = new RoricAttackHandler(this, phaseManager);
         super.cooldown = new double[1];
@@ -83,8 +98,8 @@ public class Roric extends Enemy {
     }
 
     @Override
-    public void update(int[][] levelData, Player player, Entity follower) {
-        // Not used
+    public void update(int[][] levelData, GameContext context) {
+        update(levelData, context.getPlayer(), context.getSpellManager(), context.getEnemyManager(), context.getObjectManager(), context.getGameState().getBossInterface());
     }
 
     /**
@@ -115,7 +130,7 @@ public class Roric extends Enemy {
             attackHandler.startOpeningAttack(player);
         }
         phaseManager.update();
-        // Delegate to handler (for specials)
+
         if (state == RoricState.SKYFALL_BARRAGE || state == RoricState.CELESTIAL_RAIN) {
             attackHandler.update(levelData, player, spellManager, enemyManager);
             return;
@@ -184,7 +199,8 @@ public class Roric extends Enemy {
                 airSpeed = 0;
                 xSpeed = 0;
                 boolean actionQueuedAndHandled = attackHandler.onLanding();
-                if (!actionQueuedAndHandled) {
+                boolean wasAerialState = (state == RoricState.JUMPING || state == RoricState.AERIAL_ATTACK || state == RoricState.REPOSITIONING);
+                if (!actionQueuedAndHandled && wasAerialState) {
                     setState(RoricState.IDLE);
                     setEnemyAction(Anim.IDLE);
                     setAttackCooldown(RORIC_IDLE_COOLDOWN * phaseManager.getCooldownModifier());
@@ -203,6 +219,7 @@ public class Roric extends Enemy {
     @Override
     protected void updateAnimation() {
         coolDownTickUpdate();
+        if (sniperTelegraphActive) return;
         animTick++;
         double effectiveAnimSpeed = animSpeed * phaseManager.getAnimationSpeedModifier();
         if (animTick >= effectiveAnimSpeed) {
@@ -233,7 +250,9 @@ public class Roric extends Enemy {
             if (getDirection() == Direction.RIGHT) {
                 attackBox.x = hitBox.x + hitBox.width;
             }
-            else attackBox.x = hitBox.x - RORIC_AB_WID_REDUCE;
+            else {
+                attackBox.x = hitBox.x - RORIC_AB_WID_REDUCE;
+            }
         }
         else {
             attackBox.width = RORIC_AB_WID;
@@ -268,6 +287,7 @@ public class Roric extends Enemy {
         int spaceToRight = levelData.length - currentTileX;
         this.xSpeed = (spaceToRight > currentTileX) ? physics.jumpOffsetX() : -physics.jumpOffsetX();
         setDirection(xSpeed > 0 ? Direction.RIGHT : Direction.LEFT);
+        audioHandler.playBattleCry();
         EventBus.getInstance().publish(new RoricEffectEvent(this, RoricEffectEvent.RoricEffectType.JUMP));
     }
 
@@ -281,6 +301,43 @@ public class Roric extends Enemy {
         else setDirection(Direction.RIGHT);
         setEnemyAction(Anim.SPELL_2);
         attackCheck = false;
+    }
+
+    @Override
+    public boolean isParryWindup() {
+        if (!alive || !isVisible || attackCheck) return false;
+        return entityState == Anim.ATTACK_1 && animIndex >= 2 && animIndex <= 5;
+    }
+
+    /**
+     * Checks whether the player parried Roric's melee strike and publishes {@link RoricBarrageRequestedEvent} if so.
+     */
+    public boolean tryParryIntoBarrage(Player player) {
+        if (player == null || attackCheck) return false;
+        double dist = Math.abs(player.getHitBox().getCenterX() - hitBox.getCenterX());
+        double dy = Math.abs(player.getHitBox().getCenterY() - hitBox.getCenterY());
+        boolean playerBlocking = player.checkAction(PlayerAction.BLOCK) || player.checkAction(PlayerAction.CAN_BLOCK);
+        if (playerBlocking && dist <= 3.8 * TILES_SIZE && dy <= TILES_SIZE * 2.0) {
+            player.setFacingDirection(hitBox.getCenterX() >= player.getHitBox().getCenterX() ? 1 : -1);
+            player.addAction(PlayerAction.CAN_BLOCK);
+            Audio.getInstance().getAudioPlayer().playBlockSound("Player");
+            attackCheck = true;
+            EventBus.getInstance().publish(new RoricBarrageRequestedEvent(this));
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public void checkEntityHit(Rectangle2D.Double attackBox, Entity target) {
+        if (entityState == Anim.ATTACK_1 && target instanceof Player player && attackBox.intersects(player.getHitBox())) {
+            if (checkPlayerParry(player)) {
+                attackCheck = true;
+                EventBus.getInstance().publish(new RoricBarrageRequestedEvent(this));
+                return;
+            }
+        }
+        super.checkEntityHit(attackBox, target);
     }
 
     @Override
@@ -304,6 +361,9 @@ public class Roric extends Enemy {
         this.state = RoricState.IDLE;
         this.attackHandler.reset();
         this.phaseManager.reset();
+        this.afterimageTrail.clear();
+        this.sniperTelegraphActive = false;
+        this.inCombatSequence = false;
         this.start = false;
         this.inAir = false;
         this.airSpeed = 0;
@@ -322,6 +382,16 @@ public class Roric extends Enemy {
 
     // Getters & Setters
     @Override
+    public boolean isBossFightActive() {
+        return alive && start;
+    }
+
+    @Override
+    public boolean isDamageable() {
+        return false;
+    }
+
+    @Override
     public boolean isVisible() {
         return isVisible;
     }
@@ -336,6 +406,36 @@ public class Roric extends Enemy {
 
     public RoricPhaseManager getPhaseManager() {
         return phaseManager;
+    }
+
+    public RoricAudioHandler getAudioHandler() {
+        return audioHandler;
+    }
+
+    public AfterimageTrail getAfterimageTrail() {
+        return afterimageTrail;
+    }
+
+    public void setSniperTelegraph(boolean active, double aimAngle, float progress) {
+        this.sniperTelegraphActive = active;
+        this.sniperAimAngle = aimAngle;
+        this.sniperTelegraphProgress = progress;
+    }
+
+    public boolean isInCombatSequence() {
+        return inCombatSequence;
+    }
+
+    public boolean isSniperTelegraphActive() {
+        return sniperTelegraphActive;
+    }
+
+    public double getSniperAimAngle() {
+        return sniperAimAngle;
+    }
+
+    public float getSniperTelegraphProgress() {
+        return sniperTelegraphProgress;
     }
 
     public void setState(RoricState state) {
@@ -382,7 +482,6 @@ public class Roric extends Enemy {
         super.alive = alive;
     }
 
-    // Dependency Injection
     public Player getCurrentPlayerTarget() {
         return currentPlayerTarget;
     }
@@ -397,6 +496,10 @@ public class Roric extends Enemy {
 
     public void setAttackCooldown(double value) {
         cooldown[Cooldown.ATTACK.ordinal()] = value;
+    }
+
+    public void setInCombatSequence(boolean inCombatSequence) {
+        this.inCombatSequence = inCombatSequence;
     }
 
     /**
@@ -424,17 +527,18 @@ public class Roric extends Enemy {
             2.4 * SCALE
     );
     private static final PhysicsProfile FINALE_PHYSICS = new PhysicsProfile(
-            0.016 * SCALE,
-            0.025 * SCALE,
-            -3.0 * SCALE,
-            1.5 * SCALE
+            0.065 * SCALE,
+            0.095 * SCALE,
+            -5.6 * SCALE,
+            3.4 * SCALE
     );
 
     private PhysicsProfile getCurrentPhysics() {
         if (phaseManager.getCurrentPhase() == RoricPhaseManager.RoricPhase.FINALE) {
             return FINALE_PHYSICS;
         }
-        else return NORMAL_PHYSICS;
+        else {
+            return NORMAL_PHYSICS;
+        }
     }
-
 }

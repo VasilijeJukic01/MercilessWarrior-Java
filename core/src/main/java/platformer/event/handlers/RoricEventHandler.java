@@ -5,6 +5,7 @@ import platformer.audio.Audio;
 import platformer.audio.types.Sound;
 import platformer.core.GameContext;
 import platformer.event.EventBus;
+import platformer.event.EventHandler;
 import platformer.event.events.BossDefeatedEvent;
 import platformer.event.events.roric.RoricCloneEvent;
 import platformer.event.events.roric.RoricEffectEvent;
@@ -14,23 +15,20 @@ import platformer.model.effects.EffectManager;
 import platformer.model.effects.ScreenEffectsManager;
 import platformer.model.effects.particles.DustType;
 import platformer.model.entities.Direction;
-import platformer.model.entities.enemies.Enemy;
 import platformer.model.entities.enemies.boss.Roric;
-import platformer.model.entities.enemies.boss.roric.RoricClone;
 import platformer.model.entities.enemies.boss.roric.RoricPhaseManager;
-import platformer.event.EventHandler;
 import platformer.model.entities.player.Player;
 import platformer.model.gameObjects.ObjType;
 import platformer.model.gameObjects.npc.Npc;
 import platformer.model.gameObjects.npc.NpcType;
 import platformer.physics.CollisionDetector;
-import platformer.state.types.GameState;
 import platformer.state.types.PlayingState;
 
 import java.awt.*;
 import java.util.Random;
 
 import static platformer.constants.Constants.SCALE;
+import static platformer.constants.Constants.scale;
 
 /**
  * Handles all event logic for the {@link Roric} boss fight, including phase transitions and time-based attacks.
@@ -43,10 +41,13 @@ import static platformer.constants.Constants.SCALE;
  *
  * @see Roric
  * @see RoricPhaseManager
- * @see GameState
  * @see EventHandler
  */
 public class RoricEventHandler implements EventHandler {
+
+    private static final Color EMERALD_FLASH = new Color(95, 255, 165);
+    private static final Color EMERALD_TELEPORT = new Color(110, 255, 190);
+    private static final long BRIDGE_AIM_LEAD_MS = 380L;
 
     private final GameContext context;
     private final ScreenEffectsManager screenEffectsManager;
@@ -58,17 +59,14 @@ public class RoricEventHandler implements EventHandler {
 
     // Bridge Phase
     private boolean isPhaseThreeActive = false;
-    private final long[] phaseThreeTimings = { 94500, 95300, 96100, 97800, 99400, 101100, 101800, 102600 };
+    private final long[] phaseThreeTimings = { 94500, 95300, 96100, 97800, 99400, 101100, 101800, 102600, 103900, 105100 };
+    private int phaseThreeAimIndex = 0;
     private int phaseThreeShotIndex = 0;
-    private long fightStartTime = 0;
 
     // Finale Phase
     private boolean isFinaleActive = false;
     private final long[] finaleFlashTimings = { 132600, 134200, 135800, 137400, 139100, 140700, 142400, 144100, 145700, 147400, 149100, 150800, 152400, 154000, 155600, 157200, 159000 };
     private int finaleFlashIndex = 0;
-
-    private boolean isPaused = false;
-    private long pauseStartTime = 0;
 
     // Victory Phase
     private SequenceState currSequence = SequenceState.INACTIVE;
@@ -77,7 +75,7 @@ public class RoricEventHandler implements EventHandler {
     private boolean dialogueOpened = false;
 
     private static final int HOLD_DURATION = 80;
-    private static final int FADE_DURATION = 350;
+    private static final int FADE_DURATION = 300;
 
     /**
      * Handles the state machine for Roric's victory cinematic.
@@ -99,26 +97,40 @@ public class RoricEventHandler implements EventHandler {
 
     public void onPhaseChange(RoricPhaseChangeEvent event) {
         Roric roric = context.getEnemyManager().getRoricInstance();
-        if (roric != null) {
-            if (this.fightStartTime == 0 && roric.getPhaseManager().getFightStartTime() != 0) {
-                this.fightStartTime = roric.getPhaseManager().getFightStartTime();
-            }
+        if (roric != null && event.newPhase() != RoricPhaseManager.RoricPhase.ASSAULT) {
             roric.getAttackHandler().interruptAndIdle();
         }
         handlePhaseChange(event.newPhase());
     }
 
     public void onRoricTeleport(RoricTeleportEvent event) {
+        double wx = event.location().getX(), wy = event.location().getY();
+        if (isPhaseThreeActive) {
+            if (event.isTeleportIn()) {
+                int sx = (int) wx - context.getCamera().getXOffset();
+                int sy = (int) wy - context.getCamera().getYOffset();
+                screenEffectsManager.triggerShockwave(sx, sy, scale(65), 14, EMERALD_TELEPORT);
+            }
+            return;
+        }
         if (event.isTeleportIn()) {
-            effectManager.spawnDustParticles(event.location().getX(), event.location().getY(), 40, DustType.RORIC_TELEPORT_IN, 0, null);
+            effectManager.spawnDustParticles(wx, wy, 28, DustType.RORIC_TELEPORT_IN, 0, null);
+            int sx = (int) wx - context.getCamera().getXOffset();
+            int sy = (int) wy - context.getCamera().getYOffset();
+            screenEffectsManager.triggerShockwave(sx, sy, scale(75), 18, EMERALD_TELEPORT);
+            screenEffectsManager.triggerShake(8, 3.8);
         }
-        else {
-            effectManager.spawnDustParticles(event.location().getX(), event.location().getY(), 50, DustType.RORIC_TELEPORT_OUT, 0, null);
-        }
+        else effectManager.spawnDustParticles(wx, wy, 32, DustType.RORIC_TELEPORT_OUT, 0, null);
     }
 
     public void onRoricClone(RoricCloneEvent event) {
-        effectManager.spawnDustParticles(event.location().getX(), event.location().getY(), 50, DustType.RORIC_SUMMON, 0, null);
+        double wx = event.location().getX(), wy = event.location().getY();
+        int sx = (int) wx - context.getCamera().getXOffset();
+        int sy = (int) wy - context.getCamera().getYOffset();
+        screenEffectsManager.triggerShockwave(sx, sy, scale(72), 16, EMERALD_FLASH);
+        if (!isPhaseThreeActive) {
+            effectManager.spawnDustParticles(wx, wy, 32, DustType.RORIC_SUMMON, 0, null);
+        }
     }
 
     public void onRoricEffect(RoricEffectEvent event) {
@@ -134,34 +146,65 @@ public class RoricEventHandler implements EventHandler {
         }
     }
 
-    /**
-     * Called every frame by the GameState. This method checks the elapsed fight time to trigger precisely scripted events.
-     * It is primarily used to fire off the rapid succession of screen flashes during Roric's 'Bridge' (Phase 3) sequence.
-     */
+    @Override
+    public void pause() {
+        Roric roric = context.getEnemyManager().getRoricInstance();
+        if (roric != null) roric.getPhaseManager().pause();
+    }
+
+    @Override
+    public void unpause() {
+        Roric roric = context.getEnemyManager().getRoricInstance();
+        if (roric != null) roric.getPhaseManager().unpause();
+    }
+
     @Override
     public void continuousUpdate() {
         if (currSequence != SequenceState.INACTIVE) {
             processVictorySequence();
             return;
         }
-        // Normal Mechanics
-        if (isPhaseThreeActive) {
-            long elapsedTime = System.currentTimeMillis() - fightStartTime;
-            if (phaseThreeShotIndex < phaseThreeTimings.length && elapsedTime >= phaseThreeTimings[phaseThreeShotIndex]) {
-                context.getLightManager().setCurrentAmbientAlpha(0);
-                phaseThreeShotIndex++;
-            }
+
+        Roric roric = context.getEnemyManager().getRoricInstance();
+        long elapsedTime = (roric != null) ? roric.getPhaseManager().getFightElapsedMs() : 0;
+
+        if (isPhaseThreeActive && roric != null) {
+            updateBridgeBeatChoreography(roric, elapsedTime);
         }
-        if (celestialAuraActive && roricInstance != null) {
-            effectManager.spawnDustParticles(roricInstance.getHitBox().getCenterX(), roricInstance.getHitBox().getCenterY(), 3, DustType.CELESTIAL_AURA, 0, roricInstance);
+
+        if (celestialAuraActive && roricInstance != null && roricInstance.isAlive()) {
+            effectManager.spawnDustParticles(roricInstance.getHitBox().getCenterX(), roricInstance.getHitBox().getCenterY(), 2, DustType.CELESTIAL_AURA, 0, roricInstance);
         }
-        if (isFinaleActive) {
-            long elapsedTime = System.currentTimeMillis() - fightStartTime;
-            if (finaleFlashIndex < finaleFlashTimings.length && elapsedTime >= finaleFlashTimings[finaleFlashIndex]) {
-                context.getLightManager().setAlphaWithFilter(0, new Color(100, 255, 120, 100));
-                screenEffectsManager.triggerShake(30, 20.0);
-                finaleFlashIndex++;
-            }
+        if (isFinaleActive && finaleFlashIndex < finaleFlashTimings.length && elapsedTime >= finaleFlashTimings[finaleFlashIndex]) {
+            context.getLightManager().setCurrentAmbientAlpha(0);
+            screenEffectsManager.triggerLightningStrobe(EMERALD_FLASH, 115, false);
+            screenEffectsManager.triggerShake(18, 9.5);
+            finaleFlashIndex++;
+        }
+    }
+
+    private void updateBridgeBeatChoreography(Roric roric, long elapsedTime) {
+        int[][] lvlData = roric.getLevelDataForAI();
+        Player player = context.getPlayer();
+
+        long aimLead = (phaseThreeAimIndex == 9) ? 520L : BRIDGE_AIM_LEAD_MS;
+        if (phaseThreeAimIndex < phaseThreeTimings.length && elapsedTime >= phaseThreeTimings[phaseThreeAimIndex] - aimLead) {
+            roric.getAttackHandler().prepareBridgeBeat(phaseThreeAimIndex, lvlData, player, context.getEnemyManager());
+            phaseThreeAimIndex++;
+        }
+
+        if (phaseThreeShotIndex < phaseThreeAimIndex && phaseThreeShotIndex < phaseThreeTimings.length) {
+            long targetTime = phaseThreeTimings[phaseThreeShotIndex];
+            long activeLead = (phaseThreeShotIndex == 9) ? 520L : BRIDGE_AIM_LEAD_MS;
+            float progress = 1.0f - Math.max(0.0f, Math.min(1.0f, (targetTime - elapsedTime) / (float) activeLead));
+            roric.getAttackHandler().updateBridgeAimProgress(progress, player);
+        }
+
+        if (phaseThreeShotIndex < phaseThreeTimings.length && elapsedTime >= phaseThreeTimings[phaseThreeShotIndex]) {
+            context.getLightManager().setCurrentAmbientAlpha(0);
+            screenEffectsManager.triggerShake(10, 5.5);
+            roric.getAttackHandler().fireBridgeBeat(phaseThreeShotIndex, lvlData, player, context.getEnemyManager());
+            phaseThreeShotIndex++;
         }
     }
 
@@ -172,10 +215,20 @@ public class RoricEventHandler implements EventHandler {
      * @param newPhase The new phase of the Roric fight.
      */
     private void handlePhaseChange(RoricPhaseManager.RoricPhase newPhase) {
+        context.getSpellManager().stopArrowRainTelegraph();
+
         if (newPhase == RoricPhaseManager.RoricPhase.INTRO) {
             context.getRainManager().startRaining();
+            context.getRainManager().setStormIntensity(1.1);
+            context.getLightManager().overrideAmbientDarkness(120);
         }
-        context.getSpellManager().stopArrowRainTelegraph();
+        else if (newPhase == RoricPhaseManager.RoricPhase.ASSAULT) {
+            context.getRainManager().setStormIntensity(1.75);
+            context.getLightManager().overrideAmbientDarkness(135);
+            screenEffectsManager.triggerLightningStrobe(EMERALD_FLASH, 110, false);
+            screenEffectsManager.triggerShake(14, 7.0);
+        }
+
         if (newPhase == RoricPhaseManager.RoricPhase.VICTORY) {
             Roric roric = context.getEnemyManager().getRoricInstance();
             if (roric != null) {
@@ -183,22 +236,47 @@ public class RoricEventHandler implements EventHandler {
                 roric.setEnemyActionNoReset(Anim.IDLE);
             }
             startDefeatSequence();
+            return;
         }
+
         if (celestialAuraActive && newPhase != RoricPhaseManager.RoricPhase.STORM) {
             handleCelestialRainEnd(context.getEnemyManager().getRoricInstance());
         }
+
         isPhaseThreeActive = (newPhase == RoricPhaseManager.RoricPhase.BRIDGE);
         isFinaleActive = (newPhase == RoricPhaseManager.RoricPhase.FINALE);
+
         if (isPhaseThreeActive) {
             context.getGameState().setDarkPhase(true);
-            context.getLightManager().overrideAmbientDarkness(240);
+            context.getLightManager().overrideAmbientDarkness(250);
+            context.getRainManager().setStormIntensity(2.35);
+            context.getProjectileManager().reset();
+            context.getSpellManager().reset();
+            phaseThreeAimIndex = 0;
             phaseThreeShotIndex = 0;
         }
-        else if (isFinaleActive) finaleFlashIndex = 0;
-        else {
+        else if (newPhase == RoricPhaseManager.RoricPhase.STORM) {
             context.getGameState().setDarkPhase(false);
-            context.getLightManager().releaseAmbientDarkness();
+            context.getLightManager().overrideAmbientDarkness(160);
+            context.getRainManager().setStormIntensity(2.65);
+            screenEffectsManager.triggerLightningStrobe(EMERALD_FLASH, 160, true);
+            screenEffectsManager.triggerShake(20, 10.5);
+            Roric roric = context.getEnemyManager().getRoricInstance();
+            if (roric != null && roric.getLevelDataForAI() != null) {
+                roric.getAttackHandler().startCelestialRain(roric.getLevelDataForAI());
+            }
         }
+        else if (isFinaleActive) {
+            context.getGameState().setDarkPhase(false);
+            context.getLightManager().overrideAmbientDarkness(150);
+            context.getRainManager().setStormIntensity(3.0);
+            context.getRainManager().setEmeraldFinaleMode(true);
+            context.getProjectileManager().reset();
+            screenEffectsManager.triggerLightningStrobe(EMERALD_FLASH, 165, true);
+            screenEffectsManager.triggerShake(22, 11.0);
+            finaleFlashIndex = 0;
+        }
+        else context.getGameState().setDarkPhase(false);
     }
 
     private void handleJumpEvent(Roric roric) {
@@ -238,19 +316,26 @@ public class RoricEventHandler implements EventHandler {
 
     // Ending Sequence
     private void startDefeatSequence() {
-        context.getLightManager().setAlphaWithFilter(0, new Color(0, 255, 100, 255));
-        screenEffectsManager.triggerShake(HOLD_DURATION + FADE_DURATION, 20.0);
+        context.getGameState().setDarkPhase(false);
+        context.getLightManager().releaseAmbientDarkness();
+        context.getLightManager().setCurrentAmbientAlpha(0);
+
+        screenEffectsManager.triggerLightningStrobe(EMERALD_FLASH, 240, true);
+        screenEffectsManager.triggerShake(HOLD_DURATION + 40, 15.0);
         Audio.getInstance().getAudioPlayer().playSound(Sound.LIGHTNING_1);
+
+        Roric roricBoss = context.getEnemyManager().getRoricInstance();
+        if (roricBoss != null) {
+            int sx = (int) roricBoss.getHitBox().getCenterX() - context.getCamera().getXOffset();
+            int sy = (int) roricBoss.getHitBox().getCenterY() - context.getCamera().getYOffset();
+            screenEffectsManager.triggerShockwave(sx, sy, scale(380), 55, EMERALD_FLASH);
+            roricBoss.setAlive(false);
+        }
 
         context.getRainManager().stopRaining();
         context.getProjectileManager().reset();
         context.getSpellManager().reset();
-        for (Enemy e : context.getEnemyManager().getAllEnemies()) {
-            if (e instanceof RoricClone) ((RoricClone) e).kill();
-        }
-
-        Roric roricBoss = context.getEnemyManager().getRoricInstance();
-        roricBoss.setAlive(false);
+        context.getEnemyManager().clearRoricClones();
         context.getGameState().getBossInterface().reset();
 
         ogMusicVol = Audio.getInstance().getAudioPlayer().getMusicVolume();
@@ -261,7 +346,8 @@ public class RoricEventHandler implements EventHandler {
     private void processVictorySequence() {
         sequenceTimer++;
         if (currSequence == SequenceState.BURST_HOLD) {
-            context.getLightManager().setAlphaWithFilter(0, new Color(0, 255, 100, 255));
+            float alpha = Math.min(1.0f, (float) sequenceTimer / (HOLD_DURATION * 0.6f));
+            screenEffectsManager.setCutsceneFadeAlpha(alpha);
             if (sequenceTimer >= HOLD_DURATION) {
                 currSequence = SequenceState.FADE_OUT;
                 sequenceTimer = 0;
@@ -271,11 +357,10 @@ public class RoricEventHandler implements EventHandler {
             float progress = (float) sequenceTimer / FADE_DURATION;
             float fadeVol = ogMusicVol * (1.0f - progress);
             Audio.getInstance().getAudioPlayer().setMusicVolume(Math.max(0, fadeVol));
-
-            int greenAlpha = (int)(255 * (1.0f - progress));
-            context.getLightManager().setAlphaWithFilter(0, new Color(0, 255, 100, greenAlpha));
+            screenEffectsManager.setCutsceneFadeAlpha(Math.max(0.0f, 1.0f - progress));
 
             if (sequenceTimer >= FADE_DURATION) {
+                screenEffectsManager.setCutsceneFadeAlpha(0.0f);
                 Audio.getInstance().getAudioPlayer().setMusicVolume(ogMusicVol);
                 Audio.getInstance().getAudioPlayer().stopSong();
                 spawnRoricNpcForDialogue();
@@ -295,9 +380,10 @@ public class RoricEventHandler implements EventHandler {
      * Synchronizes the appearance of the NPC with the end of the visual fade-out to create a reveal effect.
      */
     private void spawnRoricNpcForDialogue() {
+        context.getLightManager().overrideAmbientDarkness(90);
         Player player = context.getPlayer();
         int offsetX = (int) (120 * SCALE);
-        int spawnX = (player.getFlipSign() == 1) ? (int)player.getHitBox().x + offsetX : (int)player.getHitBox().x - offsetX;
+        int spawnX = (player.getFlipSign() == 1) ? (int) player.getHitBox().x + offsetX : (int) player.getHitBox().x - offsetX;
 
         Npc roricNpc = new Npc(ObjType.NPC, spawnX, 0, NpcType.RORIC);
         double floorY = CollisionDetector.getGroundY(roricNpc.getHitBox().getCenterX(), player.getHitBox().y, context.getLevelManager().getCurrentLevel().getLvlData());
@@ -306,7 +392,7 @@ public class RoricEventHandler implements EventHandler {
         if (player.getHitBox().x < roricNpc.getHitBox().x) roricNpc.setDirection(Direction.RIGHT);
         else roricNpc.setDirection(Direction.LEFT);
 
-        EventBus.getInstance().publish(new RoricTeleportEvent(new Point((int)roricNpc.getHitBox().getCenterX(), (int)roricNpc.getHitBox().getCenterY()), true));
+        EventBus.getInstance().publish(new RoricTeleportEvent(new Point((int) roricNpc.getHitBox().getCenterX(), (int) roricNpc.getHitBox().getCenterY()), true));
         roricNpc.increaseDialogueIndicator();
         context.getObjectManager().addGameObject(roricNpc);
         context.getDialogueManager().activateDialogue("NpcRoric", roricNpc);
@@ -321,7 +407,7 @@ public class RoricEventHandler implements EventHandler {
             currSequence = SequenceState.INACTIVE;
             Npc roricNpc = context.getObjectManager().getNpcByType(NpcType.RORIC);
             if (roricNpc != null) {
-                EventBus.getInstance().publish(new RoricTeleportEvent(new Point((int)roricNpc.getHitBox().getCenterX(), (int)roricNpc.getHitBox().getCenterY()), false));
+                EventBus.getInstance().publish(new RoricTeleportEvent(new Point((int) roricNpc.getHitBox().getCenterX(), (int) roricNpc.getHitBox().getCenterY()), false));
                 roricNpc.setAlive(false);
             }
             EventBus.getInstance().publish(new BossDefeatedEvent(context.getEnemyManager().getRoricInstance()));
@@ -329,37 +415,18 @@ public class RoricEventHandler implements EventHandler {
     }
 
     @Override
-    public void pause() {
-        if (fightStartTime != 0 && !isPaused) {
-            isPaused = true;
-            pauseStartTime = System.currentTimeMillis();
-        }
-    }
-
-    @Override
-    public void unpause() {
-        if (fightStartTime != 0 && isPaused) {
-            long pauseDuration = System.currentTimeMillis() - pauseStartTime;
-            fightStartTime += pauseDuration;
-            isPaused = false;
-            pauseStartTime = 0;
-        }
-    }
-
-    @Override
     public void reset() {
         isPhaseThreeActive = false;
         isFinaleActive = false;
+        phaseThreeAimIndex = 0;
         phaseThreeShotIndex = 0;
         finaleFlashIndex = 0;
-        fightStartTime = 0;
         celestialAuraActive = false;
         roricInstance = null;
-        isPaused = false;
-        pauseStartTime = 0;
         currSequence = SequenceState.INACTIVE;
         sequenceTimer = 0;
         dialogueOpened = false;
         context.getLightManager().releaseAmbientDarkness();
+        context.getRainManager().setEmeraldFinaleMode(false);
     }
 }

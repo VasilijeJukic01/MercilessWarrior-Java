@@ -4,6 +4,7 @@ import platformer.core.Framework;
 import platformer.core.Game;
 import platformer.core.GameContext;
 import platformer.debug.DebugSettings;
+import platformer.debug.DebugTeleporterDialog;
 import platformer.debug.logger.Logger;
 import platformer.debug.logger.Message;
 import platformer.event.EventBus;
@@ -20,11 +21,7 @@ import java.awt.event.MouseEvent;
 import java.util.*;
 
 /**
- * The GameStateController class is responsible for handling game state changes.
- * It provides functionality to handle mouse and keyboard events, and perform actions based on these events.
- * It also interacts with the GameState, Game, and Player classes to manage the game state.
- * <p>
- * The class maintains a set of pressed keys to track which keys are currently pressed.
+ * Handles keyboard and mouse input during active gameplay.
  */
 public class GameStateController {
 
@@ -45,7 +42,6 @@ public class GameStateController {
         initReleaseActions();
     }
 
-    // Init
     private void initAction(ActionManager<Integer> actionManager, String command, Runnable action) {
         KeyboardController kc = Framework.getInstance().getKeyboardController();
         actionManager.addAction(kc.getKeyForCommand(command), action);
@@ -61,19 +57,34 @@ public class GameStateController {
             player.queueJumpBuffer();
         });
         initAction(pressActions, "Dash", () -> {
+            if (context.getCombatSequenceManager() != null && context.getCombatSequenceManager().isDashDisabled()) return;
             boolean canDash = player.checkAction(PlayerAction.CAN_DASH);
             if (canDash) player.getActionHandler().doDash();
         });
         initAction(pressActions, "Attack", () -> {
-            if (context.getGameState().getActiveState() != PlayingState.DIALOGUE)
+            if (context.getCombatSequenceManager() != null && context.getCombatSequenceManager().handleAttackInput()) {
+                return;
+            }
+            if (player.getUltimateHandler().isActive()) {
+                player.getUltimateHandler().handleRhythmInput();
+            }
+            else if (context.getGameState().getActiveState() != PlayingState.DIALOGUE) {
                 player.performAttack();
+            }
+        });
+        initAction(pressActions, "Ultimate", () -> {
+            if (context.getGameState().getActiveState() == null) {
+                player.getUltimateHandler().tryActivate();
+            }
         });
         initAction(pressActions, "Flames", () -> {
             if (pressedKeys.contains(kc.getKeyForCommand("Flames")) && player.getSpellState() != 0) return;
             player.getActionHandler().doSpell();
         });
-        initAction(pressActions, "Fireball", () -> player.getActionHandler().doFireBall());
         initAction(pressActions, "Shield", () -> {
+            if (context.getCombatSequenceManager() != null && context.getCombatSequenceManager().handleShieldInput()) {
+                return;
+            }
             boolean block = player.checkAction(PlayerAction.BLOCK);
             if (block) return;
             player.setBlock(true);
@@ -88,9 +99,7 @@ public class GameStateController {
     private void initReleaseActions() {
         initAction(releaseActions, "Pause", () -> {
             PlayingState overlay = context.getGameState().getActiveState();
-            PlayingState newOverlay;
-            if (overlay != null) newOverlay = null;
-            else newOverlay = PlayingState.PAUSE;
+            PlayingState newOverlay = (overlay != null) ? null : PlayingState.PAUSE;
             EventBus.getInstance().publish(new OverlayChangeEvent(newOverlay));
         });
         initAction(releaseActions, "Move Left", () -> {
@@ -172,19 +181,12 @@ public class GameStateController {
         releaseActions.execute(key);
 
         switch (key) {
-            case KeyEvent.VK_F1:
-                showHitBox();
-                break;
-            case KeyEvent.VK_F2:
-                activateStaminaCheat();
-                break;
-            case KeyEvent.VK_F3:
-                activateHealthCheat();
-                break;
-            case KeyEvent.VK_F4:
-                activateCoinsCheat();
-                break;
-            default: break;
+            case KeyEvent.VK_F1 -> showHitBox();
+            case KeyEvent.VK_F2 -> activateStaminaCheat();
+            case KeyEvent.VK_F3 -> activateHealthCheat();
+            case KeyEvent.VK_F4 -> activateCoinsCheat();
+            case KeyEvent.VK_F5 -> openDebugTeleporter();
+            default -> {}
         }
         pressedKeys.remove(key);
         context.getGameState().getOverlayManager().keyPressed(e);
@@ -199,7 +201,7 @@ public class GameStateController {
 
     private void handleInteraction(String id) {
         if (id.startsWith("Door:")) {
-            String destination = id.split(":")[1];
+            String destination = id.substring("Door:".length());
             if (destination.equals("exit")) {
                 context.getInteriorManager().returnToMainMap();
             }
@@ -212,8 +214,9 @@ public class GameStateController {
             EventBus.getInstance().publish(new OverlayChangeEvent(PlayingState.CRAFTING));
         }
         else if (Objects.equals(id, "Herb")) {
-            GameObject herb = context.getObjectManager().getIntersection();
-            if (herb instanceof Herb) context.getObjectManager().harvestHerb((Herb)herb);
+            if (context.getObjectManager().getIntersection() instanceof Herb herb) {
+                context.getObjectManager().harvestHerb(herb);
+            }
         }
         else if (Objects.equals(id, "Revive")) {
             Follower follower = context.getObjectManager().getActiveFollower();
@@ -226,8 +229,9 @@ public class GameStateController {
     }
 
     private void activateDialogue(String id) {
-        GameObject object = context.getObjectManager().getIntersection();
-        context.getDialogueManager().activateDialogue(id, object);
+        if (context.getObjectManager().getIntersection() instanceof GameObject object) {
+            context.getDialogueManager().activateDialogue(id, object);
+        }
     }
 
     private void openInventory() {
@@ -258,7 +262,8 @@ public class GameStateController {
     private void activateStaminaCheat() {
         if (!Framework.getInstance().getAccount().isEnableCheats()) return;
         player.changeStamina(100);
-        Logger.getInstance().notify("Stamina cheat activated.", Message.WARNING);
+        player.getUltimateHandler().addCharge(100);
+        Logger.getInstance().notify("Stamina & Ultimate cheat activated.", Message.WARNING);
     }
 
     private void activateCoinsCheat() {
@@ -268,7 +273,11 @@ public class GameStateController {
         Logger.getInstance().notify("Coins cheat activated.", Message.WARNING);
     }
 
-    // Helper
+    private void openDebugTeleporter() {
+        if (!Framework.getInstance().getAccount().isEnableCheats()) return;
+        DebugTeleporterDialog.toggle(context);
+    }
+
     private boolean isBreakableState(PlayingState state) {
         PlayingState[] breakableStates = {
                 PlayingState.SHOP,
@@ -281,7 +290,6 @@ public class GameStateController {
                 PlayingState.CRAFTING,
                 PlayingState.LOOTING,
                 PlayingState.MINIMAP,
-                PlayingState.TUTORIAL,
         };
 
         return Arrays.stream(breakableStates).anyMatch(breakableState -> breakableState == state);
@@ -290,5 +298,4 @@ public class GameStateController {
     public void resetKeys() {
         pressedKeys.clear();
     }
-
 }

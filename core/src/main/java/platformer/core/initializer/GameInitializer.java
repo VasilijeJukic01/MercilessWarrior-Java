@@ -1,5 +1,6 @@
 package platformer.core.initializer;
 
+import platformer.core.GameClock;
 import platformer.core.GameContext;
 import platformer.debug.logger.Logger;
 import platformer.debug.logger.Message;
@@ -10,6 +11,7 @@ import platformer.event.events.effects.ScreenShakeEvent;
 import platformer.event.events.lancer.LancerAuraEvent;
 import platformer.event.events.lancer.LancerDashSlashEvent;
 import platformer.event.events.lancer.LancerTeleportEvent;
+import platformer.event.events.roric.RoricBarrageRequestedEvent;
 import platformer.event.events.roric.RoricCloneEvent;
 import platformer.event.events.roric.RoricEffectEvent;
 import platformer.event.events.roric.RoricPhaseChangeEvent;
@@ -21,12 +23,14 @@ import platformer.event.handlers.GameFlowEventHandler;
 import platformer.event.handlers.LancerEventHandler;
 import platformer.event.handlers.RoricEventHandler;
 import platformer.event.listeners.QuestSystemListener;
+import platformer.model.combat.CombatSequenceManager;
 import platformer.model.cutscene.CutsceneManager;
 import platformer.model.dialogue.DialogueManager;
 import platformer.model.effects.EffectManager;
 import platformer.model.effects.RainManager;
 import platformer.model.effects.ScreenEffectsManager;
 import platformer.model.effects.TimeCycleManager;
+import platformer.model.effects.decorations.DecorationEffectManager;
 import platformer.model.effects.lighting.LightManager;
 import platformer.model.entities.enemies.EnemyManager;
 import platformer.model.gameObjects.ObjectManager;
@@ -40,6 +44,7 @@ import platformer.model.quests.QuestManager;
 import platformer.model.spells.SpellManager;
 import platformer.model.tutorial.TutorialManager;
 import platformer.model.world.WorldMemoryManager;
+import platformer.model.world.WorldTransitionCoordinator;
 import platformer.service.multiplayer.MultiplayerManager;
 import platformer.state.types.GameState;
 
@@ -56,7 +61,6 @@ public class GameInitializer {
 
     /**
      * Creates and configures all major game managers, wires their dependencies, and registers global event listeners.
-     * This is the main entry point for building the game's runtime environment.
      *
      * @param gameState The main game state instance, providing a link back for context-aware systems.
      * @param screenEffectsManager The screen effects manager, which is created early and needs to be passed in.
@@ -68,6 +72,7 @@ public class GameInitializer {
         context.setGameState(gameState);
 
         // Context Setup
+        context.setGameClock(new GameClock());
         context.setPerksManager(new PerksManager());
         context.setQuestManager(new QuestManager());
         context.setTutorialManager(new TutorialManager());
@@ -89,6 +94,9 @@ public class GameInitializer {
         context.setCutsceneManager(new CutsceneManager());
         context.setCamera(gameState.getCamera());
         context.setScreenEffectsManager(screenEffectsManager);
+        context.setWorldTransitionCoordinator(new WorldTransitionCoordinator());
+        context.setDecorationEffectManager(new DecorationEffectManager());
+        context.setCombatSequenceManager(new CombatSequenceManager());
 
         // Dependency Injection
         context.getPerksManager().wire(context);
@@ -104,6 +112,9 @@ public class GameInitializer {
         context.getLightManager().wire(context);
         context.getWorldMemoryManager().wire(context);
         context.getCutsceneManager().wire(context);
+        context.getWorldTransitionCoordinator().wire(context);
+        context.getDecorationEffectManager().wire(context);
+        context.getCombatSequenceManager().wire(context);
 
         ProjectileFactory.init(context.getProjectileManager());
         context.getEnemyManager().injectScreenEffectsManager(screenEffectsManager);
@@ -115,11 +126,6 @@ public class GameInitializer {
 
     /**
      * Sets up the global event handling by registering various listeners and handlers with the central {@link EventBus}.
-     * This decouples game systems, allowing them to communicate without direct references.
-     *
-     * @param context The {@link GameContext} containing the manager instances that need to listen to events.
-     * @param gameState The {@link GameState} which holds the list of continuous update handlers.
-     * @param screenEffectsManager The {@link ScreenEffectsManager} responsible for visual effects, which needs to respond to certain events.
      */
     private static void initEventListeners(GameContext context, GameState gameState, ScreenEffectsManager screenEffectsManager) {
         EventBus eventBus = EventBus.getInstance();
@@ -128,8 +134,6 @@ public class GameInitializer {
         eventBus.register(OverlayChangeEvent.class, context.getOverlayManager()::onOverlayChange);
 
         // Pause & Resume Listeners
-        eventBus.register(GamePausedEvent.class, context.getEnemyManager()::onGamePaused);
-        eventBus.register(GameResumedEvent.class, context.getEnemyManager()::onGameResumed);
         eventBus.register(GamePausedEvent.class, gameState::onGamePaused);
         eventBus.register(GameResumedEvent.class, gameState::onGameResumed);
 
@@ -146,6 +150,8 @@ public class GameInitializer {
         eventBus.register(LancerAuraEvent.class, lancerHandler::onLancerAura);
         eventBus.register(LancerDashSlashEvent.class, lancerHandler::onLancerDashSlash);
         eventBus.register(ScreenShakeEvent.class, lancerHandler::onScreenShake);
+        eventBus.register(EnemyDefeatedEvent.class, lancerHandler::onEnemyDefeated);
+        eventBus.register(ClashRequestedEvent.class, context.getCombatSequenceManager()::onClashRequested);
 
         // Roric Event Handler
         RoricEventHandler roricHandler = new RoricEventHandler(context);
@@ -153,6 +159,7 @@ public class GameInitializer {
         eventBus.register(RoricTeleportEvent.class, roricHandler::onRoricTeleport);
         eventBus.register(RoricCloneEvent.class, roricHandler::onRoricClone);
         eventBus.register(RoricEffectEvent.class, roricHandler::onRoricEffect);
+        eventBus.register(RoricBarrageRequestedEvent.class, context.getCombatSequenceManager()::onRoricBarrageRequested);
 
         // Game Flow Event Handler
         GameFlowEventHandler gameFlowManager = new GameFlowEventHandler(context);
@@ -164,6 +171,5 @@ public class GameInitializer {
 
         // Register handlers for continuous updates
         gameState.getEventHandlers().add(roricHandler);
-        gameState.getEventHandlers().add(gameFlowManager);
     }
 }

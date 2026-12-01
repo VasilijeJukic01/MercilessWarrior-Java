@@ -23,4 +23,8 @@ public class CutsceneStepData {
     private String objectiveType;
     private String target;
     private Integer stepIndex;
+    private String flag;
+    private String text;
+    private String itemId;
+    private Integer amount;
 }

@@ -9,14 +9,14 @@ import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowEvent;
+import java.awt.geom.AffineTransform;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static platformer.constants.Constants.*;
 
 /**
  * Entry point for the game.
- * It initializes and manages the game's core components such as the GameFrame, StateManager, and AudioOptions.
- * <p>
- * The class interacts with the StateManager and Audio.
+ * Manages the fixed-timestep 200 UPS simulation loop and 144 FPS rendering cadence.
  */
 @SuppressWarnings({"InfiniteLoopStatement", "FieldCanBeLocal"})
 public class Game implements Runnable {
@@ -29,17 +29,16 @@ public class Game implements Runnable {
 
     private final int FPS_LOCK = 144;
     private final int UPS_LOCK = 200;
-    private int currentFps = 0;
-    private int frameCountForDisplay = 0;
-    private int currentUpdates = 0;
+    private volatile int currentFps = 0;
+    private final AtomicInteger frameCountForDisplay = new AtomicInteger(0);
+    private volatile int currentUpdates = 0;
 
     private int originalGameWidth;
     private int originalGameHeight;
 
     public Game() {
         init();
-        this.gameThread = new Thread(this);
-        this.gameThread.start();
+        this.gameThread = new Thread(this, "MW-GameLoop");
     }
 
     private void init() {
@@ -48,68 +47,49 @@ public class Game implements Runnable {
         this.gameFrame = new GameFrame(this);
         this.audioOptions = new AudioOptions();
         this.stateManager = new StateManager(this);
-        OverlayLayer.getInstance().update(); // Prepare instance
+        OverlayLayer.getInstance().update();
     }
 
     public void start() {
         this.gameFrame.setVisible(true);
+        this.gameFrame.toFront();
+        this.gameFrame.getGamePanel().requestFocusInWindow();
+        if (!this.gameThread.isAlive()) {
+            this.gameThread.start();
+        }
     }
 
-    public void update() {
+    public synchronized void update() {
         stateManager.getCurrentState().update();
     }
 
-    /**
-     * Renders the current state of the game.
-     * If the game is in full screen mode, it scales the graphics context to fit the current size of the game panel.
-     * Otherwise, it renders the state directly.
-     *
-     * @param g the Graphics object used for rendering
-     */
-    public void render(Graphics g) {
+    public synchronized void render(Graphics g) {
         if (isFullScreen()) {
             Graphics2D g2d = (Graphics2D) g;
+            AffineTransform oldTransform = g2d.getTransform();
             Dimension currentSize = gameFrame.getGamePanel().getCurrentSize();
             double scaleX = (double) currentSize.width / originalGameWidth;
             double scaleY = (double) currentSize.height / originalGameHeight;
 
             g2d.scale(scaleX, scaleY);
             stateManager.getCurrentState().render(g2d);
-            g2d.scale(1 / scaleX, 1 / scaleY);
+            g2d.setTransform(oldTransform);
         }
         else stateManager.getCurrentState().render(g);
     }
 
-    /**
-     * Toggles between windowed mode and full screen mode.
-     */
     public void toggleFullScreen() {
         if (gameFrame != null) gameFrame.toggleFullScreen();
     }
 
-    /**
-     * Checks if the game is currently in full screen mode.
-     * @return true if the game is in full screen mode, false otherwise
-     */
     public boolean isFullScreen() {
         return gameFrame != null && gameFrame.isFullScreen();
     }
 
-    // Core
-    /**
-     * Controlling the game's frame rate (FPS) and update speed (UPS).
-     * It ensures that the game updates and renders at a consistent speed on different hardware.
-     * <p>
-     * The method calculates the time it should take for each frame and update based on the FPS_LOCK and UPS_LOCK values.
-     * It then enters an infinite loop where it continuously checks the elapsed time, and if enough time has passed, it calls the update or render methods.
-     * This loop continues until the game is closed.
-     * <p>
-     * This method is run in a separate thread when the game is started.
-     */
     @Override
     public void run() {
-        final double timePerFrame = 1000000000.0 / FPS_LOCK;
-        final double timePerUpdate = 1000000000.0 / UPS_LOCK;
+        final double timePerFrame = 1_000_000_000.0 / FPS_LOCK;
+        final double timePerUpdate = 1_000_000_000.0 / UPS_LOCK;
         long previousTime = System.nanoTime();
         long lastCheck = System.currentTimeMillis();
         int updates = 0;
@@ -117,11 +97,15 @@ public class Game implements Runnable {
 
         while (true) {
             long currentTime = System.nanoTime();
-
-            dU += (currentTime - previousTime) / timePerUpdate;
-            dF += (currentTime - previousTime) / timePerFrame;
-
+            long elapsedNs = currentTime - previousTime;
             previousTime = currentTime;
+
+            if (elapsedNs > 250_000_000L) {
+                elapsedNs = 250_000_000L;
+            }
+
+            dU += elapsedNs / timePerUpdate;
+            dF += elapsedNs / timePerFrame;
 
             while (dU >= 1) {
                 this.update();
@@ -131,33 +115,33 @@ public class Game implements Runnable {
 
             if (dF >= 1) {
                 this.gameFrame.getGamePanel().repaint();
-                dF--;
+                dF -= Math.floor(dF);
             }
 
             if (System.currentTimeMillis() - lastCheck >= 1000) {
                 lastCheck = System.currentTimeMillis();
-                synchronized (this) {
-                    currentFps = frameCountForDisplay;
-                    frameCountForDisplay = 0;
-                }
+                currentFps = frameCountForDisplay.getAndSet(0);
                 currentUpdates = updates;
                 updates = 0;
             }
-            try {
-                Thread.sleep(1);
-            } catch (InterruptedException ignored) { }
+
+            if (dU < 0.7 && dF < 0.7) {
+                try {
+                    Thread.sleep(1);
+                } catch (InterruptedException ignored) {}
+            }
+            else {
+                Thread.onSpinWait();
+            }
         }
     }
 
-    /**
-     * This method is called every time a frame is rendered to keep track of the number of frames displayed.
-     */
-    public synchronized void frameRendered() {
-        frameCountForDisplay++;
+    public void frameRendered() {
+        frameCountForDisplay.incrementAndGet();
     }
 
     // Mediator
-    public void keyPressed(KeyEvent e) {
+    public synchronized void keyPressed(KeyEvent e) {
         if (e.getKeyCode() == KeyEvent.VK_F11) {
             toggleFullScreen();
             return;
@@ -165,71 +149,70 @@ public class Game implements Runnable {
         stateManager.getCurrentState().keyPressed(e);
     }
 
-    public void keyReleased(KeyEvent e) {
+    public synchronized void keyReleased(KeyEvent e) {
         stateManager.getCurrentState().keyReleased(e);
     }
 
-    public void mouseClicked(MouseEvent e) {
+    public synchronized void mouseClicked(MouseEvent e) {
         stateManager.getCurrentState().mouseClicked(e);
     }
 
-    public void mousePressed(MouseEvent e) {
+    public synchronized void mousePressed(MouseEvent e) {
         stateManager.getCurrentState().mousePressed(e);
     }
 
-    public void mouseReleased(MouseEvent e) {
+    public synchronized void mouseReleased(MouseEvent e) {
         stateManager.getCurrentState().mouseReleased(e);
     }
 
-    public void mouseMoved(MouseEvent e) {
+    public synchronized void mouseMoved(MouseEvent e) {
         stateManager.getCurrentState().mouseMoved(e);
     }
 
-    public void mouseDragged(MouseEvent e) {
+    public synchronized void mouseDragged(MouseEvent e) {
         stateManager.getCurrentState().mouseDragged(e);
     }
 
-    public void windowFocusLost(WindowEvent e) {
+    public synchronized void windowFocusLost(WindowEvent e) {
         stateManager.getCurrentState().windowFocusLost(e);
     }
 
-    public void reset() {
+    public synchronized void reset() {
         stateManager.getCurrentState().reset();
     }
 
-    public void startMenuState() {
+    public synchronized void startMenuState() {
         stateManager.setState(StateType.MENU);
     }
 
-    public void startPlayingState() {
+    public synchronized void startPlayingState() {
         stateManager.setState(StateType.PLAYING);
     }
 
-    public void startOptionsState() {
+    public synchronized void startOptionsState() {
         stateManager.setState(StateType.OPTIONS);
     }
 
-    public void startControlsState() {
+    public synchronized void startControlsState() {
         stateManager.setState(StateType.CONTROLS);
     }
 
-    public void startLeaderboardState() {
+    public synchronized void startLeaderboardState() {
         stateManager.setState(StateType.LEADERBOARD);
     }
 
-    public void startChoseGameState() {
+    public synchronized void startChoseGameState() {
         stateManager.setState(StateType.CHOOSE_GAME);
     }
 
-    public void startCreditsState() {
+    public synchronized void startCreditsState() {
         stateManager.setState(StateType.CREDITS);
     }
 
-    public void startQuitState() {
+    public synchronized void startQuitState() {
         stateManager.setState(StateType.QUIT);
     }
 
-    // Getters
     public int getCurrentFps() {
         return currentFps;
     }

@@ -24,15 +24,15 @@ import static platformer.constants.FilePaths.PERKS_PATH;
  */
 public class PerksManager {
 
-    private GameState gameState;
+    private GameContext context;
     private final ArrayList<Perk> perks = new ArrayList<>();
 
-    public PerksManager() {
-        loadPerksFromFile();
+    public void wire(GameContext context) {
+        this.context = context;
     }
 
-    public void wire(GameContext context) {
-        this.gameState = context.getGameState();
+    private PerksBonus getPerksBonus() {
+        return context.getPlayer().getStats().getPerks();
     }
 
     private void loadPerksFromFile() {
@@ -68,7 +68,7 @@ public class PerksManager {
             return;
         }
 
-        gameState.getPlayer().changeUpgradeTokens(-targetPerk.getCost());
+        context.getGameState().getPlayer().changeUpgradeTokens(-targetPerk.getCost());
 
         targetPerk.setUpgraded(true);
         applyPerkBonuses(targetPerk);
@@ -100,28 +100,35 @@ public class PerksManager {
      */
     private void applyPerkBonuses(Perk perk) {
         if (perk.getBonuses() == null) return;
-        PerksBonus bonusManager = PerksBonus.getInstance();
+        PerksBonus bonusManager = getPerksBonus();
 
         for (Map.Entry<String, Double> bonus : perk.getBonuses().entrySet()) {
             String key = bonus.getKey().toLowerCase();
             double value = bonus.getValue();
 
             switch (key) {
-                case "exp": bonusManager.setBonusExp(bonusManager.getBonusExp() + (int)value); break;
-                case "cooldown": bonusManager.setBonusCooldown(bonusManager.getBonusCooldown() + value); break;
-                case "fireball": bonusManager.setFireball(value > 0); break;
-                case "power": bonusManager.setBonusPower(bonusManager.getBonusPower() + (int)value); break;
-                case "coin": bonusManager.setBonusCoin(bonusManager.getBonusCoin() + (int)value); break;
-                case "attack": bonusManager.setBonusAttack(bonusManager.getBonusAttack() + (int)value); break;
-                case "transform": bonusManager.setTransform(value > 0); break;
-                case "health": bonusManager.setBonusHealth(bonusManager.getBonusHealth() + (int)value); break;
-                case "dashcooldown": bonusManager.setDashCooldown(bonusManager.getDashCooldown() + value); break;
-                case "restorepower": bonusManager.setRestorePower(value > 0); break;
-                case "deflect": bonusManager.setDeflect(value > 0); break;
-                case "lavawalk": bonusManager.setLavaWalk(value > 0); break;
-                case "criticalhitchance": bonusManager.setCriticalHitChance(bonusManager.getCriticalHitChance() + (int)value); break;
-                case "dashslash": bonusManager.setDashSlash(value > 0); break;
-                default: break;
+                case "exp" -> bonusManager.setBonusExp(bonusManager.getBonusExp() + (int) value);
+                case "cooldown" -> bonusManager.setBonusCooldown(bonusManager.getBonusCooldown() + value);
+                case "fireball" -> bonusManager.setFireball(value > 0);
+                case "power" -> bonusManager.setBonusPower(bonusManager.getBonusPower() + (int) value);
+                case "coin" -> bonusManager.setBonusCoin(bonusManager.getBonusCoin() + (int) value);
+                case "attack" -> bonusManager.setBonusAttack(bonusManager.getBonusAttack() + (int) value);
+                case "transform" -> bonusManager.setTransform(value > 0);
+                case "health" -> bonusManager.setBonusHealth(bonusManager.getBonusHealth() + (int) value);
+                case "dashcooldown" -> bonusManager.setDashCooldown(bonusManager.getDashCooldown() + value);
+                case "restorepower" -> bonusManager.setRestorePower(value > 0);
+                case "deflect" -> bonusManager.setDeflect(value > 0);
+                case "lavawalk" -> bonusManager.setLavaWalk(value > 0);
+                case "criticalhitchance" -> bonusManager.setCriticalHitChance(bonusManager.getCriticalHitChance() + (int) value);
+                case "critmultiplier" -> bonusManager.setCritMultiplierBonus(bonusManager.getCritMultiplierBonus() + value);
+                case "vampiric" -> bonusManager.setVampiricHealPct(bonusManager.getVampiricHealPct() + value);
+                case "defense" -> bonusManager.setDefenseBonus(bonusManager.getDefenseBonus() + value);
+                case "spelldamage" -> bonusManager.setSpellDamageBonus(bonusManager.getSpellDamageBonus() + value);
+                case "flamecostreduction" -> bonusManager.setFlameCostReduction(bonusManager.getFlameCostReduction() + value);
+                case "transformcostreduction" -> bonusManager.setTransformCostReduction(bonusManager.getTransformCostReduction() + value);
+                case "piercingfireball" -> bonusManager.setPiercingFireball(value > 0);
+                case "dashslash" -> bonusManager.setDashSlash(value > 0);
+                default -> Logger.getInstance().notify("Unknown perk bonus key: " + key, Message.WARNING);
             }
         }
     }
@@ -165,7 +172,9 @@ public class PerksManager {
      * Resets all perks and bonuses to their initial state.
      */
     public void reset() {
-        PerksBonus.getInstance().reset();
+        if (context != null && context.getPlayer() != null) {
+            getPerksBonus().reset();
+        }
         perks.clear();
         loadPerksFromFile();
     }

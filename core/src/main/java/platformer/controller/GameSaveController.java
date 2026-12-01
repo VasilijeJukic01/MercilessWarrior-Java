@@ -115,10 +115,8 @@ public class GameSaveController {
         }
 
         if (game.getCurrentState() instanceof GameState gameState) {
-            gameState.refreshAllFromAccount();
+            gameState.reloadSave();
         }
-
-        Framework.getInstance().getAccount().startGameTimer();
     }
 
     public void checkSlotSelection(MouseEvent e) {

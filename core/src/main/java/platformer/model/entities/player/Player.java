@@ -3,22 +3,21 @@ package platformer.model.entities.player;
 import platformer.animation.Anim;
 import platformer.audio.Audio;
 import platformer.audio.types.Sound;
+import platformer.core.GameClock;
 import platformer.core.GameContext;
 import platformer.core.config.BalanceManager;
 import platformer.debug.logger.Logger;
 import platformer.debug.logger.Message;
 import platformer.model.effects.EffectManager;
 import platformer.model.effects.TimeCycleManager;
-import platformer.model.entities.AttackState;
 import platformer.model.entities.Direction;
 import platformer.model.entities.Entity;
 import platformer.model.gameObjects.ObjectManager;
 import platformer.model.inventory.Inventory;
-import platformer.model.inventory.InventoryBonus;
 import platformer.model.inventory.craft.BlacksmithRecipeManager;
 import platformer.model.levels.LevelManager;
+import platformer.model.levels.LvlTriggerType;
 import platformer.model.minimap.MinimapManager;
-import platformer.model.perks.PerksBonus;
 import platformer.model.projectiles.Projectile;
 import platformer.model.projectiles.ProjectileFactory;
 import platformer.model.world.WorldMemoryManager;
@@ -26,6 +25,7 @@ import platformer.physics.DamageSource;
 
 import java.awt.*;
 import java.awt.geom.Rectangle2D;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 
@@ -49,10 +49,12 @@ public class Player extends Entity {
     private PlayerRenderer playerRenderer;
     private PlayerMovementHandler movementHandler;
     private PlayerCombatHandler combatHandler;
+    private PlayerUltimateHandler ultimateHandler;
     private PlayerActionHandler actionHandler;
     private PlayerFeedbackHandler feedbackHandler;
     private PlayerDataManager playerDataManager;
     private PlayerMinimapHandler minimapHandler;
+    private final PlayerStats stats;
     private Inventory inventory;
 
     // Core State
@@ -64,6 +66,7 @@ public class Player extends Entity {
 
     public Player(int xPos, int yPos, int width, int height, GameContext context) {
         super(xPos, yPos, width, height, BalanceManager.getInstance().getPlayerBalance().getBaseHealth());
+        this.stats = new PlayerStats();
         this.levelManager = context.getLevelManager();
         this.objectManager = context.getObjectManager();
         this.minimapManager = context.getMinimapManager();
@@ -91,8 +94,9 @@ public class Player extends Entity {
         this.playerDataManager = new PlayerDataManager(this, minimapManager, timeCycleManager);
         this.minimapHandler = new PlayerMinimapHandler(this, minimapManager);
         this.actionHandler = new PlayerActionHandler(this, effectManager);
-        this.feedbackHandler = new PlayerFeedbackHandler(this, effectManager);
-        this.inventory = new Inventory(!isMenuDummy);
+        this.ultimateHandler = new PlayerUltimateHandler(this, context);
+        this.feedbackHandler = new PlayerFeedbackHandler(this, context);
+        this.inventory = new Inventory(!isMenuDummy, stats.getEquipment());
     }
 
     public void loadLvlData(int[][] levelData) {
@@ -105,8 +109,39 @@ public class Player extends Entity {
         this.yPos = p.y;
         hitBox.x = xPos;
         hitBox.y = yPos;
+        if (movementHandler != null) {
+            movementHandler.setLastSafeGroundPoint(p);
+        }
         if (minimapHandler != null) {
             minimapHandler.update();
+        }
+    }
+
+    /**
+     * Deals hazard damage and, if the player survives, teleports them back to their last safe ground ledge with refreshed aerial mobility and brief invulnerability
+     */
+    public void triggerHazardRespawn(double damage) {
+        if (checkAction(PlayerAction.DYING) || checkAction(PlayerAction.GAME_OVER) || feedbackHandler.isInvulnerable()) {
+            return;
+        }
+        double defenseBonus = stats.getDefenseReduction();
+        double actualDamage = Math.max(1.0, Math.abs(damage) * (1.0 - defenseBonus));
+        if (currentHealth - actualDamage <= 0) {
+            kill();
+            return;
+        }
+
+        feedbackHandler.onPlayerDamaged(actualDamage);
+        changeHealth(-actualDamage);
+
+        Point safePt = movementHandler.getHazardRespawnPoint();
+        if (safePt != null) {
+            clearTransitionMomentum();
+            resetDirections();
+            removeAction(PlayerAction.HIT);
+            hitBox.x = safePt.x;
+            hitBox.y = safePt.y;
+            actionHandler.setDashCount(0);
         }
     }
 
@@ -119,14 +154,13 @@ public class Player extends Entity {
             if (entityState == Anim.CROUCH && checkAction(PlayerAction.LOOK_DOWN) && animIndex > 2) {
                 animIndex = 2;
             }
-            if (entityState == Anim.BLOCK && checkAction(PlayerAction.BLOCK) && !checkAction(PlayerAction.CAN_BLOCK) && animIndex > 2) {
-                animIndex = 2;
+            if (entityState == Anim.BLOCK && checkAction(PlayerAction.BLOCK) && !checkAction(PlayerAction.CAN_BLOCK) && animIndex > 3) {
+                animIndex = 3;
             }
             updateFireballAnimation();
             if (animIndex >= playerRenderer.getFrameCount(entityState)) {
                 finishAnimation();
             }
-            coolDownTickUpdate();
         }
         blockWallFlip();
     }
@@ -147,6 +181,7 @@ public class Player extends Entity {
             return;
         }
 
+        boolean wasAttacking = checkAction(PlayerAction.ATTACK);
         combatHandler.finishAttackBlock();
         animIndex = 0;
         removeActions(PlayerAction.ATTACK, PlayerAction.DASH_HIT, PlayerAction.BLOCK, PlayerAction.FIREBALL, PlayerAction.CAN_BLOCK);
@@ -159,6 +194,10 @@ public class Player extends Entity {
         boolean hit = checkAction(PlayerAction.HIT);
         if (hit) removeAction(PlayerAction.HIT);
         setSpellState(0);
+
+        if (wasAttacking && combatHandler.consumeBufferedAttack()) {
+            setAnimation();
+        }
     }
 
     private void blockWallFlip() {
@@ -200,7 +239,7 @@ public class Player extends Entity {
 
         boolean dash = checkAction(PlayerAction.DASH);
         if (dash) {
-            if (PerksBonus.getInstance().isDashSlash()) {
+            if (stats.getPerks().isDashSlash()) {
                 entityState = Anim.ATTACK_1;
                 animIndex = 1;
                 animTick = 0;
@@ -222,7 +261,8 @@ public class Player extends Entity {
 
         if (spellState == 1) entityState = Anim.SPELL_1;
         else if (fireball) entityState = Anim.SPELL_2;
-        else if (canBlock || blocking) entityState = Anim.BLOCK;
+        else if (canBlock) entityState = Anim.PARRY;
+        else if (blocking) entityState = Anim.BLOCK;
         else if (hit) entityState = Anim.HIT;
         else if (attacking && !onWall) entityState = combatHandler.getAttackAnim();
         else if (canTransform) entityState = Anim.TRANSFORM;
@@ -235,7 +275,7 @@ public class Player extends Entity {
 
     private void setAnimSpeedByState() {
         switch (entityState) {
-            case RUN, DASH, CROUCH, BLOCK -> animSpeed = 12;
+            case RUN, DASH, CROUCH, BLOCK, PARRY -> animSpeed = 12;
             case ATTACK_1, ATTACK_2, ATTACK_3 -> animSpeed = 16;
             case JUMP, FALL -> animSpeed = 25;
             case TRANSFORM -> animSpeed = 15;
@@ -247,10 +287,13 @@ public class Player extends Entity {
     public void update() {
         playerDataManager.update(!levelManager.isInArena());
         if (currentHealth <= 0) {
+            if (ultimateHandler.isActive()) ultimateHandler.reset();
             updateDeath();
             return;
         }
-        combatHandler.updateParryWindow();
+        if (updateUltimate()) return;
+        coolDownTickUpdate();
+        combatHandler.update();
         combatHandler.updateAttackBox();
         setAnimation();
         updateHitBlockMove();
@@ -264,7 +307,18 @@ public class Player extends Entity {
         feedbackHandler.update();
     }
 
+    private boolean updateUltimate() {
+        if (ultimateHandler.isActive()) {
+            ultimateHandler.update();
+            playerRenderer.updateAfterimages(ultimateHandler.getState() == PlayerUltimateHandler.State.BLITZ, pushOffset);
+            feedbackHandler.update();
+            return true;
+        }
+        return false;
+    }
+
     private void updateDeath() {
+        if (checkAction(PlayerAction.GAME_OVER)) return;
         if (entityState != Anim.DEATH) {
             entityState = Anim.DEATH;
             animIndex = animTick = 0;
@@ -272,6 +326,7 @@ public class Player extends Entity {
             Logger.getInstance().notify("Player is dead.", Message.NOTIFICATION);
         }
         else if (animIndex == playerRenderer.getFrameCount(entityState) - 1 && animTick >= animSpeed - 1) {
+            removeAction(PlayerAction.DYING);
             addAction(PlayerAction.GAME_OVER);
             Audio.getInstance().getAudioPlayer().stopSong();
             Audio.getInstance().getAudioPlayer().playSound(Sound.GAME_OVER);
@@ -308,13 +363,35 @@ public class Player extends Entity {
         movementHandler.updateDashTimer();
     }
 
+    public void updateDuringCinematic(boolean recordAfterimages) {
+        playerDataManager.update(!levelManager.isInArena());
+        playerRenderer.updateAfterimages(recordAfterimages, pushOffset);
+        feedbackHandler.update();
+    }
+
+    @Override
+    protected void coolDownTickUpdate() {
+        double step = 1.0 / GameClock.TICKS_PER_SECOND;
+        for (int i = 0; i < cooldown.length; i++) {
+            if (cooldown[i] > 0) {
+                cooldown[i] -= step;
+                if (cooldown[i] < 0) cooldown[i] = 0;
+            }
+        }
+    }
+
     public void render(Graphics g, int xLevelOffset, int yLevelOffset) {
-        playerRenderer.render(g, xLevelOffset, yLevelOffset, pushOffset, feedbackHandler.getBurnTick());
+        playerRenderer.render(g, xLevelOffset, yLevelOffset, pushOffset, feedbackHandler.getBurnTick(), feedbackHandler.getHitFlashTick(), feedbackHandler.getInvulnerabilityTick(), feedbackHandler.getParryFlashTick());
         hitBoxRenderer(g, xLevelOffset, yLevelOffset, Color.GREEN);
         attackBoxRenderer(g, xLevelOffset, yLevelOffset);
     }
 
     // Actions
+    public void beginLevelTransition(LvlTriggerType exitType) {
+        movementHandler.setTransitionExitType(exitType);
+        addAction(PlayerAction.LEVEL_TRANSITION);
+    }
+
     public void queueJumpBuffer() {
         movementHandler.queueJumpBuffer();
     }
@@ -327,20 +404,8 @@ public class Player extends Entity {
         combatHandler.performAttack();
     }
 
-    public void doJump() {
-        movementHandler.doJump(levelData, combatHandler);
-    }
-
     public void launch(double launchSpeed) {
         movementHandler.launch(launchSpeed);
-    }
-
-    public void applyRecoil(double initialSpeed) {
-        combatHandler.applyRecoil(initialSpeed);
-    }
-
-    public void setPlayerAttackState(AttackState playerAttackState) {
-        combatHandler.setPlayerAttackState(playerAttackState);
     }
 
     public void setBlock(boolean block) {
@@ -362,9 +427,9 @@ public class Player extends Entity {
     }
 
     public void changeHealth(double value, DamageSource source) {
-        if (checkAction(PlayerAction.HIT)) return;
+        if (checkAction(PlayerAction.HIT) || feedbackHandler.isInvulnerable() || (ultimateHandler != null && ultimateHandler.isActive())) return;
         if (value < 0) {
-            double defenseBonus = Math.min(0.75, InventoryBonus.getInstance().getDefense() + PerksBonus.getInstance().getDefenseBonus());
+            double defenseBonus = stats.getDefenseReduction();
             double actualDamage = Math.abs(value) * (1.0 - defenseBonus);
             feedbackHandler.onPlayerDamaged(actualDamage);
             changeHealth(-actualDamage);
@@ -410,8 +475,20 @@ public class Player extends Entity {
     }
 
     // Reset
+    /**
+     * Clears active jump/dash momentum and wall/object flags when entering a new room.
+     */
+    public void clearTransitionMomentum() {
+        removeActions(PlayerAction.DASH, PlayerAction.DASH_HIT, PlayerAction.ON_WALL, PlayerAction.WALL_PUSH, PlayerAction.DOUBLE_JUMP, PlayerAction.ON_OBJECT, PlayerAction.LEVEL_TRANSITION);
+        inAir = false;
+        airSpeed = 0;
+        movementHandler.reset();
+        combatHandler.clearImpulses();
+    }
+
     public void resetDirections() {
-        removeActions(PlayerAction.LEFT, PlayerAction.RIGHT, PlayerAction.JUMP);
+        removeActions(PlayerAction.LEFT, PlayerAction.RIGHT, PlayerAction.JUMP, PlayerAction.LOOK_DOWN);
+        if (spellState == 1) setSpellState(2);
         animIndex = animTick = 0;
     }
 
@@ -424,6 +501,7 @@ public class Player extends Entity {
         inAir = false;
         movementHandler.reset();
         combatHandler.reset();
+        ultimateHandler.reset();
         playerRenderer.reset();
         feedbackHandler.reset();
         removeActions(PlayerAction.DYING, PlayerAction.GAME_OVER, PlayerAction.LAVA);
@@ -438,7 +516,9 @@ public class Player extends Entity {
         hitBox.x = xPos;
         hitBox.y = yPos;
         initAttackBox();
+        Arrays.fill(cooldown, 0);
         if (!isEntityOnFloor(hitBox, levelData)) inAir = true;
+        if (minimapHandler != null) minimapHandler.update();
     }
 
     // Facade
@@ -469,7 +549,7 @@ public class Player extends Entity {
     }
 
     public void setCanTransform(boolean canTransform) {
-        if (!PerksBonus.getInstance().isTransform()) return;
+        if (!stats.getPerks().isTransform()) return;
         boolean transform = checkAction(PlayerAction.TRANSFORM);
         if (transform) removeAction(PlayerAction.TRANSFORM);
         else {
@@ -504,17 +584,11 @@ public class Player extends Entity {
     }
 
     public double getMaxHealth() {
-        double base = BalanceManager.getInstance().getPlayerBalance().getBaseHealth();
-        double perkPct = PerksBonus.getInstance().getBonusHealth() / 100.0;
-        double equipPct = InventoryBonus.getInstance().getHealth();
-        return base * (1.0 + perkPct + equipPct);
+        return BalanceManager.getInstance().getPlayerBalance().getBaseHealth() * stats.getMaxHealthMultiplier();
     }
 
     public double getMaxStamina() {
-        double base = BalanceManager.getInstance().getPlayerBalance().getBaseStamina();
-        double perkPct = PerksBonus.getInstance().getBonusPower() / 100.0;
-        double equipPct = InventoryBonus.getInstance().getStamina();
-        return base * (1.0 + perkPct + equipPct);
+        return BalanceManager.getInstance().getPlayerBalance().getBaseStamina() * stats.getMaxStaminaMultiplier();
     }
 
     public double getHorizontalSpeed() {
@@ -552,6 +626,10 @@ public class Player extends Entity {
         return playerDataManager.getUpgradeTokens();
     }
 
+    public PlayerStats getStats() {
+        return stats;
+    }
+
     public PlayerDataManager getPlayerStatusManager() {
         return playerDataManager;
     }
@@ -562,6 +640,14 @@ public class Player extends Entity {
 
     public PlayerDataManager getPlayerDataManager() {
         return playerDataManager;
+    }
+
+    public PlayerCombatHandler getCombatHandler() {
+        return combatHandler;
+    }
+
+    public PlayerFeedbackHandler getFeedbackHandler() {
+        return feedbackHandler;
     }
 
     public Inventory getInventory() {
@@ -586,6 +672,20 @@ public class Player extends Entity {
 
     public boolean checkAction(PlayerAction action) {
         return actions.contains(action);
+    }
+
+    public void setUltimateAnimation(Anim state, int frameIndex) {
+        this.entityState = state;
+        this.animIndex = frameIndex;
+        this.animTick = 0;
+    }
+
+    public void recordUltimateAfterimage() {
+        playerRenderer.recordInstantSnapshot(pushOffset);
+    }
+
+    public PlayerUltimateHandler getUltimateHandler() {
+        return ultimateHandler;
     }
 
     @Override

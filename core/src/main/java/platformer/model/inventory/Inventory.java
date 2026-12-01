@@ -22,11 +22,15 @@ public class Inventory {
     private final String[] quickUseSlots = new String[4];
 
     public Inventory() {
-        this(true);
+        this(true, new InventoryBonus());
     }
 
     public Inventory(boolean registerSaveListener) {
-        this.equipmentHandler = new EquipmentHandler();
+        this(registerSaveListener, new InventoryBonus());
+    }
+
+    public Inventory(boolean registerSaveListener, InventoryBonus equipmentBonus) {
+        this.equipmentHandler = new EquipmentHandler(equipmentBonus);
         this.backpackHandler = new BackpackHandler(equipmentHandler);
         Arrays.fill(quickUseSlots, null);
         if (registerSaveListener) {
@@ -109,7 +113,7 @@ public class Inventory {
         if (itemInBackpackSlot != null) {
             if (equipmentHandler.canEquipItem(itemInBackpackSlot, equipIndex)) {
                 equipmentHandler.getEquipped()[equipIndex] = itemInBackpackSlot;
-                equipmentHandler.applyBonus(itemInBackpackSlot);
+                equipmentHandler.updateBonuses();
                 for (int i=0; i < backpackHandler.getBackpack().size(); i++) {
                     if (backpackHandler.getBackpack().get(i) == itemInBackpackSlot) {
                         backpackHandler.setItemAt(i, null);
@@ -233,13 +237,13 @@ public class Inventory {
                 InventoryItem item = new InventoryItem(itemId, amount);
                 if (isEquipped) {
                     equipmentHandler.getEquipped()[slotIndex] = item;
-                    equipmentHandler.applyBonus(item);
                 }
                 else backpackHandler.setItemAt(slotIndex, item);
             } catch (Exception e) {
                 Logger.getInstance().notify("Reading items from save file failed!", Message.ERROR);
             }
         }
+        equipmentHandler.updateBonuses();
     }
 
     public void completeQuestFill(Map<String, Integer> itemRewards) {

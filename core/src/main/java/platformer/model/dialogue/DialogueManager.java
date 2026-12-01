@@ -3,6 +3,7 @@ package platformer.model.dialogue;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import platformer.animation.AssetManager;
+import platformer.constants.Constants;
 import platformer.controller.KeyboardController;
 import platformer.core.Framework;
 import platformer.core.GameContext;
@@ -19,6 +20,7 @@ import platformer.model.gameObjects.ObjectManager;
 import platformer.model.gameObjects.npc.DialogueBehavior;
 import platformer.model.gameObjects.npc.Npc;
 import platformer.model.gameObjects.npc.NpcType;
+import platformer.model.inventory.item.InventoryItem;
 import platformer.state.types.PlayingState;
 import platformer.ui.overlays.DialogueOverlay;
 import platformer.ui.overlays.OverlayManager;
@@ -30,19 +32,22 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.stream.Collectors;
 
-import static platformer.constants.FilePaths.OBJECT_DIALOGUES;
-
 /**
- * This class is responsible for managing dialogues in the game.
- * It reads dialogue data, activates dialogues for game objects, and updates the dialogue state.
+ * Manages loading, filtering, deterministic priority selection, shuffle-bag randomization, and execution of dialogues.
  */
 public class DialogueManager {
+
+    private static final String SEEN_FLAG_PREFIX = "DLG_SEEN_";
 
     private GameContext context;
     private DialogueOverlay overlay;
     private OverlayManager overlayManager;
 
     private final Map<String, List<Dialogue>> dialogues;
+    private final Map<String, Deque<String>> shuffleBags = new HashMap<>();
+    private final Map<String, Set<String>> poolSignatures = new HashMap<>();
+    private final Map<String, String> lastPlayedIds = new HashMap<>();
+    private final Random random = new Random();
 
     public DialogueManager() {
         this.dialogues = new HashMap<>();
@@ -62,20 +67,25 @@ public class DialogueManager {
     }
 
     private void readDialogueFile() {
-        try (InputStream is = AssetManager.getInstance().getResourceAsStream(OBJECT_DIALOGUES);
-             InputStreamReader reader = new InputStreamReader(is, StandardCharsets.UTF_8)) {
-            Gson gson = new Gson();
-            Type dialogueFileType = new TypeToken<DialogueFile>() {}.getType();
-            DialogueFile dialogueFile = gson.fromJson(reader, dialogueFileType);
+        Gson gson = new Gson();
+        Type dialogueFileType = new TypeToken<DialogueFile>() {}.getType();
+        List<String> dialogueFiles = AssetManager.getInstance().getAssetPaths("/dialogues/", ".json");
 
-            for (Dialogue dialogue : dialogueFile.getDialogues()) {
-                replacePlaceholders(dialogue);
-                String key = dialogue.getObject();
-                dialogues.putIfAbsent(key, new ArrayList<>());
-                dialogues.get(key).add(dialogue);
+        for (String path : dialogueFiles) {
+            try (InputStream is = AssetManager.getInstance().getResourceAsStream(path);
+                 InputStreamReader reader = new InputStreamReader(is, StandardCharsets.UTF_8)) {
+                DialogueFile dialogueFile = gson.fromJson(reader, dialogueFileType);
+                if (dialogueFile == null || dialogueFile.getDialogues() == null) continue;
+
+                for (Dialogue dialogue : dialogueFile.getDialogues()) {
+                    replacePlaceholders(dialogue);
+                    String key = dialogue.getObject();
+                    dialogues.putIfAbsent(key, new ArrayList<>());
+                    dialogues.get(key).add(dialogue);
+                }
+            } catch (Exception e) {
+                Logger.getInstance().notify("Reading dialogue file failed (" + path + "): " + e.getMessage(), Message.ERROR);
             }
-        } catch (Exception e) {
-            Logger.getInstance().notify("Reading dialogue file failed: " + e.getMessage(), Message.ERROR);
         }
     }
 
@@ -92,36 +102,119 @@ public class DialogueManager {
     }
 
     /**
-     * Activates a dialogue for the specified game object.
+     * Activates the highest-priority eligible dialogue for the specified game object using a 4-tier waterfall and non-repeating shuffle-bag selection.
      *
-     * @param id the dialogue ID
-     * @param object the game object
+     * @param id     the dialogue lookup key
+     * @param object the intersecting game object
      */
     public void activateDialogue(String id, GameObject object) {
         List<Dialogue> availableDialogues = getDialogues(id);
         if (availableDialogues.isEmpty()) return;
 
+        Dialogue dialogue = selectDialogue(id, availableDialogues, object);
+        if (dialogue == null) return;
+
         if (getOverlay() != null) getOverlay().reset();
         EventBus.getInstance().publish(new OverlayChangeEvent(PlayingState.DIALOGUE));
-        Random random = new Random();
-        int index = random.nextInt(availableDialogues.size());
-        if (object instanceof Npc npc) {
-            if (npc.getDialogueBehavior() == DialogueBehavior.RANDOM) {
-                index = random.nextInt(availableDialogues.size());
-            }
-            else index = Math.min(npc.getDialogueIndicator(), availableDialogues.size() - 1);
-        }
-        Dialogue dialogue = availableDialogues.get(index);
-        dialogue.setActivated();
+        markDialogueActivated(dialogue);
         setDialogueObject(dialogue, object);
     }
 
+    private Dialogue selectDialogue(String lookupKey, List<Dialogue> available, GameObject object) {
+        List<Dialogue> tier1Questions = available.stream()
+                .filter(d -> d.getQuestion() != null)
+                .collect(Collectors.toList());
+        if (!tier1Questions.isEmpty()) {
+            List<Dialogue> onceQuestions = tier1Questions.stream()
+                    .filter(Dialogue::isOnce)
+                    .collect(Collectors.toList());
+            List<Dialogue> pool = onceQuestions.isEmpty() ? tier1Questions : onceQuestions;
+            return pickFromPool(lookupKey, pool, object);
+        }
+        List<Dialogue> tier2Once = available.stream()
+                .filter(Dialogue::isOnce)
+                .collect(Collectors.toList());
+
+        if (!tier2Once.isEmpty()) return tier2Once.get(0);
+        int maxPriority = available.stream().mapToInt(Dialogue::getPriority).max().orElse(0);
+        List<Dialogue> tierPool = (maxPriority > 0) ? available.stream().filter(d -> d.getPriority() == maxPriority).collect(Collectors.toList()) : available;
+
+        return pickFromPool(lookupKey, tierPool, object);
+    }
+
+    private Dialogue pickFromPool(String lookupKey, List<Dialogue> pool, GameObject object) {
+        if (pool.size() == 1) {
+            Dialogue single = pool.get(0);
+            lastPlayedIds.put(lookupKey, getDialogueKey(single));
+            return single;
+        }
+
+        if (object instanceof Npc npc && npc.getDialogueBehavior() == DialogueBehavior.SEQUENTIAL) {
+            int index = Math.min(npc.getDialogueIndicator(), pool.size() - 1);
+            Dialogue chosen = pool.get(index);
+            lastPlayedIds.put(lookupKey, getDialogueKey(chosen));
+            return chosen;
+        }
+
+        return pickFromShuffleBag(lookupKey, pool);
+    }
+
     /**
-     * Sets the dialogue object in the overlay.
-     *
-     * @param dialogue the dialogue
-     * @param object the game object
+     * Draws a dialogue from a per-object shuffle bag so all eligible lines play evenly with zero back-to-back repeats.
      */
+    private Dialogue pickFromShuffleBag(String lookupKey, List<Dialogue> pool) {
+        Map<String, Dialogue> byKey = new LinkedHashMap<>();
+        for (Dialogue d : pool) {
+            byKey.put(getDialogueKey(d), d);
+        }
+
+        Set<String> currentSignature = byKey.keySet();
+        Set<String> previousSignature = poolSignatures.get(lookupKey);
+        Deque<String> bag = shuffleBags.computeIfAbsent(lookupKey, k -> new ArrayDeque<>());
+
+        if (previousSignature == null || !previousSignature.equals(currentSignature)) {
+            bag.clear();
+            poolSignatures.put(lookupKey, new HashSet<>(currentSignature));
+        }
+
+        if (bag.isEmpty()) {
+            List<String> freshKeys = new ArrayList<>(currentSignature);
+            Collections.shuffle(freshKeys, random);
+            String lastPlayed = lastPlayedIds.get(lookupKey);
+            if (freshKeys.size() > 1 && Objects.equals(freshKeys.get(0), lastPlayed)) {
+                Collections.swap(freshKeys, 0, freshKeys.size() - 1);
+            }
+            bag.addAll(freshKeys);
+        }
+
+        String chosenKey = bag.pollFirst();
+        Dialogue chosen = byKey.getOrDefault(chosenKey, pool.get(0));
+        lastPlayedIds.put(lookupKey, getDialogueKey(chosen));
+        return chosen;
+    }
+
+    private String getDialogueKey(Dialogue d) {
+        if (d.getId() != null && !d.getId().isBlank()) return d.getId();
+        return String.valueOf(System.identityHashCode(d));
+    }
+
+    private boolean isDialogueSeen(Dialogue d) {
+        if (!d.isOnce()) return false;
+        if (d.isActivated()) return true;
+        if (d.getId() != null && !d.getId().isBlank() && context != null && context.getWorldMemoryManager() != null) {
+            return context.getWorldMemoryManager().hasFlag(SEEN_FLAG_PREFIX + d.getId());
+        }
+        return false;
+    }
+
+    private void markDialogueActivated(Dialogue d) {
+        if (!d.isOnce()) return;
+        d.setActivated();
+        if (d.getId() != null && !d.getId().isBlank() && context != null && context.getWorldMemoryManager() != null) {
+            context.getWorldMemoryManager().addFlag(SEEN_FLAG_PREFIX + d.getId());
+        }
+    }
+
     private void setDialogueObject(Dialogue dialogue, GameObject object) {
         getOverlay().setDialogues(dialogue, object);
     }
@@ -149,6 +242,8 @@ public class DialogueManager {
     }
 
     private void executeAnswer(Answer answer, boolean isAccept) {
+        Player player = context.getPlayer();
+
         if (answer.getQuest() != null) startQuestIfNeeded(answer.getQuest());
         else if (answer.getNext() != null && answer.getNext().startsWith("Quest: ")) {
             startQuestIfNeeded(answer.getNext().replace("Quest: ", ""));
@@ -156,13 +251,44 @@ public class DialogueManager {
 
         if (answer.getRequiredItems() != null || answer.getRequiredCoins() > 0) {
             Map<String, Integer> items = answer.getRequiredItems() != null ? answer.getRequiredItems() : Collections.emptyMap();
-            Player player = context.getPlayer();
             if (!player.getInventory().hasAndConsumeResources(items, answer.getRequiredCoins(), player)) {
                 NpcType speaker = (context.getObjectManager().getIntersection() instanceof Npc npc) ? npc.getNpcType() : null;
                 getOverlay().reset();
                 activateDialogueById(answer.getFailureDialogue(), speaker);
                 return;
             }
+        }
+
+        if (answer.getSetFlag() != null && !answer.getSetFlag().isEmpty()) {
+            for (String flag : answer.getSetFlag().split(",")) {
+                context.getWorldMemoryManager().addFlag(flag.trim());
+            }
+            context.getObjectManager().applyObjectMetadata();
+        }
+
+        if (answer.getRewardCoins() > 0) {
+            player.changeCoins(answer.getRewardCoins());
+        }
+        if (answer.getRewardExp() > 0) {
+            player.changeExp(answer.getRewardExp());
+        }
+        if (answer.getRewardItems() != null) {
+            answer.getRewardItems().forEach((itemId, amount) -> {
+                InventoryItem item = new InventoryItem(itemId, amount);
+                player.getInventory().addItemToBackpack(item);
+                if (item.getData() != null) {
+                    context.getEffectManager().spawnItemPickupText("+" + amount + " " + item.getData().name, player, Constants.ITEM_TEXT_COLOR);
+                }
+            });
+        }
+
+        if (answer.getObjectiveText() != null) {
+            String targetQuest = (answer.getObjectiveQuest() != null) ? answer.getObjectiveQuest() : answer.getCompleteQuest();
+            context.getQuestManager().updateActiveObjectiveText(targetQuest, answer.getObjectiveText());
+        }
+
+        if (answer.getCompleteQuest() != null) {
+            context.getQuestManager().completeQuestByName(answer.getCompleteQuest());
         }
 
         if (answer.getCutscene() != null) {
@@ -172,7 +298,13 @@ public class DialogueManager {
             return;
         }
 
-        // TODO: Temp
+        if (answer.getFollowUpDialogue() != null) {
+            NpcType speaker = (context.getObjectManager().getIntersection() instanceof Npc npc) ? npc.getNpcType() : null;
+            getOverlay().reset();
+            activateDialogueById(answer.getFollowUpDialogue(), speaker);
+            return;
+        }
+
         if ("FIGHT_RORIC".equals(answer.getNext())) {
             EventBus.getInstance().publish(new OverlayChangeEvent(null));
             getOverlay().reset();
@@ -207,19 +339,24 @@ public class DialogueManager {
             getOverlay().skipLetterAnim();
             return;
         }
-        if(!getOverlay().next()) {
+        if (!getOverlay().next()) {
             ObjectManager objectManager = context.getGameState().getObjectManager();
             String intersect = objectManager.getIntersectingObject();
 
-            if ("Blacksmith".equals(intersect))
+            if ("Blacksmith".equals(intersect) || "NpcBlacksmith".equals(intersect)) {
+                if (objectManager.getIntersection() instanceof Npc npc) {
+                    npc.increaseDialogueIndicator();
+                }
                 EventBus.getInstance().publish(new OverlayChangeEvent(PlayingState.BLACKSMITH));
+            }
             else if ("Shop".equals(intersect))
                 EventBus.getInstance().publish(new OverlayChangeEvent(PlayingState.SHOP));
             else if ("SaveTotem".equals(intersect))
                 EventBus.getInstance().publish(new OverlayChangeEvent(PlayingState.SAVE));
             else if (intersect != null && intersect.contains("Npc")) {
-                Npc npc = (Npc) objectManager.getIntersection();
-                npc.increaseDialogueIndicator();
+                if (objectManager.getIntersection() instanceof Npc npc) {
+                    npc.increaseDialogueIndicator();
+                }
                 EventBus.getInstance().publish(new OverlayChangeEvent(null));
             }
             else EventBus.getInstance().publish(new OverlayChangeEvent(null));
@@ -241,13 +378,14 @@ public class DialogueManager {
                 if (dialogueId.equals(d.getId())) {
                     if (getOverlay() != null) getOverlay().reset();
                     EventBus.getInstance().publish(new OverlayChangeEvent(PlayingState.DIALOGUE));
-                    d.setActivated();
+                    markDialogueActivated(d);
 
+                    NpcType resolvedSpeaker = (speakerType != null) ? speakerType : resolveNpcTypeFromObjectKey(d.getObject());
                     GameObject speakerObj = null;
-                    if (speakerType != null) {
-                        speakerObj = context.getObjectManager().getNpcByType(speakerType);
+                    if (resolvedSpeaker != null) {
+                        speakerObj = context.getObjectManager().getNpcByType(resolvedSpeaker);
                         if (speakerObj == null) {
-                            speakerObj = new Npc(ObjType.NPC, 0, 0, speakerType);
+                            speakerObj = new Npc(ObjType.NPC, 0, 0, resolvedSpeaker);
                         }
                     }
                     setDialogueObject(d, speakerObj);
@@ -257,17 +395,57 @@ public class DialogueManager {
         }
     }
 
+    private NpcType resolveNpcTypeFromObjectKey(String objectKey) {
+        if (objectKey == null || !objectKey.startsWith("Npc")) return null;
+        String target = objectKey.substring(3);
+        for (NpcType type : NpcType.values()) {
+            if (type.name().replace("_", "").equalsIgnoreCase(target)) {
+                return type;
+            }
+        }
+        return null;
+    }
+
     private List<Dialogue> getDialogues(String id) {
-        if (!dialogues.containsKey(id)) return Collections.emptyList();
+        String lookupId = id;
+        if (!dialogues.containsKey(lookupId) && lookupId.startsWith("Npc")) {
+            lookupId = lookupId.substring(3);
+        }
+        if (!dialogues.containsKey(lookupId)) return Collections.emptyList();
         String currentLocation = context.getInteriorManager().isInterior() ? context.getInteriorManager().getCurrentInteriorId() : "main_map";
 
-        return dialogues.get(id).stream()
-                .filter(d -> !d.isActivated())
+        return dialogues.get(lookupId).stream()
+                .filter(d -> !isDialogueSeen(d))
                 .filter(d -> !d.isCutsceneOnly())
                 .filter(d -> d.getLocation() == null || d.getLocation().equals(currentLocation))
-                .filter(d -> d.getRequiredFlag() == null || context.getWorldMemoryManager().hasFlag(d.getRequiredFlag()))
-                .filter(d -> d.getExcludeFlag() == null || !context.getWorldMemoryManager().hasFlag(d.getExcludeFlag()))
+                .filter(d -> hasAllRequiredFlags(d.getRequiredFlag()))
+                .filter(d -> hasNoExcludedFlags(d.getExcludeFlag()))
                 .collect(Collectors.toList());
     }
 
+    private boolean hasAllRequiredFlags(String requiredFlags) {
+        if (requiredFlags == null || requiredFlags.isBlank()) return true;
+        for (String flag : requiredFlags.split(",")) {
+            if (!context.getWorldMemoryManager().hasFlag(flag.trim())) return false;
+        }
+        return true;
+    }
+
+    private boolean hasNoExcludedFlags(String excludedFlags) {
+        if (excludedFlags == null || excludedFlags.isBlank()) return true;
+        for (String flag : excludedFlags.split(",")) {
+            if (context.getWorldMemoryManager().hasFlag(flag.trim())) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Resets transient dialogue state and shuffle bags when loading a different save slot.
+     */
+    public void resetDialogues() {
+        dialogues.values().forEach(list -> list.forEach(Dialogue::resetActivated));
+        shuffleBags.clear();
+        poolSignatures.clear();
+        lastPlayedIds.clear();
+    }
 }

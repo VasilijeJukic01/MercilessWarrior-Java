@@ -34,6 +34,7 @@ public class GameFlowManager {
         EventBus.getInstance().register(PreSaveEvent.class, e -> {
             configureSpawnPoint();
             saveMinimapData();
+            saveTimeCycleData();
         });
     }
 
@@ -48,11 +49,16 @@ public class GameFlowManager {
      */
     private void checkPlayerDeath() {
         Player player = gameState.getPlayer();
-        if (player.checkAction(PlayerAction.DYING)) {
-            EventBus.getInstance().publish(new OverlayChangeEvent(PlayingState.DYING));
-        }
+        PlayingState currentOverlay = gameState.getState();
         if (player.checkAction(PlayerAction.GAME_OVER)) {
-            EventBus.getInstance().publish(new OverlayChangeEvent(PlayingState.GAME_OVER));
+            if (currentOverlay != PlayingState.GAME_OVER) {
+                EventBus.getInstance().publish(new OverlayChangeEvent(PlayingState.GAME_OVER));
+            }
+        }
+        else if (player.checkAction(PlayerAction.DYING)) {
+            if (currentOverlay != PlayingState.DYING) {
+                EventBus.getInstance().publish(new OverlayChangeEvent(PlayingState.DYING));
+            }
         }
     }
 
@@ -62,7 +68,7 @@ public class GameFlowManager {
      */
     private void checkLevelExit() {
         Player player = gameState.getPlayer();
-        if (player.checkAction(PlayerAction.DASH)) return;
+        if (player.checkAction(PlayerAction.LEVEL_TRANSITION) || gameState.getTransitionManager().isActive()) return;
 
         LevelManager levelManager = context.getLevelManager();
         List<Trigger> triggers = new ArrayList<>(levelManager.getCurrentLevel().getTriggers());
@@ -113,26 +119,11 @@ public class GameFlowManager {
      * @param exitType      The exit trigger type that initiated the level transition.
      * @param spawn   The spawn trigger in the new level.
      */
-    private void goToLevel(String targetLevelId, LvlTriggerType exitType, LvlTriggerType spawn, int spawnX, int spawnY) {
+    private void goToLevel(String targetLevelId, LvlTriggerType exitType, LvlTriggerType spawn, Integer spawnX, Integer spawnY) {
         TransitionDirection direction = getTransitionDirection(exitType);
-
-        Runnable levelLoadCallback = () -> {
-            gameState.getPlayer().removeAction(PlayerAction.LEVEL_TRANSITION);
-            gameState.getPlayer().resetDirections();
-            gameState.getStateController().resetKeys();
-            gameState.flushAWTEventQueue();
-            gameState.getPlayer().activateMinimap(false);
-            context.getLevelManager().loadLevelById(targetLevelId);
-            gameState.getWorld().levelLoadReset(spawn, spawnX, spawnY);
-            context.getMinimapManager().changeLevel();
-            gameState.getPlayer().activateMinimap(true);
-            gameState.getCamera().updateLevelBounds(context.getLevelManager().getCurrentLevel());
-            gameState.getCamera().snapToPlayer(gameState.getPlayer());
-            gameState.getOverlayManager().reset();
-            Logger.getInstance().notify("Loaded level: " + targetLevelId + " at " + spawn, Message.NOTIFICATION);
-        };
-
-        gameState.getPlayer().addAction(PlayerAction.LEVEL_TRANSITION);
+        Runnable levelLoadCallback = () ->
+                context.getWorldTransitionCoordinator().enterRoom(targetLevelId, spawn, spawnX, spawnY);
+        gameState.getPlayer().beginLevelTransition(exitType);
         gameState.getTransitionManager().startTransition(direction, levelLoadCallback);
     }
 
@@ -148,5 +139,9 @@ public class GameFlowManager {
     private void saveMinimapData() {
         String data = context.getMinimapManager().getExplorationDataForSave();
         Framework.getInstance().getAccount().setExplorationData(data);
+    }
+
+    private void saveTimeCycleData() {
+        Framework.getInstance().getAccount().setGameTime(context.getTimeCycleManager().getGameTime());
     }
 }

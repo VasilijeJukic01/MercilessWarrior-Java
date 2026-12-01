@@ -16,8 +16,7 @@ import static platformer.constants.Constants.*;
 import static platformer.physics.CollisionDetector.getGroundY;
 
 /**
- * This class is responsible for managing all the spells in the game.
- * It holds references to all the spells and provides methods for updating and rendering them.
+ * Manages all active spells in the game, including their updates, telegraphs, and rendering.
  */
 public class SpellManager {
 
@@ -65,25 +64,49 @@ public class SpellManager {
         renderArrowRainTelegraph(g, xLevelOffset, yLevelOffset);
     }
 
-    // Render
+    /**
+     * Renders a pure 2D side-scroller warning column for Roric's Arrow Rain (vertical shafts, downward chevrons, and flat floor strip).
+     */
     private void renderArrowRainTelegraph(Graphics g, int xLevelOffset, int yLevelOffset) {
         if (!isTelegraphingArrowRain || telegraphPosition == null) return;
 
         Graphics2D g2d = (Graphics2D) g.create();
+        g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-        int width = (int) (RORIC_RAIN_HB_WID * 1.5);
-        int height = (int) (12 * SCALE);
-        int drawX = telegraphPosition.x - xLevelOffset - (width / 2);
+        int width = (int) (RORIC_RAIN_HB_WID * 1.15);
+        int leftX = telegraphPosition.x - xLevelOffset - (width / 2);
+        int rightX = leftX + width;
         double groundY = getGroundY(telegraphPosition.x, telegraphPosition.y, context.getLevelManager().getCurrentLevel().getLvlData());
-        int drawY = (int)groundY - yLevelOffset - (height / 2);
-        float pulse = (float) (0.75 + 0.25 * Math.sin(System.currentTimeMillis() / 150.0));
-        g2d.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, pulse));
+        int floorScreenY = (int) Math.round(groundY - yLevelOffset + scale(4));
+        int columnHeight = scale(120);
+        int topY = Math.max(0, floorScreenY - columnHeight);
 
-        Color colorCenter = new Color(255, 40, 40, 180);
-        Color colorEdge = new Color(180, 0, 20, 100);
-        GradientPaint gp = new GradientPaint(drawX, drawY, colorEdge, drawX + width / 2, drawY, colorCenter, true);
-        g2d.setPaint(gp);
-        g2d.fillRoundRect(drawX, drawY, width, height, 10, 10);
+        float pulse = (float) (0.65 + 0.35 * Math.sin(System.currentTimeMillis() / 110.0));
+
+        GradientPaint wash = new GradientPaint(0, topY, new Color(255, 55, 65, 0), 0, floorScreenY, new Color(255, 55, 65, (int) (75 * pulse)));
+        g2d.setPaint(wash);
+        g2d.fillRect(leftX, topY, width, floorScreenY - topY);
+        g2d.setStroke(new BasicStroke(1.4f * SCALE));
+        g2d.setColor(new Color(255, 95, 95, (int) (185 * pulse)));
+        g2d.drawLine(leftX, topY + scale(25), leftX, floorScreenY);
+        g2d.drawLine(rightX, topY + scale(25), rightX, floorScreenY);
+
+        int stripH = Math.max(2, scale(3));
+        g2d.setColor(new Color(255, 110, 100, (int) (220 * pulse)));
+        g2d.fillRect(leftX, floorScreenY - stripH, width, stripH);
+
+        int cx = leftX + width / 2;
+        int chevW = scale(10);
+        int chevH = scale(6);
+        int animOffset = (int) ((System.currentTimeMillis() / 16) % scale(22));
+        g2d.setStroke(new BasicStroke(1.8f * SCALE, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        for (int i = 0; i < 3; i++) {
+            int cy = topY + scale(20) + i * scale(24) + animOffset;
+            if (cy >= floorScreenY - scale(10)) continue;
+            g2d.setColor(new Color(255, 195, 150, (int) (180 * pulse)));
+            g2d.drawLine(cx - chevW, cy - chevH, cx, cy);
+            g2d.drawLine(cx + chevW, cy - chevH, cx, cy);
+        }
 
         g2d.dispose();
     }
@@ -132,7 +155,38 @@ public class SpellManager {
 
     public void activateRoricBeam(Roric roric) {
         Direction dir = roric.getDirection();
-        activeSpells.add(new RoricBeam(SpellType.RORIC_BEAM, (int)roric.getHitBox().x, (int)roric.getHitBox().y, dir));
+        activeSpells.add(new RoricBeam(SpellType.RORIC_BEAM, (int) roric.getHitBox().x, (int) roric.getHitBox().y, dir, false));
+    }
+
+    public void activateSweepingRoricBeam() {
+        Level level = context.getLevelManager().getCurrentLevel();
+        double arenaW = level.getLevelTilesWidth() * TILES_SIZE;
+        double groundY = resolveArenaGroundY((int) (arenaW * 0.5), level) + scale(6);
+
+        double leftOrbX = 2.6 * TILES_SIZE;
+        double rightOrbX = (level.getLevelTilesWidth() - 2.6) * TILES_SIZE;
+        double orbY = Math.max(2.4 * TILES_SIZE, groundY - (8.0 * TILES_SIZE));
+
+        double dy = groundY - orbY;
+        double centerX = arenaW * 0.5;
+
+        boolean outwardSplit = rand.nextBoolean();
+        if (outwardSplit) {
+            double leftStartAng = Math.atan2(dy, (centerX - 1.0 * TILES_SIZE) - leftOrbX);
+            double leftEndAng = Math.atan2(dy, (2.6 * TILES_SIZE) - leftOrbX);
+            double rightStartAng = Math.atan2(dy, (centerX + 1.0 * TILES_SIZE) - rightOrbX);
+            double rightEndAng = Math.atan2(dy, ((level.getLevelTilesWidth() - 2.6) * TILES_SIZE) - rightOrbX);
+            activeSpells.add(new RoricBeam(leftOrbX, orbY, leftStartAng, leftEndAng, groundY, Direction.LEFT));
+            activeSpells.add(new RoricBeam(rightOrbX, orbY, rightStartAng, rightEndAng, groundY, Direction.RIGHT));
+        }
+        else {
+            double leftStartAng = Math.atan2(dy, (3.0 * TILES_SIZE) - leftOrbX);
+            double leftEndAng = Math.atan2(dy, (centerX - 2.2 * TILES_SIZE) - leftOrbX);
+            double rightStartAng = Math.atan2(dy, ((level.getLevelTilesWidth() - 3.0) * TILES_SIZE) - rightOrbX);
+            double rightEndAng = Math.atan2(dy, (centerX + 2.2 * TILES_SIZE) - rightOrbX);
+            activeSpells.add(new RoricBeam(leftOrbX, orbY, leftStartAng, leftEndAng, groundY, Direction.RIGHT));
+            activeSpells.add(new RoricBeam(rightOrbX, orbY, rightStartAng, rightEndAng, groundY, Direction.LEFT));
+        }
     }
 
     public void activateArrowRain() {
@@ -146,16 +200,24 @@ public class SpellManager {
     public void spawnSkyBeam() {
         Level currentLevel = context.getLevelManager().getCurrentLevel();
         int levelWidthInTiles = currentLevel.getLevelTilesWidth();
-        int maxPixelX = levelWidthInTiles * TILES_SIZE;
-        int xPos = rand.nextInt(maxPixelX);
-        int yPos = 0;
-        activeSpells.add(new RoricSkyBeam(SpellType.RORIC_SKY_BEAM, xPos, yPos, false));
+        int minPixelX = 2 * TILES_SIZE;
+        int maxPixelX = Math.max(minPixelX + TILES_SIZE, (levelWidthInTiles - 3) * TILES_SIZE);
+        int xPos = minPixelX + rand.nextInt(maxPixelX - minPixelX);
+        double groundY = resolveArenaGroundY(xPos, currentLevel);
+        activeSpells.add(new RoricSkyBeam(SpellType.RORIC_SKY_BEAM, xPos, 0, false, groundY));
     }
 
     public void spawnSkyBeamAt(int xPos) {
+        Level currentLevel = context.getLevelManager().getCurrentLevel();
         int xOffset = (int) (24 * SCALE);
-        int yPos = 0;
-        activeSpells.add(new RoricSkyBeam(SpellType.RORIC_SKY_BEAM, xPos - xOffset, yPos, true));
+        double groundY = resolveArenaGroundY(xPos, currentLevel);
+        activeSpells.add(new RoricSkyBeam(SpellType.RORIC_SKY_BEAM, xPos - xOffset, 0, true, groundY));
+    }
+
+    private double resolveArenaGroundY(int worldX, Level level) {
+        int clampedX = Math.max(TILES_SIZE * 2, Math.min((level.getLevelTilesWidth() - 2) * TILES_SIZE, worldX));
+        double startY = (context.getPlayer() != null) ? Math.min(context.getPlayer().getHitBox().y, 6.0 * TILES_SIZE) : (5.0 * TILES_SIZE);
+        return getGroundY(clampedX, Math.max(2.0 * TILES_SIZE, startY), level.getLvlData());
     }
 
     public void startArrowRainTelegraph(Player player) {

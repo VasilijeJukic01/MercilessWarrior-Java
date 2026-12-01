@@ -1,18 +1,21 @@
 package platformer.model.world;
 
 import lombok.Getter;
+import platformer.core.GameClock;
 import platformer.core.GameContext;
+import platformer.model.combat.CombatSequenceManager;
 import platformer.model.effects.EffectManager;
-import platformer.model.effects.lighting.LightManager;
 import platformer.model.effects.RainManager;
 import platformer.model.effects.TimeCycleManager;
+import platformer.model.effects.decorations.DecorationEffectManager;
+import platformer.model.effects.lighting.LightManager;
 import platformer.model.entities.enemies.EnemyManager;
 import platformer.model.entities.player.Player;
 import platformer.model.gameObjects.ObjectManager;
-import platformer.model.gameObjects.npc.NpcType;
+import platformer.model.levels.BiomeManager;
 import platformer.model.levels.LevelManager;
 import platformer.model.levels.LvlTriggerType;
-import platformer.model.levels.metadata.LevelMetadata;
+import platformer.model.levels.info.RoomData;
 import platformer.model.projectiles.ProjectileManager;
 import platformer.model.quests.QuestManager;
 import platformer.model.spells.SpellManager;
@@ -24,11 +27,12 @@ import static platformer.constants.Constants.*;
 
 /**
  * Encapsulates all the active entities, objects, and environmental systems of a level.
- * This class acts as a container for the game's interactive world, handling the collective update and render calls for its components.
+ * Acts as a container for the game's interactive world, handling collective update and render calls.
  */
 @Getter
 public class GameWorld {
 
+    private final GameClock gameClock;
     private final Player player;
     private final LevelManager levelManager;
     private final ObjectManager objectManager;
@@ -41,8 +45,11 @@ public class GameWorld {
     private final LightManager lightManager;
     private final QuestManager questManager;
     private final WorldMemoryManager worldMemoryManager;
+    private final DecorationEffectManager decorationEffectManager;
+    private final CombatSequenceManager combatSequenceManager;
 
     public GameWorld(GameContext context) {
+        this.gameClock = context.getGameClock();
         this.levelManager = context.getLevelManager();
         this.effectManager = context.getEffectManager();
         this.rainManager = context.getRainManager();
@@ -54,8 +61,11 @@ public class GameWorld {
         this.timeCycleManager = context.getTimeCycleManager();
         this.questManager = context.getQuestManager();
         this.worldMemoryManager = context.getWorldMemoryManager();
+        this.decorationEffectManager = context.getDecorationEffectManager();
+        this.combatSequenceManager = context.getCombatSequenceManager();
 
         this.player = new Player(PLAYER_X, PLAYER_Y, PLAYER_WIDTH, PLAYER_HEIGHT, context);
+        context.setPlayer(this.player);
         this.player.loadLvlData(levelManager.getCurrentLevel().getLvlData());
         this.player.setSpawn(levelManager.getCurrentLevel().getPlayerSpawn(LvlTriggerType.SPAWN_B));
 
@@ -66,32 +76,27 @@ public class GameWorld {
         this.enemyManager.loadEnemies(levelManager.getCurrentLevel());
         this.objectManager.loadObjects(levelManager.getCurrentLevel());
         reinitializeParticles();
+        this.decorationEffectManager.rebuildForCurrentLevel();
     }
 
-    private void reinitializeParticles() {
-        LevelMetadata metadata = levelManager.getCurrentLevelMetadata();
-        boolean particlesEnabled = metadata == null || metadata.getAmbientParticlesEnabled() == null || metadata.getAmbientParticlesEnabled();
+    public void reinitializeParticles() {
+        RoomData roomData = levelManager.getCurrentRoomData();
+        boolean particlesEnabled = roomData == null || roomData.getAmbientParticlesEnabled() == null || roomData.getAmbientParticlesEnabled();
         effectManager.setAmbientEffectsActive(particlesEnabled);
 
         if (particlesEnabled) {
             int levelWidth = levelManager.getCurrentLevel().getLevelTilesWidth() * TILES_SIZE;
             int levelHeight = levelManager.getCurrentLevel().getLevelTilesHeight() * TILES_SIZE;
             effectManager.reinitializeAmbientParticles(levelWidth, levelHeight);
-            // TODO: Temporary
-            boolean isStormPeak = metadata != null && "FOREST_STORM_PEAK".equals(metadata.getBackgroundId());
+            boolean isStormPeak = BiomeManager.getInstance().isStormMode(roomData);
             effectManager.setStormPeakMode(isStormPeak);
         }
     }
 
-    private void checkFollowerSpawn() {
-        NpcType followerType = questManager.getActiveFollowerType();
-        if (followerType != null) objectManager.spawnFollower(followerType, (int) player.getHitBox().x, (int) player.getHitBox().y);
-        else objectManager.despawnFollower();
-    }
-
     // Core
     public void update() {
-        player.update();
+        if (gameClock != null) gameClock.tick();
+        if (updateSpecial()) return;;
         levelManager.updateGrassInteraction(player);
         enemyManager.update(levelManager.getCurrentLevel().getLvlData(), player, objectManager.getActiveFollower());
         objectManager.update(levelManager.getCurrentLevel().getLvlData(), player);
@@ -100,6 +105,26 @@ public class GameWorld {
         lightManager.update(timeCycleManager);
         spellManager.update();
         effectManager.updateTimeOfDay(timeCycleManager);
+        decorationEffectManager.update();
+        effectManager.update();
+        rainManager.update();
+    }
+
+    private boolean updateSpecial() {
+        if (combatSequenceManager.updateAndCheckWorldFreeze(player, levelManager)) {
+            updateAmbientVisualsOnly();
+            return true;
+        }
+        player.update();
+        if (player.getUltimateHandler().isActive()) {
+            updateAmbientVisualsOnly();
+            return true;
+        }
+        return false;
+    }
+
+    private void updateAmbientVisualsOnly() {
+        lightManager.update(timeCycleManager);
         effectManager.update();
         rainManager.update();
     }
@@ -125,25 +150,54 @@ public class GameWorld {
         objectManager.secondRender(g, xLevelOffset, yLevelOffset);
         lightManager.renderPostProcessing(g);
         effectManager.renderAmbientEffectsAbove(g, xLevelOffset, yLevelOffset);
+        decorationEffectManager.render(g, xLevelOffset, yLevelOffset);
         if (!isDarkPhase) projectileManager.render(g, xLevelOffset, yLevelOffset);
         spellManager.render(g, xLevelOffset, yLevelOffset);
         effectManager.renderForegroundEffects(g, xLevelOffset, yLevelOffset);
+        player.getUltimateHandler().render(g, xLevelOffset, yLevelOffset);
+        combatSequenceManager.render(g, xLevelOffset, yLevelOffset);
+        renderLevelBoundsFraming(g, xLevelOffset, yLevelOffset);
+    }
+
+    /**
+     * Masks empty viewport margins outside narrow vertical or compact rooms with black borders.
+     */
+    private void renderLevelBoundsFraming(Graphics g, int xLevelOffset, int yLevelOffset) {
+        int levelPixelW = levelManager.getCurrentLevel().getLevelTilesWidth() * TILES_SIZE;
+        int levelPixelH = levelManager.getCurrentLevel().getLevelTilesHeight() * TILES_SIZE;
+
+        g.setColor(Color.BLACK);
+        if (levelPixelW < GAME_WIDTH) {
+            int leftMargin = Math.max(0, -xLevelOffset);
+            int rightStart = Math.max(0, levelPixelW - xLevelOffset);
+            if (leftMargin > 0) g.fillRect(0, 0, leftMargin, GAME_HEIGHT);
+            if (rightStart < GAME_WIDTH) g.fillRect(rightStart, 0, GAME_WIDTH - rightStart, GAME_HEIGHT);
+        }
+        if (levelPixelH < GAME_HEIGHT) {
+            int topMargin = Math.max(0, -yLevelOffset);
+            int bottomStart = Math.max(0, levelPixelH - yLevelOffset);
+            if (topMargin > 0) g.fillRect(0, 0, GAME_WIDTH, topMargin);
+            if (bottomStart < GAME_HEIGHT) g.fillRect(0, bottomStart, GAME_WIDTH, GAME_HEIGHT - bottomStart);
+        }
     }
 
     private void renderBackground(int xLevelOffset, int yLevelOffset, Graphics g) {
         BufferedImage bg = levelManager.getCurrentBackground();
-        if (levelManager.getCurrentLevelMetadata().getTileset().equals("Invisible")) {
-            g.drawImage(bg, -xLevelOffset, -yLevelOffset, null);
+        RoomData roomData = levelManager.getCurrentRoomData();
+        if (roomData != null && "Invisible".equalsIgnoreCase(roomData.getEffectiveTileset())) {
+            int levelW = levelManager.getCurrentLevel().getLevelTilesWidth() * TILES_SIZE;
+            int levelH = levelManager.getCurrentLevel().getLevelTilesHeight() * TILES_SIZE;
+            g.drawImage(bg, -xLevelOffset, -yLevelOffset, levelW, levelH, null);
         }
         else {
             double parallaxScale = 1.15;
             int drawW = (int) (GAME_WIDTH * parallaxScale);
             int drawH = (int) (GAME_HEIGHT * parallaxScale);
-            int maxX = Math.max(1, levelManager.getCurrentLevel().getXMaxLevelOffset());
-            int maxY = Math.max(1, levelManager.getCurrentLevel().getYMaxLevelOffset());
+            int rawMaxX = levelManager.getCurrentLevel().getXMaxLevelOffset();
+            int rawMaxY = levelManager.getCurrentLevel().getYMaxLevelOffset();
 
-            double progressX = Math.min(1.0, Math.max(0.0, (double) xLevelOffset / maxX));
-            double progressY = Math.min(1.0, Math.max(0.0, (double) yLevelOffset / maxY));
+            double progressX = (rawMaxX <= 0) ? 0.5 : Math.min(1.0, Math.max(0.0, (double) xLevelOffset / rawMaxX));
+            double progressY = (rawMaxY <= 0) ? 0.5 : Math.min(1.0, Math.max(0.0, (double) yLevelOffset / rawMaxY));
             int bgX = (int) -((drawW - GAME_WIDTH) * progressX);
             int bgY = (int) -((drawH - GAME_HEIGHT) * progressY);
 
@@ -152,26 +206,26 @@ public class GameWorld {
     }
 
     // Reset
-    public void reset() {
-        worldMemoryManager.reset();
-        enemyManager.reset();
-        player.reset();
-        objectManager.reset();
+    /**
+     * Resets transient combat, particle, weather, and lighting state without touching persistent progression.
+     */
+    public void clearTransientEffects() {
         projectileManager.reset();
         spellManager.reset();
         effectManager.reset();
         lightManager.reset();
         rainManager.reset();
         timeCycleManager.reset();
-        reinitializeParticles();
+        decorationEffectManager.reset();
+        combatSequenceManager.reset();
     }
 
-    public void levelLoadReset(LvlTriggerType spawn, int spawnX, int spawnY) {
-        spellManager.initBossSpells();
-        enemyManager.loadEnemies(levelManager.getCurrentLevel());
-        objectManager.loadObjects(levelManager.getCurrentLevel());
-        player.setSpawn(levelManager.getCurrentLevel().getPlayerSpawn(spawn, spawnX, spawnY));
-        checkFollowerSpawn();
+    public void reset() {
+        worldMemoryManager.reset();
+        objectManager.reset();
+        enemyManager.reset();
+        player.reset();
+        clearTransientEffects();
         reinitializeParticles();
     }
 }

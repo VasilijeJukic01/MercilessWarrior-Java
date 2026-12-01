@@ -29,6 +29,7 @@ public class BalanceManager {
         private ConsumableBalance consumables = new ConsumableBalance();
         private CombatBalance combat = new CombatBalance();
         private Map<String, EnemyBalance> enemies = Collections.emptyMap();
+        private Map<String, Map<String, Double>> equipmentSets = Collections.emptyMap();
     }
 
     @Getter
@@ -54,6 +55,14 @@ public class BalanceManager {
         private int xpPerLevelMultiplier = 850;
         private int tokensPerLevel = 1;
         private int levelsPerToken = 1;
+        private double ultimateMaxCharge = 100.0;
+        private double ultimateHitCharge = 12.0;
+        private double ultimateCritCharge = 20.0;
+        private double ultimateParryCharge = 25.0;
+        private int ultimateCircleShrinkTicks = 85;
+        private double ultimatePerfectDamageMult = 2.4;
+        private double ultimateGoodDamageMult = 1.4;
+        private double ultimateMissDamageMult = 0.35;
     }
 
     @Getter
@@ -74,7 +83,6 @@ public class BalanceManager {
         private int roricTrapDamage = 10;
         private int roricTrapHealth = 10;
         private double lightningSpellDamage = 20;
-        private double flashSpellDamage = 10;
         private double arrowRainSpellDamage = 10;
         private double roricBeamSpellDamage = 15;
         private double roricSkyBeamSpellDamage = 15;
@@ -136,5 +144,10 @@ public class BalanceManager {
     public EnemyBalance getEnemyBalance(EnemyType type) {
         if (type == null || config.getEnemies() == null) return new EnemyBalance();
         return config.getEnemies().getOrDefault(type.name(), new EnemyBalance());
+    }
+
+    public Map<String, Double> getSetBonus(String setName) {
+        if (config.getEquipmentSets() == null) return null;
+        return config.getEquipmentSets().get(setName);
     }
 }

@@ -11,6 +11,7 @@ import platformer.model.entities.player.Player;
 import platformer.model.entities.player.PlayerAction;
 import platformer.model.gameObjects.GameObject;
 import platformer.model.gameObjects.ObjType;
+import platformer.model.levels.info.RoomData;
 import platformer.model.levels.metadata.*;
 import platformer.model.levels.render.DecorationRenderer;
 import platformer.utils.ImageUtils;
@@ -29,35 +30,39 @@ import static platformer.constants.Constants.*;
 import static platformer.constants.FilePaths.*;
 
 /**
- * Manages loading, caching, and rendering of levels in the world graph.
+ * Manages loading, caching, and rendering of unified JSON rooms in the world graph.
  */
 public class LevelManager {
+
+    private static final int MAX_CACHED_LEVELS = 6;
 
     private GameContext context;
     private final LevelObjectManager levelObjectManager;
     private final DecorationRenderer decorationRenderer;
     private final BackgroundManager backgroundManager;
-    private final Map<Point, ObjectMetadata> decorationMetadata;
 
     private final Map<String, BufferedImage[]> tilesetSprites = new HashMap<>();
-    private final Map<String, Map<Integer, DecorationMetadata>> decorationSets = new HashMap<>();
-    private final Map<String, Level> levels = new HashMap<>();
+    private final Map<String, Map<String, DecorationMetadata>> decorationSets = new HashMap<>();
+    private final Map<String, RoomData> roomDataCache = new HashMap<>();
+    private final Map<String, Level> levels = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Level> eldest) {
+            return size() > MAX_CACHED_LEVELS && eldest.getValue() != currentLevel;
+        }
+    };
     private WorldMapMetadata worldMap;
 
     private Level arenaLevel;
     private Level currentLevel;
-    private String currentLevelId = "level00";
+    private String currentLevelId = "begin";
     private BufferedImage currentBackground;
-    private LevelMetadata currentLevelMetadata, arenaLevelMetadata;
-    private final Map<String, LevelMetadata> metadataCache = new HashMap<>();
 
-    // Effects
-    private final Set<Point> touchedGrassTiles = new HashSet<>();
+    // Foliage interaction tracking
+    private final Set<PlacedDecoration> touchedGrassDecos = new HashSet<>();
 
     public record TotemNode(int totemId, String levelId, String totemName) { }
 
     public LevelManager() {
-        this.decorationMetadata = new HashMap<>();
         this.backgroundManager = new BackgroundManager();
         this.currentBackground = backgroundManager.getDefaultBackground();
         this.levelObjectManager = new LevelObjectManager();
@@ -71,7 +76,6 @@ public class LevelManager {
     public void wire(GameContext context) {
         this.context = context;
         this.currentLevel = getOrLoadLevel(currentLevelId);
-        loadMetadata();
         loadBackground();
     }
 
@@ -92,28 +96,25 @@ public class LevelManager {
     }
 
     /**
-     * Lazily loads a level by its string ID if it hasn't been loaded yet, and caches it.
+     * Lazily loads a level from {@code /levels/<levelId>.json} and caches it in the LRU map.
      */
     private Level getOrLoadLevel(String levelId) {
         if (levels.containsKey(levelId)) return levels.get(levelId);
 
-        BufferedImage levelImg = ImageUtils.importImage(LEVEL_SPRITES.replace("$", levelId), -1, -1);
-        if (levelImg == null) {
-            Logger.getInstance().notify("Level image not found for ID: " + levelId, Message.WARNING);
+        RoomData data = getRoomData(levelId);
+        if (data == null) {
+            Logger.getInstance().notify("Room JSON not found for ID: " + levelId, Message.WARNING);
             return null;
         }
 
-        LevelMetadata meta = loadMetadataForLevel(levelId);
-        String tileset = (meta != null && meta.getTileset() != null) ? meta.getTileset() : "Forest";
-
-        Level level = new Level(levelImg, tileset);
+        Level level = new Level(data);
         levels.put(levelId, level);
         return level;
     }
 
     private void loadTilesets() {
         try (InputStreamReader reader = new InputStreamReader(AssetManager.getInstance().getResourceAsStream(TILESET_META))) {
-            Type listType = new TypeToken<List<TilesetMetadata>>(){}.getType();
+            Type listType = new TypeToken<List<TilesetMetadata>>() {}.getType();
             List<TilesetMetadata> tilesetMetadata = new Gson().fromJson(reader, listType);
 
             for (TilesetMetadata meta : tilesetMetadata) {
@@ -143,9 +144,9 @@ public class LevelManager {
             Map<String, List<DecorationMetadata>> loadedSets = new Gson().fromJson(reader, type);
 
             for (Map.Entry<String, List<DecorationMetadata>> entry : loadedSets.entrySet()) {
-                Map<Integer, DecorationMetadata> decoMap = new HashMap<>();
+                Map<String, DecorationMetadata> decoMap = new HashMap<>();
                 for (DecorationMetadata meta : entry.getValue()) {
-                    decoMap.put(meta.getColorValue(), meta);
+                    if (meta.getId() != null) decoMap.put(meta.getId(), meta);
                 }
                 decorationSets.put(entry.getKey(), decoMap);
             }
@@ -159,18 +160,13 @@ public class LevelManager {
      * It loads the arena level image and creates a new Level object for it.
      */
     private void buildArenaLevels() {
-        BufferedImage arenaImg = ImageUtils.importImage(LEVEL_SPRITES.replace("$", "levelarena1"), -1, -1);
-        if (arenaImg != null) {
-            arenaLevelMetadata = loadMetadataForLevel("levelarena1");
-            String tileset = (arenaLevelMetadata != null && arenaLevelMetadata.getTileset() != null) ? arenaLevelMetadata.getTileset() : "Forest";
-            arenaLevel = new Level(arenaImg, tileset);
+        RoomData arenaData = getRoomData("levelarena1");
+        if (arenaData != null) {
+            arenaLevel = new Level(arenaData);
         }
     }
 
-    // Level flow
-    /**
-     * Resolves the underlying filename for a logical room ID. If a room has been restored, loads <levelId>_restored instead.
-     */
+    // Level Flow
     private String resolveEffectiveFileId(String levelId) {
         if (context != null && context.getWorldMemoryManager() != null) {
             if (context.getWorldMemoryManager().hasFlag("RESTORED_" + levelId)) {
@@ -187,15 +183,8 @@ public class LevelManager {
             if (context.getGameState() != null) context.getGameState().getGame().startMenuState();
             return;
         }
-        loadMetadata();
-        context.getWorldMemoryManager().onRoomEntered(currentLevelId, newLevel);
         this.currentLevel = newLevel;
-        context.getPlayer().loadLvlData(newLevel.getLvlData());
-        context.getEnemyManager().loadEnemies(newLevel);
-        context.getObjectManager().loadObjects(newLevel);
-        context.getSpellManager().initBossSpells();
-        context.getMinimapManager().changeLevel();
-        context.getPlayer().activateMinimap(true);
+        context.getWorldMemoryManager().onRoomEntered(currentLevelId, newLevel);
         loadBackground();
     }
 
@@ -203,7 +192,7 @@ public class LevelManager {
      * Transitions to the specified target level ID in the world graph.
      */
     public void loadLevelById(String targetLevelId) {
-        Level next = getOrLoadLevel(targetLevelId);
+        Level next = getOrLoadLevel(resolveEffectiveFileId(targetLevelId));
         if (next == null) context.getGameState().getGame().startMenuState();
         else {
             this.currentLevelId = targetLevelId;
@@ -234,65 +223,32 @@ public class LevelManager {
     }
 
     private void loadBackground() {
-        if (currentLevelMetadata != null && currentLevelMetadata.getBackgroundId() != null) {
-            this.currentBackground = backgroundManager.getBackground(currentLevelMetadata.getBackgroundId());
-        }
-        else this.currentBackground = backgroundManager.getDefaultBackground();
-    }
-
-    private LevelMetadata loadMetadataForLevel(String levelName) {
-        String jsonPath = "/meta/" + levelName + ".json";
-        try (InputStream is = AssetManager.getInstance().getResourceAsStream(jsonPath)) {
-            if (is == null) return null;
-            try (InputStreamReader reader = new InputStreamReader(is, StandardCharsets.UTF_8)) {
-                return new Gson().fromJson(reader, LevelMetadata.class);
-            }
-        } catch (Exception e) {
-            Logger.getInstance().notify("Could not load metadata for " + levelName + ": " + e.getMessage(), Message.ERROR);
-            return null;
-        }
-    }
-
-    private void loadMetadata() {
-        String effectiveId = resolveEffectiveFileId(currentLevelId);
-        this.currentLevelMetadata = loadMetadataForLevel(effectiveId);
-        loadMetadataDecorations();
-    }
-
-    private void loadMetadataDecorations() {
-        decorationMetadata.clear();
-        if (currentLevelMetadata != null && currentLevelMetadata.getDecorations() != null) {
-            for (ObjectMetadata meta : currentLevelMetadata.getDecorations()) {
-                decorationMetadata.put(new Point(meta.getX(), meta.getY()), meta);
-            }
+        RoomData data = getCurrentRoomData();
+        if (data != null && data.getBackgroundId() != null) {
+            boolean scaleToViewport = !"Invisible".equalsIgnoreCase(data.getEffectiveTileset());
+            this.currentBackground = backgroundManager.getBackground(data.getBackgroundId(), scaleToViewport);
+        } else {
+            this.currentBackground = backgroundManager.getDefaultBackground();
         }
     }
 
     public void switchToArena() {
         if (arenaLevel != null) {
             this.currentLevel = arenaLevel;
-            this.currentLevelMetadata = arenaLevelMetadata;
             loadBackground();
         }
         else Logger.getInstance().notify("Arena level is not loaded!", Message.ERROR);
     }
 
-    public void setInteriorLevel(Level interiorLevel, LevelMetadata meta) {
+    public void setInteriorLevel(Level interiorLevel) {
         this.currentLevel = interiorLevel;
-        this.currentLevelMetadata = meta;
-        loadMetadataDecorations();
         loadBackground();
     }
 
     public void restoreMainMap() {
         String effectiveId = resolveEffectiveFileId(currentLevelId);
         this.currentLevel = getOrLoadLevel(effectiveId);
-        loadMetadata();
         loadBackground();
-
-        context.getLightManager().releaseAmbientDarkness();
-        boolean particles = currentLevelMetadata == null || currentLevelMetadata.getAmbientParticlesEnabled() == null || currentLevelMetadata.getAmbientParticlesEnabled();
-        context.getEffectManager().setAmbientEffectsActive(particles);
     }
 
     /**
@@ -304,7 +260,6 @@ public class LevelManager {
         if (variantLevel == null) return;
 
         this.currentLevel = variantLevel;
-        loadMetadata();
         loadBackground();
 
         context.getPlayer().loadLvlData(variantLevel.getLvlData());
@@ -312,34 +267,41 @@ public class LevelManager {
         context.getObjectManager().loadObjects(variantLevel);
         context.getSpellManager().initBossSpells();
         context.getCamera().updateLevelBounds(variantLevel);
+        context.getDecorationEffectManager().rebuildForCurrentLevel();
 
-        boolean particles = currentLevelMetadata == null || currentLevelMetadata.getAmbientParticlesEnabled() == null || currentLevelMetadata.getAmbientParticlesEnabled();
+        RoomData data = variantLevel.getRoomData();
+        boolean particles = data.getAmbientParticlesEnabled() == null || data.getAmbientParticlesEnabled();
         context.getEffectManager().setAmbientEffectsActive(particles);
     }
 
-    public void checkDecorationCut(java.awt.geom.Rectangle2D.Double attackBox) {
+    public void checkDecorationCut(Rectangle2D.Double attackBox) {
         Level level = currentLevel;
-        Map<Integer, DecorationMetadata> currentDecoSet = decorationSets.get(level.getTilesetName());
-        if (currentDecoSet == null) return;
+        if (level == null) return;
 
         int startX = Math.max(0, (int) (attackBox.x / TILES_SIZE) - 2);
-        int endX = Math.min(level.getLvlData().length - 1, (int) ((attackBox.x + attackBox.width) / TILES_SIZE) + 2);
+        int endX = Math.min(level.getLevelTilesWidth() - 1, (int) ((attackBox.x + attackBox.width) / TILES_SIZE) + 2);
         int startY = Math.max(0, (int) (attackBox.y / TILES_SIZE) - 2);
-        int endY = Math.min(level.getLvlData()[0].length - 1, (int) ((attackBox.y + attackBox.height) / TILES_SIZE) + 2);
+        int endY = Math.min(level.getLevelTilesHeight() - 1, (int) ((attackBox.y + attackBox.height) / TILES_SIZE) + 2);
+
         for (int i = startX; i <= endX; i++) {
             for (int j = startY; j <= endY; j++) {
-                if (level.isDecorationCut(i, j)) continue;
-                DecorationMetadata decoMeta = currentDecoSet.get(level.getDecoSpriteIndex(i, j));
-                if (decoMeta == null || !decoMeta.isCuttable()) continue;
+                List<PlacedDecoration> list = level.getDecorationsAt(i, j);
+                if (list.isEmpty()) continue;
 
-                int offsetX = (int) (decoMeta.getXOffset() / 2.0 * SCALE), offsetY = (int) (decoMeta.getYOffset() / 2.0 * SCALE);
-                int decoWid = (int) (decoMeta.getWid() / 2.0 * SCALE), decoHei = (int) (decoMeta.getHei() / 2.0 * SCALE);
-                int worldX = (TILES_SIZE * i) + offsetX, worldY = (TILES_SIZE * j) + offsetY;
-                Rectangle2D.Double decoBounds = new Rectangle2D.Double(worldX, worldY, decoWid, decoHei);
-                if (attackBox.intersects(decoBounds)) {
-                    level.markDecorationCut(i, j);
-                    int slashDir = context.getPlayer() != null ? context.getPlayer().getFlipSign() : 0;
-                    context.getEffectManager().spawnDustParticles(decoBounds.getCenterX(), decoBounds.getCenterY(), 14, DustType.HERB_CUT, slashDir, null);
+                for (PlacedDecoration deco : list) {
+                    if (deco.isCut()) continue;
+                    DecorationMetadata decoMeta = getDecorationMetadata(deco.getResolvedTileset(), deco.getId());
+                    if (decoMeta == null || !decoMeta.isCuttable()) continue;
+
+                    int offsetX = (int) (decoMeta.getXOffset() / 2.0 * SCALE) + (int) (deco.getOffsetX() / 2.0 * SCALE);
+                    int offsetY = (int) (decoMeta.getYOffset() / 2.0 * SCALE) + (int) (deco.getOffsetY() / 2.0 * SCALE);
+                    int decoWid = (int) (decoMeta.getWid() / 2.0 * SCALE), decoHei = (int) (decoMeta.getHei() / 2.0 * SCALE);
+                    Rectangle2D.Double decoBounds = new Rectangle2D.Double((TILES_SIZE * i) + offsetX, (TILES_SIZE * j) + offsetY, decoWid, decoHei);
+                    if (attackBox.intersects(decoBounds)) {
+                        deco.setCut(true);
+                        int slashDir = context.getPlayer() != null ? context.getPlayer().getFlipSign() : 0;
+                        context.getEffectManager().spawnDustParticles(decoBounds.getCenterX(), decoBounds.getCenterY(), 14, DustType.HERB_CUT, slashDir, null);
+                    }
                 }
             }
         }
@@ -352,72 +314,65 @@ public class LevelManager {
         Level level = currentLevel;
         if (level == null || player == null) return;
 
-        Map<Integer, DecorationMetadata> currentDecoSet = decorationSets.get(level.getTilesetName());
-        if (currentDecoSet == null) return;
-
         Rectangle2D.Double pBox = player.getHitBox();
         boolean isMoving = Math.abs(player.getHorizontalSpeed()) > 0.1;
         boolean isDashing = player.checkAction(PlayerAction.DASH);
         int startX = Math.max(0, (int) (pBox.x / TILES_SIZE) - 1);
-        int endX = Math.min(level.getLvlData().length - 1, (int) ((pBox.x + pBox.width) / TILES_SIZE) + 1);
+        int endX = Math.min(level.getLevelTilesWidth() - 1, (int) ((pBox.x + pBox.width) / TILES_SIZE) + 1);
         int startY = Math.max(0, (int) (pBox.y / TILES_SIZE) - 1);
-        int endY = Math.min(level.getLvlData()[0].length - 1, (int) ((pBox.y + pBox.height) / TILES_SIZE) + 1);
+        int endY = Math.min(level.getLevelTilesHeight() - 1, (int) ((pBox.y + pBox.height) / TILES_SIZE) + 1);
 
-        Set<Point> currentlyIntersecting = new HashSet<>();
-        Set<Point> activelyPushedTiles = new HashSet<>();
+        Set<PlacedDecoration> currentlyIntersecting = new HashSet<>();
+        Set<PlacedDecoration> activelyPushed = new HashSet<>();
 
         for (int i = startX; i <= endX; i++) {
             for (int j = startY; j <= endY; j++) {
-                if (level.isDecorationCut(i, j)) continue;
-                DecorationMetadata decoMeta = currentDecoSet.get(level.getDecoSpriteIndex(i, j));
-                if (decoMeta == null || !"BOTTOM".equalsIgnoreCase(decoMeta.getSway())) continue;
+                List<PlacedDecoration> list = level.getDecorationsAt(i, j);
+                if (list.isEmpty()) continue;
 
-                int offsetX = (int) (decoMeta.getXOffset() / 2.0 * SCALE), offsetY = (int) (decoMeta.getYOffset() / 2.0 * SCALE);
-                int decoWid = (int) (decoMeta.getWid() / 2.0 * SCALE);
-                int decoHei = (int) (decoMeta.getHei() / 2.0 * SCALE);
+                for (PlacedDecoration deco : list) {
+                    if (deco.isCut()) continue;
+                    DecorationMetadata decoMeta = getDecorationMetadata(deco.getResolvedTileset(), deco.getId());
+                    if (decoMeta == null || decoMeta.getSway() == null) continue;
+                    String sway = decoMeta.getSway().toUpperCase();
+                    if (!sway.equals("BOTTOM") && !sway.equals("BOTTOM_SLOW") && !sway.equals("TOP_FRINGE")) continue;
 
-                int worldX = (TILES_SIZE * i) + offsetX;
-                int worldY = (TILES_SIZE * j) + offsetY;
-                Rectangle2D.Double decoBounds = new Rectangle2D.Double(worldX, worldY, decoWid, decoHei);
+                    int offsetX = (int) (decoMeta.getXOffset() / 2.0 * SCALE) + (int) (deco.getOffsetX() / 2.0 * SCALE);
+                    int offsetY = (int) (decoMeta.getYOffset() / 2.0 * SCALE) + (int) (deco.getOffsetY() / 2.0 * SCALE);
+                    int decoWid = (int) (decoMeta.getWid() / 2.0 * SCALE);
+                    int decoHei = (int) (decoMeta.getHei() / 2.0 * SCALE);
+                    Rectangle2D.Double decoBounds = new Rectangle2D.Double((TILES_SIZE * i) + offsetX, (TILES_SIZE * j) + offsetY, decoWid, decoHei);
 
-                if (pBox.intersects(decoBounds)) {
-                    Point pt = new Point(i, j);
-                    currentlyIntersecting.add(pt);
-                    if (isMoving) {
-                        activelyPushedTiles.add(pt);
-                        double heightFactor = Math.min(1.0, (double) TILES_SIZE / Math.max(1, decoHei));
-                        double maxBend = (isDashing ? 0.32 : 0.20) * heightFactor;
-                        double targetBend = -player.getFlipSign() * maxBend;
+                    if (pBox.intersects(decoBounds)) {
+                        currentlyIntersecting.add(deco);
+                        if (isMoving) {
+                            activelyPushed.add(deco);
+                            double heightFactor = Math.min(1.0, (double) TILES_SIZE / Math.max(1, decoHei));
+                            double maxBend = (isDashing ? 0.32 : 0.20) * heightFactor;
+                            double targetBend = -player.getFlipSign() * maxBend;
 
-                        double currentBend = level.getDecorationBend(i, j);
-                        double smoothedBend = currentBend + (targetBend - currentBend) * 0.08;
-                        level.setDecorationBend(pt, smoothedBend);
-                        if (!touchedGrassTiles.contains(pt) && decoMeta.isCuttable()) {
-                            int leafCount = isDashing ? 4 : 2;
-                            context.getEffectManager().spawnDustParticles(decoBounds.getCenterX(), decoBounds.getCenterY(), leafCount, DustType.HERB_CUT, player.getFlipSign(), null);
+                            double currentBend = deco.getBend();
+                            double smoothedBend = currentBend + (targetBend - currentBend) * 0.08;
+                            level.registerActiveBend(deco, smoothedBend);
+                            if (!touchedGrassDecos.contains(deco) && decoMeta.isCuttable()) {
+                                int leafCount = isDashing ? 4 : 2;
+                                context.getEffectManager().spawnDustParticles(decoBounds.getCenterX(), decoBounds.getCenterY(), leafCount, DustType.HERB_CUT, player.getFlipSign(), null);
+                            }
                         }
                     }
                 }
             }
         }
 
-        level.getDecorationBends().entrySet().removeIf(entry -> {
-            if (activelyPushedTiles.contains(entry.getKey())) return false;
-            double decayed = entry.getValue() * 0.93;
-            if (Math.abs(decayed) < 0.004) return true;
-            entry.setValue(decayed);
-            return false;
-        });
-
-        touchedGrassTiles.clear();
-        touchedGrassTiles.addAll(currentlyIntersecting);
+        level.decayUnusedBends(activelyPushed);
+        touchedGrassDecos.clear();
+        touchedGrassDecos.addAll(currentlyIntersecting);
     }
 
     // Render
     private void renderDeco(Graphics g, int xLevelOffset, int yLevelOffset, int layer) {
-        Map<Integer, DecorationMetadata> currentDecoSet = decorationSets.get(currentLevel.getTilesetName());
         boolean useLively = context.getWorldMemoryManager() != null && context.getWorldMemoryManager().hasFlag("RESTORED_" + currentLevelId);
-        decorationRenderer.renderLayer(g, currentLevel, currentDecoSet, decorationMetadata, xLevelOffset, yLevelOffset, layer, useLively);
+        decorationRenderer.renderLayer(g, currentLevel, decorationSets, xLevelOffset, yLevelOffset, layer, useLively);
     }
 
     private void renderTerrain(Graphics g, int xLevelOffset, int yLevelOffset, boolean behind) {
@@ -425,21 +380,15 @@ public class LevelManager {
         BufferedImage[] currentTileset = tilesetSprites.get(level.getTilesetName());
         if (currentTileset == null) return;
 
-        int xStart = xLevelOffset / TILES_SIZE;
-        int xEnd = (xLevelOffset + GAME_WIDTH) / TILES_SIZE + 1;
-        int yStart = yLevelOffset / TILES_SIZE;
-        int yEnd = (yLevelOffset + GAME_HEIGHT) / TILES_SIZE + 1;
-        xStart = Math.max(0, xStart);
-        xEnd = Math.min(level.getLevelTilesWidth(), xEnd);
-        yStart = Math.max(0, yStart);
-        yEnd = Math.min(level.getLevelTilesHeight(), yEnd);
+        int xStart = Math.max(0, xLevelOffset / TILES_SIZE);
+        int xEnd = Math.min(level.getLevelTilesWidth(), (xLevelOffset + GAME_WIDTH) / TILES_SIZE + 1);
+        int yStart = Math.max(0, yLevelOffset / TILES_SIZE);
+        int yEnd = Math.min(level.getLevelTilesHeight(), (yLevelOffset + GAME_HEIGHT) / TILES_SIZE + 1);
 
         for (int i = xStart; i < xEnd; i++) {
             for (int j = yStart; j < yEnd; j++) {
-                int tileIndex = level.getSpriteIndex(i, j);
-                if ((!behind && tileIndex < 255) || tileIndex == -1) continue; // Invalid index
-                if (behind && tileIndex >= 255) continue; // Layer behind
-                if (!behind) tileIndex -= 255;
+                int tileIndex = behind ? level.getSpriteIndex(i, j) : level.getFgSpriteIndex(i, j);
+                if (tileIndex < 0 || tileIndex >= currentTileset.length) continue;
                 int x = TILES_SIZE * i - xLevelOffset;
                 int y = TILES_SIZE * j - yLevelOffset;
                 g.drawImage(currentTileset[tileIndex], x, y, null);
@@ -475,8 +424,11 @@ public class LevelManager {
         renderDeco(g, xLevelOffset, yLevelOffset, 0);
         renderDeco(g, xLevelOffset, yLevelOffset, 1);
         if (context.getInteriorManager() == null || !context.getInteriorManager().isInterior()) {
-            g.setColor(new Color(1, 130, 120, 60));
-            g.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+            Color tint = BiomeManager.getInstance().resolveAmbientTint(getCurrentRoomData());
+            if (tint != null) {
+                g.setColor(tint);
+                g.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+            }
         }
         renderDeco(g, xLevelOffset, yLevelOffset, 2);
     }
@@ -491,10 +443,7 @@ public class LevelManager {
         return currentLevel;
     }
 
-    // Spawns
-    /**
-     * Returns a sorted list of all Save Totems that the player has discovered.
-     */
+    // Spawns & Totems
     public List<TotemNode> getUnlockedTotemNodes() {
         List<TotemNode> result = new ArrayList<>();
         if (worldMap == null || worldMap.getRooms() == null || context == null) return result;
@@ -586,22 +535,29 @@ public class LevelManager {
         }
     }
 
+    // Loader
+    /**
+     * Pre-warms all decoration images and spatial transforms for the currently active level.
+     */
+    public void prewarmCurrentLevelDecorations() {
+        if (currentLevel == null) return;
+        boolean useLively = context != null && context.getWorldMemoryManager() != null && context.getWorldMemoryManager().hasFlag("RESTORED_" + currentLevelId);
+        decorationRenderer.prewarmLevel(currentLevel, decorationSets, useLively);
+    }
+
     // Getters
-    public DecorationMetadata getDecorationMetadata(String tilesetName, int colorValue) {
-        Map<Integer, DecorationMetadata> set = decorationSets.get(tilesetName);
-        return (set != null) ? set.get(colorValue) : null;
+    public DecorationMetadata getDecorationMetadata(String tilesetName, String decorationId) {
+        Map<String, DecorationMetadata> set = decorationSets.get(tilesetName);
+        return (set != null && decorationId != null) ? set.get(decorationId) : null;
     }
 
-    public ObjectMetadata getObjectMetadataAt(int tileX, int tileY) {
-        return decorationMetadata.get(new Point(tileX, tileY));
+    public RoomData getRoomData(String levelId) {
+        if (levelId == null) return null;
+        return roomDataCache.computeIfAbsent(levelId, RoomData::load);
     }
 
-    public LevelMetadata getLevelMetadata(String levelName) {
-        return metadataCache.computeIfAbsent(levelName, this::loadMetadataForLevel);
-    }
-
-    public LevelMetadata getCurrentLevelMetadata() {
-        return currentLevelMetadata;
+    public RoomData getCurrentRoomData() {
+        return currentLevel != null ? currentLevel.getRoomData() : null;
     }
 
     public Level getLevel(String levelId) {

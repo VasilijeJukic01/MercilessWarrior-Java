@@ -6,7 +6,8 @@ import java.awt.event.MouseEvent;
 import java.awt.event.WindowEvent;
 
 /**
- * Interface for the game states.
+ * Interface for top-level game states.
+ * Lifecycle and input callbacks default to no-ops so menu states only override the hooks they need.
  */
 public interface State {
 
@@ -22,75 +23,25 @@ public interface State {
      */
     void render(Graphics g);
 
-    /**
-     * Called once when this state becomes the active state.
-     */
-    void enter();
+    default void enter() {}
 
-    /**
-     * Called once just before this state is switched out.
-     */
-    void exit();
+    default void exit() {}
 
-    /**
-     * Handles mouse clicked event.
-     *
-     * @param e the mouse event
-     */
-    void mouseClicked(MouseEvent e);
+    default void mouseClicked(MouseEvent e) {}
 
-    /**
-     * Handles mouse pressed event.
-     *
-     * @param e the mouse event
-     */
-    void mousePressed(MouseEvent e);
+    default void mousePressed(MouseEvent e) {}
 
-    /**
-     * Handles mouse released event.
-     *
-     * @param e the mouse event
-     */
-    void mouseReleased(MouseEvent e);
+    default void mouseReleased(MouseEvent e) {}
 
-    /**
-     * Handles mouse moved event.
-     *
-     * @param e the mouse event
-     */
-    void mouseMoved(MouseEvent e);
+    default void mouseMoved(MouseEvent e) {}
 
-    /**
-     * Handles mouse dragged event.
-     *
-     * @param e the mouse event
-     */
-    void mouseDragged(MouseEvent e);
+    default void mouseDragged(MouseEvent e) {}
 
-    /**
-     * Handles key pressed event.
-     *
-     * @param e the key event
-     */
-    void keyPressed(KeyEvent e);
+    default void keyPressed(KeyEvent e) {}
 
-    /**
-     * Handles key released event.
-     *
-     * @param e the key event
-     */
-    void keyReleased(KeyEvent e);
+    default void keyReleased(KeyEvent e) {}
 
-    /**
-     * Handles window focus gained event.
-     *
-     * @param e the window event
-     */
-    void windowFocusLost(WindowEvent e);
+    default void windowFocusLost(WindowEvent e) {}
 
-    /**
-     * Handles reset event.
-     */
-    void reset();
-
+    default void reset() {}
 }

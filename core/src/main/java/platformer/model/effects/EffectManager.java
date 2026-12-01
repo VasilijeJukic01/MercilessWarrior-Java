@@ -37,6 +37,8 @@ public class EffectManager {
     private SmokeParticle[] smokeParticles;
     private WindParticle[] windParticles;
     private FallingLeafParticle[] fallingLeafParticles;
+    private SunbeamParticle[] sunbeamParticles;
+
     private final AmbientParticleFactory ambientParticleFactory;
     private boolean ambientEffectsActive = true;
     private float dayFactor = 0.0f;
@@ -55,6 +57,7 @@ public class EffectManager {
         this.smokeParticles = new SmokeParticle[0];
         this.windParticles = new WindParticle[0];
         this.fallingLeafParticles = new FallingLeafParticle[0];
+        this.sunbeamParticles = new SunbeamParticle[0];
         preloadAmbientParticleAssets();
     }
 
@@ -64,6 +67,12 @@ public class EffectManager {
      */
     public void preloadAmbientParticleAssets() {
         this.smokeParticleFrames = SpriteManager.getInstance().loadFromSprite(SMOKE_SHEET, 1, 0, SMOKE_W, SMOKE_H, 0, SMOKE_W, SMOKE_H);
+        for (int baseSize = 5; baseSize < 15; baseSize++) {
+            int s = (int) (baseSize * SCALE);
+            dustParticleCache.computeIfAbsent(s, sz ->
+                    SpriteManager.getInstance().loadFromSprite(PARTICLE_SHEET, DEFAULT_PARTICLE_FRAMES, 0, sz, sz, 0, PARTICLE_W, PARTICLE_H)
+            );
+        }
     }
 
     /**
@@ -116,11 +125,21 @@ public class EffectManager {
         return leaves;
     }
 
+    private SunbeamParticle[] loadSunbeamParticles(int levelWidth, int levelHeight) {
+        int beamCount = Math.max(6, (levelWidth / (TILES_SIZE * 5)));
+        SunbeamParticle[] beams = new SunbeamParticle[beamCount];
+        for (int i = 0; i < beams.length; i++) {
+            beams[i] = new SunbeamParticle(levelWidth, levelHeight, i, beamCount);
+        }
+        return beams;
+    }
+
     public void reinitializeAmbientParticles(int levelWidth, int levelHeight) {
         this.ambientParticles = loadDustParticles();
         this.smokeParticles = loadSmokeParticles();
         this.windParticles = loadWindParticles(levelWidth, levelHeight);
         this.fallingLeafParticles = loadFallingLeafParticles(levelWidth, levelHeight);
+        this.sunbeamParticles = loadSunbeamParticles(levelWidth, levelHeight);
     }
 
     public void spawnDustParticles(double x, double y, int count, DustType type, int flipSign, Entity target) {
@@ -201,70 +220,40 @@ public class EffectManager {
                 }
                 if (dayFactor > 0.02f) {
                     Arrays.stream(fallingLeafParticles).forEach(FallingLeafParticle::update);
+                    Arrays.stream(sunbeamParticles).forEach(SunbeamParticle::update);
                 }
             }
         }
     }
 
     private void updateParticleList(List<DustParticle> particles) {
-        try {
-            Iterator<DustParticle> pIterator = particles.iterator();
-            while (pIterator.hasNext()) {
-                DustParticle p = pIterator.next();
-                p.update();
-                if (!p.isActive()) pIterator.remove();
-            }
-        } catch (Exception ignored) {}
+        for (int i = particles.size() - 1; i >= 0; i--) {
+            DustParticle p = particles.get(i);
+            p.update();
+            if (!p.isActive()) particles.remove(i);
+        }
     }
 
     private void updateDamageNumbers() {
-        try {
-            Iterator<DamageNumber> iterator = damageNumbers.iterator();
-            while (iterator.hasNext()) {
-                DamageNumber dn = iterator.next();
-                dn.update();
-                if (!dn.isActive()) iterator.remove();
-            }
-        } catch (Exception ignored) {}
+        for (int i = damageNumbers.size() - 1; i >= 0; i--) {
+            DamageNumber dn = damageNumbers.get(i);
+            dn.update();
+            if (!dn.isActive()) damageNumbers.remove(i);
+        }
     }
 
     private void updateItemPickupTexts() {
-        try {
-            Iterator<ItemPickupText> iterator = itemPickupTexts.iterator();
-            while (iterator.hasNext()) {
-                ItemPickupText text = iterator.next();
-                text.update();
-                if (!text.isActive()) iterator.remove();
-            }
-        } catch (Exception ignored) {}
+        for (int i = itemPickupTexts.size() - 1; i >= 0; i--) {
+            ItemPickupText text = itemPickupTexts.get(i);
+            text.update();
+            if (!text.isActive()) itemPickupTexts.remove(i);
+        }
     }
 
     public void updateTimeOfDay(TimeCycleManager timeCycleManager) {
         if (timeCycleManager == null) return;
-        double time = timeCycleManager.getGameTimeNormalized();
-
-        if (time >= 0.30 && time < 0.70) {
-            // Daytime
-            this.nightFactor = 0.0f;
-            this.dayFactor = 1.0f;
-        }
-        else if (time >= 0.20 && time < 0.30) {
-            // Dawn
-            float progress = (float) ((time - 0.20) / 0.10);
-            this.nightFactor = 1.0f - progress;
-            this.dayFactor = progress;
-        }
-        else if (time >= 0.70 && time < 0.80) {
-            // Dusk
-            float progress = (float) ((time - 0.70) / 0.10);
-            this.nightFactor = progress;
-            this.dayFactor = 1.0f - progress;
-        }
-        else {
-            // Nighttime
-            this.nightFactor = 1.0f;
-            this.dayFactor = 0.0f;
-        }
+        this.dayFactor = timeCycleManager.getDaylightFactor();
+        this.nightFactor = timeCycleManager.getNightFactor();
     }
 
     public void renderAmbientEffectsAbove(Graphics g, int xLevelOffset, int yLevelOffset) {
@@ -275,7 +264,10 @@ public class EffectManager {
             return;
         }
         if (nightFactor > 0.02f) Arrays.stream(windParticles).forEach(p -> p.render(g2d, xLevelOffset, yLevelOffset, nightFactor));
-        if (dayFactor > 0.02f) Arrays.stream(fallingLeafParticles).forEach(p -> p.render(g2d, xLevelOffset, yLevelOffset, dayFactor));
+        if (dayFactor > 0.02f) {
+            Arrays.stream(sunbeamParticles).forEach(p -> p.render(g2d, xLevelOffset, yLevelOffset, dayFactor));
+            Arrays.stream(fallingLeafParticles).forEach(p -> p.render(g2d, xLevelOffset, yLevelOffset, dayFactor));
+        }
     }
 
     public void renderAmbientEffects(Graphics g, int xLevelOffset, int yLevelOffset) {
@@ -302,27 +294,21 @@ public class EffectManager {
     }
 
     private void renderParticleList(Graphics g, int xLevelOffset, int yLevelOffset, List<DustParticle> particles) {
-        try {
-            for (DustParticle particle : particles) {
-                particle.render(g, xLevelOffset, yLevelOffset);
-            }
-        } catch (Exception ignored) { }
+        for (DustParticle particle : particles) {
+            particle.render(g, xLevelOffset, yLevelOffset);
+        }
     }
 
     private void renderDamageNumbers(Graphics g, int xLevelOffset, int yLevelOffset) {
-        try {
-            for (DamageNumber dn : damageNumbers) {
-                dn.render(g, xLevelOffset, yLevelOffset);
-            }
-        } catch (Exception ignored) { }
+        for (DamageNumber damageNumber : damageNumbers) {
+            damageNumber.render(g, xLevelOffset, yLevelOffset);
+        }
     }
 
     private void renderItemPickupTexts(Graphics g, int xLevelOffset, int yLevelOffset) {
-        try {
-            for (ItemPickupText text : itemPickupTexts) {
-                text.render(g, xLevelOffset, yLevelOffset);
-            }
-        } catch (Exception ignored) {}
+        for (ItemPickupText itemPickupText : itemPickupTexts) {
+            itemPickupText.render(g, xLevelOffset, yLevelOffset);
+        }
     }
 
     public void reset() {

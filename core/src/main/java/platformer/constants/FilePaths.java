@@ -15,13 +15,14 @@ public final class FilePaths {
     public static final String PLAYER_ABILITY_SHEET = "/images/player/AbilitiesSheet.png";
 
     // Levels
-    public static final String LEVEL_SPRITES = "/images/levels/rooms/$.png";
+    public static final String LEVEL_DATA = "/levels/$.json";
     public static final String WORLD_MAP_META = "/meta/world_map.json";
     public static final String TILESET_META = "/meta/blocks/tilesets.json";
-    public static final String DECORATION_META ="/meta/blocks/decoration_sets.json";
+    public static final String DECORATION_META = "/meta/blocks/decoration_sets.json";
     public static final String DECORATION_SPRITES = "/images/levels/levelObjects/";
     public static final String MINIMAP = "/images/levels/minimap/minimap.png";
     public static final String MINIMAP_ICONS = "/images/levels/minimap/MapIcons.png";
+    public static final String BIOMES_PATH = "/meta/biomes.json";
 
     public static final String FOREST_BG_1 = "/images/levels/backgrounds/forest1.png";
     public static final String FOREST_BG_2 = "/images/levels/backgrounds/forest2.png";
@@ -34,16 +35,21 @@ public final class FilePaths {
     public static final String FOREST_VILLAGE_BG = "/images/levels/backgrounds/FOREST_VILLAGE.png";
     public static final String FOREST_VILLAGE_ENTRANCE_BG = "/images/levels/backgrounds/FOREST_VILLAGE_ENTRANCE.png";
     public static final String RORIC_ARENA_BG = "/images/levels/backgrounds/RORIC_ARENA.png";
-    public static final String FOREST_THORNS_BG = "/images/levels/backgrounds/FOREST_THORNS.png";
+    public static final String FOREST_HUB_BG = "/images/levels/backgrounds/FOREST_HUB.png";
+    public static final String FOREST_CONNECTOR_BG = "/images/levels/backgrounds/FOREST_CONNECTOR.png";
+    public static final String FOREST_RUINS_BG = "/images/levels/backgrounds/FOREST_RUINS.png";
+    public static final String FOREST_CAVES_BG = "/images/levels/backgrounds/FOREST_CAVES.png";
+    public static final String THORNS_TRIALS_BG = "/images/levels/backgrounds/THORNS_TRIALS.png";
+    public static final String THORNS_PIT_BG = "/images/levels/backgrounds/THORNS_PIT.png";
 
     public static final String TAVERN_BG = "/images/levels/backgrounds/tavern.png";
+    public static final String CRYPT1_BG = "/images/levels/backgrounds/CRYPT1.png";
+    public static final String CRYPT2_BG = "/images/levels/backgrounds/CRYPT2.png";
+    public static final String GOBLIN_CAVE_BG = "/images/levels/backgrounds/GOBLIN_CAVE.png";
+    public static final String CAVE1_BG = "/images/levels/backgrounds/CAVE1.png";
 
     // Enemy
-    public static final String SKELETON_SHEET = "/images/enemies/SkeletonSprite.png";
-    public static final String GHOUL_SHEET = "/images/enemies/GhoulSprite.png";
-    public static final String KNIGHT_SHEET = "/images/enemies/KnightSprite.png";
-    public static final String WRAITH_SHEET = "/images/enemies/WraithSprite.png";
-    public static final String LANCER_SHEET = "/images/enemies/boss/Lancer.png";
+    public static final String ENEMIES_PATH = "/enemies/enemies.json";
     public static final String RORIC_SHEET = "/images/enemies/boss/Roric.png";
 
     // Follower
@@ -71,6 +77,12 @@ public final class FilePaths {
     public static final String JUMP_PAD_SHEET = "/images/objs/JumpPad.png";
     public static final String HERB_IMG = "/images/objs/Herb.png";
     public static final String CELESTIAL_PROJECTILE_SHEET = "/images/objs/CelestialProjectile.png";
+    public static final String CRUMBLING_PLATFORM_IMG = "/images/objs/CrumblingPlatform.png";
+    public static final String PENDULUM_TRAP_IMG = "/images/objs/PendulumTrap.png";
+    public static final String SPORE_TRAP_IMG = "/images/objs/SporeTrap.png";
+    public static final String SAW_TRAP_IMG = "/images/objs/SawTrap.png";
+    public static final String WOOD_BARRICADE_IMG = "/images/objs/WoodBarricade.png";
+    public static final String BRIAR_BARRICADE_IMG = "/images/objs/BriarBarricade.png";
 
     // NPC
     public static final String ANITA_SHEET = "/images/objs/npc/AnitaSprite.png";
@@ -80,10 +92,7 @@ public final class FilePaths {
     public static final String MITCH_SHEET = "/images/objs/npc/MitchSprite.png";
     public static final String ANDELLIA_SHEET = "/images/objs/npc/AndelliaSprite.png";
     public static final String EERYN_SHEET = "/images/objs/npc/EerynSprite.png";
-    public static final String AVATAR_PATH= "/images/avatars/$.png";
-
-    // Dialogue
-    public static final String OBJECT_DIALOGUES = "/dialogues/dialogues.json";
+    public static final String AVATAR_PATH = "/images/avatars/$.png";
 
     // Spells
     public static final String LIGHTNING_SHEET = "/images/spells/LightningSprite.png";
@@ -97,14 +106,13 @@ public final class FilePaths {
     public static final String SMOKE_SHEET = "/images/particles/Smoke.png";
     public static final String RORIC_AURA_SHEET = "/images/particles/RoricAuraEffect.png";
     public static final String LIGHT_METADATA = "/light/decoration_lights.json";
+    public static final String DECORATION_EFFECTS_PATH = "/effects/decoration_effects.json";
 
     // Buttons
     public static final String RUNIC_RECT_BTN_SHEET = "/images/buttons/RunicRectButton.png";
     public static final String RUNIC_SQUARE_BTN_SHEET = "/images/buttons/RunicSquareButton.png";
     public static final String SLIDE_BTN_SHEET = "/images/buttons/SliderButton.png";
     public static final String SLIDER_IMG = "/images/buttons/Slider.png";
-    public static final String LEADERBOARD_BTN_SHEET = "/images/buttons/LeaderboardButtons.png";
-    public static final String CREDITS_BTN_SHEET = "/images/buttons/CreditsButtons.png";
 
     // UI
     public static final String MENU_LOGO = "/images/menu/Logo.png";
@@ -113,14 +121,16 @@ public final class FilePaths {
     public static final String PLAYER_HUD = "/images/PlayerHUD.png";
     public static final String PLAYER_PORTRAIT = "/images/PortraitHUD.png";
     public static final String TIME_CYCLE_ICONS = "/images/player/hud/TimeCycleSheet.png";
-    public static final String SLOT_INVENTORY = "/images/inventory/Slot.png";
-
-    public static final String ORANGE_GLOW = "/images/particles/OrangeGlow.png";
-    public static final String WHITE_RADIAL_GLOW = "/images/particles/WhiteRadialGlow.png";
 
     // Inventory / Shop
     public static final String BALANCE_PATH = "/items/balance.json";
-    public static final String ITEMS_PATH = "/items/items.json";
+    public static final String[] ITEM_CATALOG_PATHS = {
+            "/items/consumables.json",
+            "/items/ores_and_gems.json",
+            "/items/materials.json",
+            "/items/herbs_and_berries.json",
+            "/items/equipment.json"
+    };
     public static final String RECIPES_PATH = "/items/recipes.json";
     public static final String SHOP_INV_PATH = "/items/shop_inventory.json";
     public static final String LOOT_TABLE_PATH = "/items/loot_tables.json";

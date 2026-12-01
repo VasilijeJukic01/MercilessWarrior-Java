@@ -45,4 +45,9 @@ public class Fireball extends Projectile {
         return super.hitBox;
     }
 
+    @Override
+    public boolean isPlayerProjectile() {
+        return true;
+    }
+
 }

@@ -8,8 +8,6 @@ import platformer.model.gameObjects.ObjType;
 import platformer.ui.buttons.UIButtonRenderer;
 
 import java.awt.*;
-import java.awt.geom.AffineTransform;
-import java.awt.image.AffineTransformOp;
 import java.awt.image.BufferedImage;
 
 import static platformer.constants.Constants.*;
@@ -40,13 +38,31 @@ public class Npc extends GameObject implements Interactable {
     }
 
     private void configureAnimSpeed() {
-        if (npcType == NpcType.RORIC) super.animSpeed = 20;
+        if (npcType == NpcType.RORIC || npcType == NpcType.BLACKSMITH || npcType == NpcType.DOG || npcType == NpcType.SIR_DEJANOVIC) {
+            super.animSpeed = 20;
+        }
         else super.animSpeed = 34;
     }
 
     private void configureHitboxOffsets() {
-        if (npcType != NpcType.RORIC) return;
-        hitBox.y -= (int)(100 * SCALE);
+        if (npcType == NpcType.RORIC) {
+            hitBox.y -= (int) (100 * SCALE);
+        }
+        else if (npcType == NpcType.BLACKSMITH) {
+            this.direction = Direction.LEFT;
+            hitBox.x = xPos + (int) (25 * SCALE) + (int) (18 * SCALE);
+            hitBox.y = yPos - npcType.getHei() + TILES_SIZE;
+        }
+        else if (npcType == NpcType.DOG) {
+            this.direction = Direction.LEFT;
+            hitBox.x = xPos + (int) (25 * SCALE) + (int) (11 * SCALE);
+            hitBox.y = yPos - npcType.getHei() + TILES_SIZE;
+        }
+        else if (npcType == NpcType.SIR_DEJANOVIC) {
+            this.direction = Direction.LEFT;
+            hitBox.x = xPos + (int) (25 * SCALE);
+            hitBox.y = yPos - npcType.getHei() + TILES_SIZE;
+        }
     }
 
     @Override
@@ -67,24 +83,18 @@ public class Npc extends GameObject implements Interactable {
 
     @Override
     public void render(Graphics g, int xLevelOffset, int yLevelOffset, BufferedImage[] animations) {
-        int x = (int)hitBox.x - xOffset - xLevelOffset;
-        int y = (int)hitBox.y - yOffset - yLevelOffset;
+        int x = (int) hitBox.x - xOffset - xLevelOffset, y = (int) hitBox.y - yOffset - yLevelOffset;
         BufferedImage image = animations[animIndex];
 
         if (direction == Direction.RIGHT) {
-            AffineTransform tx = AffineTransform.getScaleInstance(-1, 1);
-            tx.translate(-image.getWidth(null), 0);
-            AffineTransformOp op = new AffineTransformOp(tx, AffineTransformOp.TYPE_NEAREST_NEIGHBOR);
-            image = op.filter(image, null);
-
             int hitBoxCenterX = (int) (hitBox.x + hitBox.width / 2);
             x = hitBoxCenterX - (npcType.getWid() / 2) - xLevelOffset;
 
             // Bad sprite alignment fix >.<
             if (npcType == NpcType.KRYSANTHE) x += (int) (20 * SCALE);
+            g.drawImage(image, x + npcType.getWid(), y, -npcType.getWid(), npcType.getHei(), null);
         }
-
-        g.drawImage(image, x, y, npcType.getWid(), npcType.getHei(), null);
+        else g.drawImage(image, x, y, npcType.getWid(), npcType.getHei(), null);
         hitBoxRenderer(g, xLevelOffset, yLevelOffset, Color.MAGENTA);
     }
 
@@ -140,8 +150,13 @@ public class Npc extends GameObject implements Interactable {
     public void renderInteractionUI(Graphics g, int xLevelOffset, int yLevelOffset) {
         if (!active || !alive) return;
         int centerX = (int) (hitBox.getCenterX() - xLevelOffset);
-        int promptY = (int) (hitBox.y - yLevelOffset - 12 * SCALE);
-        UIButtonRenderer.drawInteractionPrompt(g, "TALK", centerX, promptY);
+        int promptY = (int) (hitBox.y - yLevelOffset - 10 * SCALE);
+        String label = switch (npcType) {
+            case BLACKSMITH -> "UPGRADE";
+            case DOG -> "PET";
+            default -> "TALK";
+        };
+        UIButtonRenderer.drawInteractionPrompt(g, label, centerX, promptY);
     }
 
     public DialogueBehavior getDialogueBehavior() {
