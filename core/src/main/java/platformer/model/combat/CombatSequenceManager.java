@@ -112,4 +112,18 @@ public class CombatSequenceManager {
             seq.reset();
         }
     }
+
+    public boolean shouldHideHud() {
+        for (CombatSequence seq : sequences) {
+            if (seq.isActive() && seq.hidesHud()) return true;
+        }
+        return false;
+    }
+
+    public boolean shouldFreezeWorldVisuals() {
+        for (CombatSequence seq : sequences) {
+            if (seq.isActive() && seq.freezesWorldVisuals()) return true;
+        }
+        return false;
+    }
 }

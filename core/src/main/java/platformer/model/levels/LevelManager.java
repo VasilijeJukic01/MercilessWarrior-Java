@@ -369,6 +369,10 @@ public class LevelManager {
         touchedGrassDecos.addAll(currentlyIntersecting);
     }
 
+    public void updateDecorationSway() {
+        decorationRenderer.updateSway();
+    }
+
     // Render
     private void renderDeco(Graphics g, int xLevelOffset, int yLevelOffset, int layer) {
         boolean useLively = context.getWorldMemoryManager() != null && context.getWorldMemoryManager().hasFlag("RESTORED_" + currentLevelId);

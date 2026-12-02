@@ -291,7 +291,10 @@ public class OpenAL implements AudioPlayer<Song, Sound, Ambience> {
     public synchronized void setLevelAudio(Song song, Ambience ambience) {
         this.levelSong = song;
         this.levelAmbience = ambience;
-        if (song != currentSong) {
+        if (song == null) {
+            stopSong();
+        }
+        else if (song != currentSong || !songSource.isPlaying()) {
             playSong(song);
         }
         if (ambience != null) playAmbience(ambience);
@@ -301,6 +304,7 @@ public class OpenAL implements AudioPlayer<Song, Sound, Ambience> {
     @Override
     public synchronized void setLevelSong() {
         if (levelSong != null) playSong(levelSong);
+        else stopSong();
         if (levelAmbience != null) playAmbience(levelAmbience);
         else stopAmbience();
     }

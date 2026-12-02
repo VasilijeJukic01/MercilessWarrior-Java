@@ -31,6 +31,7 @@ public class DecorationRenderer {
         }
     };
     private final BufferedImage underGlowTexture;
+    private double swayTime = 0.0;
 
     public DecorationRenderer(LevelObjectManager levelObjectManager) {
         this.levelObjectManager = levelObjectManager;
@@ -89,12 +90,19 @@ public class DecorationRenderer {
         }
     }
 
+    public void updateSway() {
+        swayTime += 0.010;
+        if (swayTime > Math.PI * 2000.0) {
+            swayTime -= Math.PI * 2000.0;
+        }
+    }
+
     public void renderLayer(Graphics g, Level level, Map<String, Map<String, DecorationMetadata>> decorationSets, int xLevelOffset, int yLevelOffset, int layer, boolean useLively) {
         if (decorationSets == null) return;
         List<PlacedDecoration> layerDecos = level.getDecorationsForLayer(layer);
         if (layerDecos.isEmpty()) return;
 
-        double baseTime = System.currentTimeMillis() * 0.0020;
+        double baseTime = swayTime;
 
         for (int idx = 0; idx < layerDecos.size(); idx++) {
             PlacedDecoration deco = layerDecos.get(idx);

@@ -301,7 +301,7 @@ public class PlayerRenderer {
      */
     private void renderAttackRecoveryIndicator(Graphics g, int xLevelOffset, int yLevelOffset, double pushOffset) {
         if (player.getCurrentHealth() <= 0 || player.checkAction(PlayerAction.DYING)) return;
-        if (player.getUltimateHandler() != null && player.getUltimateHandler().isActive()) return;
+        if (player.isCinematicHudHidden()) return;
 
         PlayerCombatHandler combat = player.getCombatHandler();
         if (combat == null) return;

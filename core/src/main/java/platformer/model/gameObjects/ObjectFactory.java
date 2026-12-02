@@ -44,8 +44,8 @@ public final class ObjectFactory {
         CREATORS.put(ObjType.PENDULUM_TRAP, op -> new PendulumTrap(op.getX() * TILES_SIZE, op.getY() * TILES_SIZE));
         CREATORS.put(ObjType.SPORE_TRAP, op -> new SporeTrap(op.getX() * TILES_SIZE, op.getY() * TILES_SIZE));
         CREATORS.put(ObjType.SAW_TRAP, op -> new SawTrap(op.getX() * TILES_SIZE, op.getY() * TILES_SIZE));
-        CREATORS.put(ObjType.WOOD_BARRICADE, op -> new Barricade(ObjType.WOOD_BARRICADE, op.getX() * TILES_SIZE, op.getY() * TILES_SIZE));
-        CREATORS.put(ObjType.BRIAR_BARRICADE, op -> new Barricade(ObjType.BRIAR_BARRICADE, op.getX() * TILES_SIZE, op.getY() * TILES_SIZE));
+        CREATORS.put(ObjType.WOOD_BARRICADE, op -> new Barricade(ObjType.WOOD_BARRICADE, op.getX() * TILES_SIZE, (op.getY() + 1) * TILES_SIZE));
+        CREATORS.put(ObjType.BRIAR_BARRICADE, op -> new Barricade(ObjType.BRIAR_BARRICADE, op.getX() * TILES_SIZE, (op.getY() + 1) * TILES_SIZE));
         CREATORS.put(ObjType.PUZZLE_BRAZIER, op -> new PuzzleBrazier(op.getX() * TILES_SIZE, op.getY() * TILES_SIZE, op.getPuzzleId(), op.getPuzzleOrder() != null ? op.getPuzzleOrder() : 1, Boolean.TRUE.equals(op.getRequireNight()), op.getRewardFlag()));
     }
 

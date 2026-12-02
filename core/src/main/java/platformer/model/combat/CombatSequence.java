@@ -17,6 +17,14 @@ public interface CombatSequence {
         return false;
     }
 
+    default boolean hidesHud() {
+        return false;
+    }
+
+    default boolean freezesWorldVisuals() {
+        return false;
+    }
+
     default boolean onAttackInput() {
         return false;
     }

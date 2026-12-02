@@ -144,7 +144,7 @@ public class GameState extends AbstractState implements State {
         world.render(g2d, camera.getXOffset(), camera.getYOffset(), isDarkPhase);
         if (isMultiplayer) multiplayerHandler.render(g, camera.getXOffset(), camera.getYOffset());
         screenEffectsManager.renderFlash(g2d);
-        if (!context.getCutsceneManager().isActive()) {
+        if (!isCinematicHudHidden()) {
             getPlayer().getPlayerDataManager().getUserInterface().render(g);
         }
         screenEffectsManager.renderCutsceneEffects(g2d);
@@ -320,6 +320,16 @@ public class GameState extends AbstractState implements State {
     public void flushAWTEventQueue() {
         this.inputLockTicks = 8;
         if (stateController != null) stateController.resetKeys();
+    }
+
+    /**
+     * Returns true when active cutscenes, Player Ultimate, or scripted clash minigames should hide the HUD and boss bar.
+     */
+    public boolean isCinematicHudHidden() {
+        boolean cutscene = context.getCutsceneManager() != null && context.getCutsceneManager().isActive();
+        boolean ultimate = getPlayer() != null && getPlayer().getUltimateHandler() != null && getPlayer().getUltimateHandler().isActive();
+        boolean clashSequence = context.getCombatSequenceManager() != null && context.getCombatSequenceManager().shouldHideHud();
+        return cutscene || ultimate || clashSequence;
     }
 
     public Player getPlayer() {

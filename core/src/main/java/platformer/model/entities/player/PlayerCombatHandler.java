@@ -314,7 +314,7 @@ public class PlayerCombatHandler {
         }
         int stunTicks = hasRipostePerk ? 230 : 165;
         for (Enemy enemy : enemyManager.getAllEnemies()) {
-            if (enemy.isAlive() && Math.abs(enemy.getHitBox().getCenterX() - player.getHitBox().getCenterX()) < TILES_SIZE * 2.75) {
+            if (enemy.isAlive() && enemy.isDamageable() && Math.abs(enemy.getHitBox().getCenterX() - player.getHitBox().getCenterX()) < TILES_SIZE * 2.75) {
                 enemy.freeze(stunTicks);
                 enemy.triggerHitFeedback(130, 60);
                 Direction awayDir = (enemy.getHitBox().getCenterX() >= player.getHitBox().getCenterX()) ? Direction.RIGHT : Direction.LEFT;

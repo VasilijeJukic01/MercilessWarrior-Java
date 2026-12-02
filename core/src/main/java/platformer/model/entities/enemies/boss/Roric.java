@@ -541,4 +541,14 @@ public class Roric extends Enemy {
             return NORMAL_PHYSICS;
         }
     }
+
+    @Override
+    public void freeze(int ticks) {
+        // Timed boss transitions into parry minigames rather than stun states
+    }
+
+    @Override
+    public void applyParryRecoil(Direction awayDir, double initialSpeed) {
+        // Handled by Roric's scripted combat sequences
+    }
 }

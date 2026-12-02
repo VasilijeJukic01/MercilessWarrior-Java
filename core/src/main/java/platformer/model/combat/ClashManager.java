@@ -128,6 +128,7 @@ public class ClashManager implements CombatSequence {
 
         context.getProjectileManager().reset();
         context.getSpellManager().reset();
+        context.getEffectManager().clearAura(targetEnemy);
         context.getScreenEffectsManager().setLetterboxActive(true);
         context.getLightManager().overrideAmbientDarkness(205);
         context.getScreenEffectsManager().triggerShake(16, 9.0);
@@ -877,5 +878,15 @@ public class ClashManager implements CombatSequence {
         this.ribbonTrails.clear();
         this.clashNodes.clear();
         this.flareTick = 0;
+    }
+
+    @Override
+    public boolean hidesHud() {
+        return true;
+    }
+
+    @Override
+    public boolean freezesWorldVisuals() {
+        return true;
     }
 }

@@ -218,13 +218,7 @@ public class EffectManager {
 
     // Core
     public void update() {
-        if (itemTextCooldown > 0) itemTextCooldown--;
-        else itemTextYOffset = 0;
-        updateParticleList(foregroundParticles);
-        updateParticleList(backgroundParticles);
-        updateCombatSlashEffects();
-        updateDamageNumbers();
-        updateItemPickupTexts();
+        updateCombatEffectsOnly();
         if (ambientEffectsActive) {
             Arrays.stream(smokeParticles).forEach(SmokeParticle::update);
             if (stormPeakMode) {
@@ -242,6 +236,19 @@ public class EffectManager {
                 }
             }
         }
+    }
+
+    /**
+     * Updates active combat particles, slash effects, and floating text while keeping all ambient world particles frozen.
+     */
+    public void updateCombatEffectsOnly() {
+        if (itemTextCooldown > 0) itemTextCooldown--;
+        else itemTextYOffset = 0;
+        updateParticleList(foregroundParticles);
+        updateParticleList(backgroundParticles);
+        updateCombatSlashEffects();
+        updateDamageNumbers();
+        updateItemPickupTexts();
     }
 
     private void updateParticleList(List<DustParticle> particles) {

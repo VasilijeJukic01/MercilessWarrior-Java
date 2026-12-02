@@ -165,6 +165,7 @@ public class GameInitializer {
         GameFlowEventHandler gameFlowManager = new GameFlowEventHandler(context);
         eventBus.register(FightInitiatedEvent.class, gameFlowManager::onFightInitiated);
         eventBus.register(BossDefeatedEvent.class, gameFlowManager::onBossDefeated);
+        eventBus.register(EnemyDefeatedEvent.class, gameFlowManager::onEnemyDefeated);
 
         // Effects
         eventBus.register(HitStopEvent.class, e -> screenEffectsManager.triggerHitStop(e.frames()));

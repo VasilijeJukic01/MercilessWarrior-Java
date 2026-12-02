@@ -402,7 +402,7 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
     }
 
     public void freeze(int ticks) {
-        if (entityState == Anim.DEATH || !alive || stunImmunityTick > 0) return;
+        if (entityState == Anim.DEATH || !alive || !isDamageable() || stunImmunityTick > 0) return;
         int appliedTicks = definition.isBoss() ? Math.min(ticks, 95) : ticks;
         this.freezeTick = Math.max(this.freezeTick, appliedTicks);
         this.attackCheck = true;

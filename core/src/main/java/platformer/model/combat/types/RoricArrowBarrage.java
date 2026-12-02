@@ -840,4 +840,14 @@ public class RoricArrowBarrage implements CombatSequence {
         this.deflectedStreaks.clear();
         this.flareTick = 0;
     }
+
+    @Override
+    public boolean hidesHud() {
+        return true;
+    }
+
+    @Override
+    public boolean freezesWorldVisuals() {
+        return true;
+    }
 }

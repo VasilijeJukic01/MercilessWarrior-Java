@@ -507,6 +507,18 @@ public class EnemyManager {
         roricClones.clear();
     }
 
+    /**
+     * Returns true if at least one boss in the current room is alive and not currently dying.
+     */
+    public boolean hasAliveBoss() {
+        for (Enemy enemy : cachedAllEnemies) {
+            if (enemy.isAlive() && enemy.isBoss() && enemy.getEnemyAction() != Anim.DEATH) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public boolean isBossFightActive() {
         for (Enemy enemy : cachedAllEnemies) {
             if (enemy.isBossFightActive()) return true;

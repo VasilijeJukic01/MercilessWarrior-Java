@@ -8,6 +8,7 @@ import platformer.core.GameContext;
 import platformer.core.config.BalanceManager;
 import platformer.debug.logger.Logger;
 import platformer.debug.logger.Message;
+import platformer.model.combat.CombatSequenceManager;
 import platformer.model.effects.EffectManager;
 import platformer.model.effects.TimeCycleManager;
 import platformer.model.entities.Direction;
@@ -43,6 +44,7 @@ public class Player extends Entity {
     private final MinimapManager minimapManager;
     private final EffectManager effectManager;
     private final WorldMemoryManager worldMemoryManager;
+    private final CombatSequenceManager combatSequenceManager;
     private int[][] levelData;
 
     // Sub-Handlers
@@ -72,6 +74,7 @@ public class Player extends Entity {
         this.minimapManager = context.getMinimapManager();
         this.effectManager = context.getEffectManager();
         this.worldMemoryManager = context.getWorldMemoryManager();
+        this.combatSequenceManager = context.getCombatSequenceManager();
         init(context);
     }
 
@@ -555,6 +558,12 @@ public class Player extends Entity {
             else removeAction(PlayerAction.CAN_TRANSFORM);
             removeActions(PlayerAction.DASH, PlayerAction.DASH_HIT);
         }
+    }
+
+    public boolean isCinematicHudHidden() {
+        boolean ultActive = ultimateHandler != null && ultimateHandler.isActive();
+        boolean seqHidesHud = combatSequenceManager != null && combatSequenceManager.shouldHideHud();
+        return ultActive || seqHidesHud;
     }
 
     public void activateMinimap(boolean activateMinimap) {

@@ -11,6 +11,7 @@ import platformer.model.effects.decorations.DecorationEffectManager;
 import platformer.model.effects.lighting.LightManager;
 import platformer.model.entities.enemies.EnemyManager;
 import platformer.model.entities.player.Player;
+import platformer.model.entities.player.PlayerUltimateHandler;
 import platformer.model.gameObjects.ObjectManager;
 import platformer.model.levels.BiomeManager;
 import platformer.model.levels.LevelManager;
@@ -96,7 +97,8 @@ public class GameWorld {
     // Core
     public void update() {
         if (gameClock != null) gameClock.tick();
-        if (updateSpecial()) return;;
+        if (updateSpecial()) return;
+        levelManager.updateDecorationSway();
         levelManager.updateGrassInteraction(player);
         enemyManager.update(levelManager.getCurrentLevel().getLvlData(), player, objectManager.getActiveFollower());
         objectManager.update(levelManager.getCurrentLevel().getLvlData(), player);
@@ -112,12 +114,21 @@ public class GameWorld {
 
     private boolean updateSpecial() {
         if (combatSequenceManager.updateAndCheckWorldFreeze(player, levelManager)) {
-            updateAmbientVisualsOnly();
+            if (combatSequenceManager.shouldFreezeWorldVisuals()) {
+                lightManager.update(timeCycleManager);
+                effectManager.updateCombatEffectsOnly();
+            }
+            else {
+                updateAmbientVisualsOnly();
+            }
             return true;
         }
         player.update();
         if (player.getUltimateHandler().isActive()) {
-            updateAmbientVisualsOnly();
+            lightManager.update(timeCycleManager);
+            if (player.getUltimateHandler().getState() != PlayerUltimateHandler.State.TARGETING) {
+                effectManager.updateCombatEffectsOnly();
+            }
             return true;
         }
         return false;

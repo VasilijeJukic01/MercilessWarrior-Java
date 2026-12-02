@@ -6,6 +6,7 @@ import platformer.core.GameContext;
 import platformer.debug.logger.Logger;
 import platformer.debug.logger.Message;
 import platformer.event.events.BossDefeatedEvent;
+import platformer.event.events.EnemyDefeatedEvent;
 import platformer.event.events.FightInitiatedEvent;
 import platformer.model.entities.enemies.EnemyType;
 import platformer.model.gameObjects.GameObject;
@@ -36,6 +37,15 @@ public class GameFlowEventHandler {
         if (event.boss().getEnemyType() == EnemyType.RORIC) {
             context.getWorldMemoryManager().addFlag("RORIC_DEFEATED");
             returnFromArena();
+        }
+    }
+
+    /**
+     * Restores the room's soundtrack once the last boss in a non-arena room is defeated.
+     */
+    public void onEnemyDefeated(EnemyDefeatedEvent event) {
+        if (event.defeatedEnemy().isBoss() && !context.getLevelManager().isInArena() && !context.getEnemyManager().hasAliveBoss()) {
+            context.getWorldTransitionCoordinator().syncCurrentRoomAudio();
         }
     }
 

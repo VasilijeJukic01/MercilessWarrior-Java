@@ -9,6 +9,7 @@ import platformer.debug.logger.Logger;
 import platformer.debug.logger.Message;
 import platformer.model.entities.player.Player;
 import platformer.model.entities.player.PlayerAction;
+import platformer.model.gameObjects.npc.Npc;
 import platformer.model.gameObjects.npc.NpcType;
 import platformer.model.levels.BiomeManager;
 import platformer.model.levels.Level;
@@ -96,6 +97,7 @@ public class WorldTransitionCoordinator {
         context.getObjectManager().loadObjects(currentLevel);
         context.getProjectileManager().reset();
         context.getSpellManager().reset();
+        syncCurrentRoomAudio();
     }
 
     public void enterInterior(Level interiorLevel, LvlTriggerType spawnType, boolean hideCombatHud) {
@@ -158,7 +160,8 @@ public class WorldTransitionCoordinator {
         ensureSpawnClearOfFloor(player, level.getLvlData());
         if (resetPlayer) {
             player.reset();
-        } else {
+        }
+        else {
             player.clearTransitionMomentum();
             player.resetDirections();
             if (!CollisionDetector.isEntityOnFloor(player.getHitBox(), level.getLvlData())) {
@@ -174,18 +177,14 @@ public class WorldTransitionCoordinator {
             context.getEffectManager().setAmbientEffectsActive(false);
             context.getLightManager().overrideAmbientDarkness(150);
             context.getDecorationEffectManager().setActive(true);
-        } else {
+        }
+        else {
             context.getLightManager().releaseAmbientDarkness();
             context.getDecorationEffectManager().setActive(true);
             world.reinitializeParticles();
         }
 
-        if (!isArena) {
-            RoomData roomData = context.getLevelManager().getCurrentRoomData();
-            Song biomeSong = BiomeManager.getInstance().resolveSong(roomData);
-            Ambience biomeAmb = BiomeManager.getInstance().resolveAmbience(roomData, isInterior);
-            Audio.getInstance().getAudioPlayer().setLevelAudio(biomeSong, biomeAmb);
-        }
+        syncCurrentRoomAudio(isInterior, isArena);
 
         context.getMinimapManager().changeLevel();
         player.activateMinimap(trackMinimap);
@@ -200,6 +199,39 @@ public class WorldTransitionCoordinator {
         context.getGameState().flushAWTEventQueue();
     }
 
+    /**
+     * Synchronizes the active room's soundtrack and ambience, keeping the soundtrack silent while an undefeated boss occupies the room.
+     */
+    public void syncCurrentRoomAudio() {
+        boolean isInterior = context.getInteriorManager() != null && context.getInteriorManager().isInterior();
+        boolean isArena = context.getLevelManager() != null && context.getLevelManager().isInArena();
+        syncCurrentRoomAudio(isInterior, isArena);
+    }
+
+    private void syncCurrentRoomAudio(boolean isInterior, boolean isArena) {
+        RoomData roomData = context.getLevelManager().getCurrentRoomData();
+        Ambience biomeAmb = BiomeManager.getInstance().resolveAmbience(roomData, isInterior);
+        if (isArena || isUndefeatedBossInRoom()) {
+            Audio.getInstance().getAudioPlayer().setLevelAudio(null, biomeAmb);
+            return;
+        }
+        Song biomeSong = BiomeManager.getInstance().resolveSong(roomData);
+        Audio.getInstance().getAudioPlayer().setLevelAudio(biomeSong, biomeAmb);
+    }
+
+    private boolean isUndefeatedBossInRoom() {
+        if (context.getEnemyManager() != null && context.getEnemyManager().hasAliveBoss()) {
+            return true;
+        }
+        if (context.getObjectManager() != null) {
+            Npc roricNpc = context.getObjectManager().getNpcByType(NpcType.RORIC);
+            if (roricNpc != null && roricNpc.isAlive() && !context.getWorldMemoryManager().hasFlag("RORIC_DEFEATED")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void syncFollower(Point spawnPoint, boolean isArena) {
         if (isArena) {
             context.getObjectManager().despawnFollower();
@@ -208,7 +240,8 @@ public class WorldTransitionCoordinator {
         NpcType followerType = context.getQuestManager().getActiveFollowerType();
         if (followerType != null) {
             context.getObjectManager().spawnFollower(followerType, spawnPoint.x, spawnPoint.y);
-        } else {
+        }
+        else {
             context.getObjectManager().despawnFollower();
         }
     }
