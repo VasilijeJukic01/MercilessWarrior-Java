@@ -7,6 +7,9 @@ import platformer.core.GameContext;
 import platformer.core.config.BalanceManager;
 import platformer.debug.logger.Logger;
 import platformer.debug.logger.Message;
+import platformer.model.effects.EffectManager;
+import platformer.model.effects.lighting.LightManager;
+import platformer.model.effects.particles.DustType;
 import platformer.model.entities.AttackState;
 import platformer.model.entities.Cooldown;
 import platformer.model.entities.Direction;
@@ -16,14 +19,15 @@ import platformer.model.gameObjects.ObjectManager;
 import platformer.model.levels.LevelManager;
 import platformer.model.projectiles.ProjectileManager;
 
+import java.awt.*;
 import java.awt.geom.Rectangle2D;
 
-import static platformer.constants.Constants.SCALE;
-import static platformer.constants.Constants.TILES_SIZE;
+import static platformer.constants.Constants.*;
+import static platformer.physics.CollisionDetector.canMoveHere;
 import static platformer.physics.CollisionDetector.isFloor;
 
 /**
- * Manages the player's melee combo chain, attack hitbox, forward slash lunge, hit recoil, active parry window, recovery indicator state, and spell stamina drain.
+ * Manages the player's melee combo chain, attack hitbox, forward slash lunge, hit recoil, active parry window, heavy parry slide-back, recovery indicator state, and spell stamina drain.
  */
 public class PlayerCombatHandler {
 
@@ -35,6 +39,8 @@ public class PlayerCombatHandler {
     private static final int READY_FLASH_TICKS = 28;
     private static final double RECOIL_DECAY = 0.85;
     private static final double LUNGE_DECAY = 0.86;
+    private static final double PARRY_RECOIL_INITIAL = 1.85 * SCALE;
+    private static final double PARRY_RECOIL_DECAY = 0.90;
 
     private static final AttackState[] COMBO_SEQUENCE = {
             AttackState.ATTACK_1,
@@ -48,6 +54,8 @@ public class PlayerCombatHandler {
     private final ObjectManager objectManager;
     private final LevelManager levelManager;
     private final ProjectileManager projectileManager;
+    private final LightManager lightManager;
+    private final EffectManager effectManager;
 
     private int comboStep = 0;
     private int activeComboIndex = 0;
@@ -65,6 +73,8 @@ public class PlayerCombatHandler {
     private int blockWindowTimer = 0;
     private double recoilSpeedX = 0.0;
     private double attackLungeSpeedX = 0.0;
+    private double parryRecoilSpeed = 0.0;
+    private int parrySkidTick = 0;
 
     public PlayerCombatHandler(Player player, GameContext context) {
         this.player = player;
@@ -73,6 +83,8 @@ public class PlayerCombatHandler {
         this.objectManager = context.getObjectManager();
         this.levelManager = context.getLevelManager();
         this.projectileManager = context.getProjectileManager();
+        this.lightManager = context.getLightManager();
+        this.effectManager = context.getEffectManager();
     }
 
     /**
@@ -224,6 +236,10 @@ public class PlayerCombatHandler {
         };
     }
 
+    public int getActiveComboIndex() {
+        return activeComboIndex;
+    }
+
     public boolean isComboFinisher() {
         return activeComboIndex == 2;
     }
@@ -283,6 +299,9 @@ public class PlayerCombatHandler {
      */
     private void onParrySuccess() {
         Logger.getInstance().notify("Damage blocked successfully!", Message.INFORMATION);
+        this.parryRecoilSpeed = PARRY_RECOIL_INITIAL;
+        this.parrySkidTick = 0;
+
         player.getFeedbackHandler().onParrySuccess();
         player.getUltimateHandler().addChargeFromParry();
         BalanceManager.PlayerBalance pb = BalanceManager.getInstance().getPlayerBalance();
@@ -297,13 +316,52 @@ public class PlayerCombatHandler {
         for (Enemy enemy : enemyManager.getAllEnemies()) {
             if (enemy.isAlive() && Math.abs(enemy.getHitBox().getCenterX() - player.getHitBox().getCenterX()) < TILES_SIZE * 2.75) {
                 enemy.freeze(stunTicks);
+                enemy.triggerHitFeedback(130, 60);
+                Direction awayDir = (enemy.getHitBox().getCenterX() >= player.getHitBox().getCenterX()) ? Direction.RIGHT : Direction.LEFT;
+                enemy.applyParryRecoil(awayDir, 1.45 * SCALE);
             }
         }
+    }
+
+    /**
+     * Drives the heavy decaying knockback slide and heel-skid particles while the player braces through a parry.
+     */
+    public void updateParryRecoil(int[][] levelData) {
+        if (parryRecoilSpeed <= 0.08 * SCALE) {
+            parryRecoilSpeed = 0.0;
+            return;
+        }
+
+        Rectangle2D.Double hitBox = player.getHitBox();
+        int flipSign = player.getFlipSign();
+        double step = -flipSign * parryRecoilSpeed;
+        Direction slideDir = (step < 0) ? Direction.LEFT : Direction.RIGHT;
+        double allowedDx = objectManager.checkSolidObjectCollision(hitBox, step);
+
+        boolean safeToSlide = Math.abs(allowedDx) > 0.01 && canMoveHere(hitBox.x + allowedDx, hitBox.y, hitBox.width, hitBox.height, levelData) && (player.isInAir() || isFloor(hitBox, allowedDx, levelData, slideDir));
+        if (safeToSlide) {
+            hitBox.x += allowedDx;
+            if (!player.isInAir() && parryRecoilSpeed > 0.35 * SCALE) {
+                parrySkidTick++;
+                if (parrySkidTick >= 3) {
+                    parrySkidTick = 0;
+                    double footX = hitBox.getCenterX() + flipSign * (hitBox.width * 0.35);
+                    effectManager.spawnDustParticles(footX, hitBox.getMaxY(), 3, DustType.PARRY_SKID, flipSign, player);
+                }
+            }
+        }
+        else {
+            parryRecoilSpeed = 0.0;
+            return;
+        }
+
+        parryRecoilSpeed *= PARRY_RECOIL_DECAY;
     }
 
     public void finishAttackBlock() {
         blockWindowTimer = 0;
         parryTriggeredThisBlock = false;
+        parryRecoilSpeed = 0.0;
     }
 
     public void updateAttackBox() {
@@ -342,6 +400,21 @@ public class PlayerCombatHandler {
         if (player.isAttackCheck() || player.getAnimIndex() != 1 || dashHit) return;
         player.setAttackCheck(!dash);
 
+        if (!dash && effectManager != null) {
+            double arcOriginX = player.getHitBox().getCenterX() + player.getFlipSign() * (4.0 * SCALE);
+            double arcOriginY = player.getHitBox().getCenterY() - (2.0 * SCALE);
+            boolean transformed = player.checkAction(PlayerAction.TRANSFORM);
+            effectManager.spawnSwordSwingArc(arcOriginX, arcOriginY, player.getFlipSign(), activeComboIndex, transformed);
+
+            if (lightManager != null) {
+                double lightX = arcOriginX + player.getFlipSign() * (18.0 * SCALE);
+                Color swingLightCol = transformed ? new Color(255, 115, 30) : (activeComboIndex >= 2 ? new Color(255, 145, 65) : new Color(95, 235, 250));
+                int swingRadius = transformed ? scale(76) : (activeComboIndex >= 2 ? scale(84) : scale(56));
+                float swingPeak = transformed ? 0.70f : (activeComboIndex >= 2 ? 0.72f : 0.42f);
+                lightManager.triggerCombatLightPulse(lightX, arcOriginY, swingRadius, swingLightCol, activeComboIndex >= 2 ? 16 : 12, swingPeak);
+            }
+        }
+
         Rectangle2D.Double attackBox = player.getAttackBox();
         HitResult hitResult = enemyManager.checkEnemyHit(attackBox, player);
         switch (hitResult) {
@@ -355,7 +428,7 @@ public class PlayerCombatHandler {
             case BLOCK -> {
                 if (!dash) {
                     attackLungeSpeedX = 0;
-                    applyRecoil(1.05 * SCALE);
+                    applyRecoil(1.15 * SCALE);
                 }
             }
             case MISS -> {
@@ -457,6 +530,7 @@ public class PlayerCombatHandler {
     public void clearImpulses() {
         this.recoilSpeedX = 0.0;
         this.attackLungeSpeedX = 0.0;
+        this.parryRecoilSpeed = 0.0;
     }
 
     public void clearAttackLunge() {
@@ -481,6 +555,8 @@ public class PlayerCombatHandler {
         blockWindowTimer = 0;
         recoilSpeedX = 0.0;
         attackLungeSpeedX = 0.0;
+        parryRecoilSpeed = 0.0;
+        parrySkidTick = 0;
         comboStep = 0;
         activeComboIndex = 0;
         attackBuffered = false;

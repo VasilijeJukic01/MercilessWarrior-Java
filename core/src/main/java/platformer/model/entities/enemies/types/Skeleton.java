@@ -31,7 +31,7 @@ public class Skeleton extends Enemy {
     @Override
     public boolean hit(double damage, boolean enableBlock, boolean hitSound) {
         if (entityState == Anim.DEATH || !alive) return false;
-        if (enableBlock) {
+        if (enableBlock && freezeTick == 0) {
             blockAttack();
             if (entityState == Anim.BLOCK) return true;
         }

@@ -43,7 +43,7 @@ public class CrimsonSkeleton extends Enemy {
     @Override
     public boolean hit(double damage, boolean enableBlock, boolean hitSound) {
         if (entityState == Anim.DEATH || !alive) return false;
-        if (enableBlock && !shieldCharging && rand.nextDouble() < 0.35) {
+        if (enableBlock && !shieldCharging && freezeTick == 0 && rand.nextDouble() < 0.35) {
             setEnemyAction(Anim.BLOCK);
             counterRiposteQueued = true;
             Audio.getInstance().getAudioPlayer().playBlockSound("Enemy");

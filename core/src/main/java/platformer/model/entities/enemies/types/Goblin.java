@@ -41,7 +41,7 @@ public class Goblin extends Enemy {
     @Override
     public boolean hit(double damage, boolean enableBlock, boolean hitSound) {
         if (entityState == Anim.DEATH || !alive) return false;
-        if (enableBlock && variant == EnemyType.GOBLIN_SOLDIER && rand.nextDouble() < 0.30) {
+        if (enableBlock && freezeTick == 0 && variant == EnemyType.GOBLIN_SOLDIER && rand.nextDouble() < 0.30) {
             setEnemyAction(Anim.BLOCK);
             Audio.getInstance().getAudioPlayer().playBlockSound("Enemy");
             return true;

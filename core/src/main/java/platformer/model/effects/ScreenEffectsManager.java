@@ -13,14 +13,14 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import static platformer.constants.Constants.*;
 
 /**
- * Physics-driven screen-space impact engine managing spring-damper camera shake, FOV zoom-punches, rotational micro-roll, radial shockwaves, and multi-stage lightning strobes.
+ * Physics-driven screen-space impact engine managing spring-damper camera shake, FOV zoom-punches,
+ * rotational micro-roll, crisp steel shockwaves, and edge-preserving vignette flashes.
  */
 public class ScreenEffectsManager {
 
     private final Game game;
     private final Random random = new Random();
 
-    // Spring-Damper Camera Physics
     private double trauma = 0.0;
     private double springX = 0.0, springY = 0.0;
     private double velX = 0.0, velY = 0.0;
@@ -37,22 +37,19 @@ public class ScreenEffectsManager {
 
     private AffineTransform savedWorldTransform;
 
-    // Multi-Stage Flash & Vignette Pulse
     private float flashAlpha = 0.0f;
-    private float flashDecay = 6.0f;
+    private float flashDecay = 8.0f;
+    private float flashCenterRatio = 0.0f;
     private Color flashColor = new Color(185, 245, 255);
     private int secondaryStrobeDelay = -1;
     private int secondaryStrobeAlpha = 0;
 
-    // Expanding Radial Shockwave Rings
     private final Queue<Shockwave> shockwaves = new ConcurrentLinkedQueue<>();
 
-    // Cutscene Visuals & Hit Stop
     private boolean letterboxActive = false;
     private float letterboxProgress = 0.0f;
     private float cutsceneFadeAlpha = 0.0f;
 
-    // Hit Stop
     private int hitStopDuration = 0;
 
     private static class Shockwave {
@@ -88,7 +85,6 @@ public class ScreenEffectsManager {
 
         if (trauma > 0) trauma = Math.max(0.0, trauma - 0.011);
 
-        // Hooke's Law spring-damper integration for X/Y camera punch
         double forceX = -SPRING_STIFFNESS * springX;
         double forceY = -SPRING_STIFFNESS * springY;
         velX = (velX + forceX) * SPRING_DAMPING;
@@ -96,7 +92,6 @@ public class ScreenEffectsManager {
         springX += velX;
         springY += velY;
 
-        // Spring-damper for FOV Zoom-Punch
         double zoomForce = -ZOOM_STIFFNESS * zoomKick;
         zoomVel = (zoomVel + zoomForce) * ZOOM_DAMPING;
         zoomKick += zoomVel;
@@ -105,7 +100,6 @@ public class ScreenEffectsManager {
             zoomVel = 0;
         }
 
-        // Spring-damper for Rotational Roll
         double rollForce = -ROLL_STIFFNESS * rollAngle;
         rollVel = (rollVel + rollForce) * ROLL_DAMPING;
         rollAngle += rollVel;
@@ -124,8 +118,8 @@ public class ScreenEffectsManager {
             }
         }
         if (flashAlpha > 0) {
-            flashAlpha *= 0.89f;
-            flashAlpha -= flashDecay * 0.25f;
+            flashAlpha *= 0.86f;
+            flashAlpha -= flashDecay * 0.30f;
             if (flashAlpha < 1.5f) {
                 flashAlpha = 0;
             }
@@ -153,7 +147,6 @@ public class ScreenEffectsManager {
         boolean hasEffect = trauma > 0.001 || Math.abs(springX) > 0.2 || Math.abs(springY) > 0.2 || Math.abs(zoomKick) > 0.001;
         if (!hasEffect) return;
 
-        // Quadratic trauma curve for organic rumble + physical spring displacement
         double traumaSq = trauma * trauma;
         double rumbleX = Math.sin(rumbleTime * 1.7) * traumaSq * (14.0 * SCALE);
         double rumbleY = Math.cos(rumbleTime * 2.3) * traumaSq * (14.0 * SCALE);
@@ -193,26 +186,32 @@ public class ScreenEffectsManager {
 
         for (Shockwave sw : shockwaves) {
             float progress = (float) sw.tick / sw.maxTicks;
-            float eased = 1.0f - (float) Math.pow(1.0 - progress, 3);
-            float radius = (float) (sw.maxRadius * eased);
-            if (radius < 4) continue;
+            float eased = 1.0f - (float) Math.pow(1.0 - progress, 4);
+            double radius = sw.maxRadius * eased;
+            if (radius < 3.0) continue;
 
-            float alpha = (1.0f - progress) * 0.75f;
-            int aCore = Math.max(0, Math.min(255, (int) (alpha * 230)));
-            int aGlow = Math.max(0, Math.min(255, (int) (alpha * 110)));
+            float life = (float) Math.pow(1.0 - progress, 1.35);
+            int d = (int) Math.round(radius * 2.0);
+            int ox = (int) Math.round(sw.centerX - radius);
+            int oy = (int) Math.round(sw.centerY - radius);
 
-            Color transparent = new Color(sw.color.getRed(), sw.color.getGreen(), sw.color.getBlue(), 0);
-            Color glowCol = new Color(sw.color.getRed(), sw.color.getGreen(), sw.color.getBlue(), aGlow);
-            Color rimCol = new Color(255, 255, 255, aCore);
+            int bloomAlpha = Math.max(0, Math.min(255, (int) (life * 85)));
+            int ringAlpha = Math.max(0, Math.min(255, (int) (life * 205)));
+            int coreAlpha = Math.max(0, Math.min(255, (int) (life * 235)));
 
-            RadialGradientPaint ringPaint = new RadialGradientPaint(
-                    new Point2D.Double(sw.centerX, sw.centerY), radius,
-                    new float[]{0.0f, 0.72f, 0.88f, 0.95f, 1.0f},
-                    new Color[]{transparent, transparent, glowCol, rimCol, transparent}
-            );
-            gWave.setPaint(ringPaint);
-            int d = (int) (radius * 2);
-            gWave.fillOval((int) (sw.centerX - radius), (int) (sw.centerY - radius), d, d);
+            gWave.setColor(new Color(sw.color.getRed(), sw.color.getGreen(), sw.color.getBlue(), bloomAlpha));
+            gWave.setStroke(new BasicStroke((4.2f * life + 1.0f) * SCALE));
+            gWave.drawOval(ox, oy, d, d);
+
+            gWave.setColor(new Color(sw.color.getRed(), sw.color.getGreen(), sw.color.getBlue(), ringAlpha));
+            gWave.setStroke(new BasicStroke((1.9f * life + 0.55f) * SCALE));
+            gWave.drawOval(ox, oy, d, d);
+
+            if (life > 0.15f) {
+                gWave.setColor(new Color(255, 255, 250, coreAlpha));
+                gWave.setStroke(new BasicStroke(Math.max(1.0f, 0.9f * life * SCALE)));
+                gWave.drawOval(ox, oy, d, d);
+            }
         }
         gWave.dispose();
     }
@@ -221,15 +220,27 @@ public class ScreenEffectsManager {
         if (flashAlpha <= 0) return;
         Graphics2D gFlash = (Graphics2D) g2d.create();
 
-        int edgeAlpha = Math.max(0, Math.min(255, Math.round(flashAlpha)));
-        int centerAlpha = Math.max(0, Math.min(255, Math.round(flashAlpha * 0.38f)));
+        int edgeAlpha = Math.max(0, Math.min(220, Math.round(flashAlpha * 0.85f)));
+        int midAlpha = Math.max(0, Math.min(180, Math.round(flashAlpha * 0.24f)));
+        int centerAlpha = Math.max(0, Math.min(90, Math.round(flashAlpha * flashCenterRatio)));
 
         Point2D center = new Point2D.Float(GAME_WIDTH / 2.0f, GAME_HEIGHT / 2.0f);
-        float radius = Math.max(GAME_WIDTH, GAME_HEIGHT) * 0.75f;
+        float radius = (float) Math.hypot(GAME_WIDTH * 0.52, GAME_HEIGHT * 0.56);
+
+        int r = flashColor.getRed();
+        int gr = flashColor.getGreen();
+        int b = flashColor.getBlue();
 
         Color cCenter = new Color(255, 255, 255, centerAlpha);
-        Color cEdge = new Color(flashColor.getRed(), flashColor.getGreen(), flashColor.getBlue(), edgeAlpha);
-        RadialGradientPaint vignette = new RadialGradientPaint(center, radius, new float[]{0.0f, 0.65f, 1.0f}, new Color[]{cCenter, cEdge, cEdge});
+        Color cClear = new Color(r, gr, b, centerAlpha / 2);
+        Color cMid = new Color(r, gr, b, midAlpha);
+        Color cEdge = new Color(r, gr, b, edgeAlpha);
+
+        RadialGradientPaint vignette = new RadialGradientPaint(
+                center, radius,
+                new float[]{0.0f, 0.48f, 0.78f, 1.0f},
+                new Color[]{cCenter, cClear, cMid, cEdge}
+        );
         gFlash.setPaint(vignette);
         gFlash.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
         gFlash.dispose();
@@ -277,7 +288,6 @@ public class ScreenEffectsManager {
         this.velX += Math.cos(angle) * impulse;
         this.velY += Math.sin(angle) * impulse + (intensity >= 10.0 ? intensity * SCALE * 0.8 : 0);
 
-        // FOV Zoom-Punch & Micro-Roll
         if (intensity >= 5.0) {
             this.zoomVel += Math.min(0.035, intensity * 0.0018);
             double rollDir = random.nextBoolean() ? 1.0 : -1.0;
@@ -285,8 +295,41 @@ public class ScreenEffectsManager {
         }
     }
 
+    /**
+     * Triggers a spring-damper camera kick biased along a specific impact direction vector.
+     */
+    public void triggerDirectionalShake(double dirX, double dirY, double intensity) {
+        if (!game.getSettings().isScreenShake()) return;
+
+        double len = Math.hypot(dirX, dirY);
+        double ux = (len > 0.001) ? (dirX / len) : (random.nextBoolean() ? 1.0 : -1.0);
+        double uy = (len > 0.001) ? (dirY / len) : 0.0;
+
+        double normalized = Math.min(1.0, intensity / 18.0);
+        this.trauma = Math.min(1.0, Math.max(this.trauma, normalized * 0.65));
+
+        double impulse = intensity * SCALE * 1.25;
+        this.velX += ux * impulse;
+        this.velY += uy * impulse + (random.nextDouble() - 0.5) * impulse * 0.25;
+
+        if (intensity >= 4.0) {
+            this.zoomVel += Math.min(0.028, intensity * 0.0016);
+            this.rollVel += ux * Math.toRadians(Math.min(1.4, intensity * 0.08));
+        }
+    }
+
     public void triggerFlash() {
-        triggerLightningStrobe(new Color(200, 245, 255), 185, false);
+        triggerVignettePulse(new Color(255, 200, 90), 115);
+    }
+
+    /**
+     * Triggers a crisp edge-only vignette flash that keeps the center of the viewport 100% clear.
+     */
+    public void triggerVignettePulse(Color color, int initialAlpha) {
+        this.flashColor = color;
+        this.flashAlpha = Math.max(this.flashAlpha, initialAlpha);
+        this.flashDecay = 9.5f;
+        this.flashCenterRatio = 0.0f;
     }
 
     /**
@@ -295,15 +338,16 @@ public class ScreenEffectsManager {
     public void triggerLightningStrobe(Color color, int initialAlpha, boolean doubleStrike) {
         this.flashColor = color;
         this.flashAlpha = Math.max(this.flashAlpha, initialAlpha);
-        this.flashDecay = 8.0f;
+        this.flashDecay = 9.5f;
+        this.flashCenterRatio = doubleStrike ? 0.16f : 0.0f;
         if (doubleStrike) {
             this.secondaryStrobeDelay = 9;
-            this.secondaryStrobeAlpha = (int) (initialAlpha * 0.85);
+            this.secondaryStrobeAlpha = (int) (initialAlpha * 0.80);
         }
     }
 
     /**
-     * Spawns an expanding radial shockwave ring in screen space.
+     * Spawns an expanding steel shockwave ring in screen space.
      */
     public void triggerShockwave(double screenX, double screenY, double maxRadius, int durationTicks, Color color) {
         shockwaves.add(new Shockwave(screenX, screenY, maxRadius, durationTicks, color));
@@ -329,7 +373,6 @@ public class ScreenEffectsManager {
         this.cutsceneFadeAlpha = Math.max(0.0f, Math.min(1.0f, alpha));
     }
 
-    // Reset
     public void reset() {
         trauma = 0;
         springX = springY = 0;
@@ -337,6 +380,7 @@ public class ScreenEffectsManager {
         zoomKick = zoomVel = 0;
         rollAngle = rollVel = 0;
         flashAlpha = 0;
+        flashCenterRatio = 0.0f;
         secondaryStrobeDelay = -1;
         shockwaves.clear();
         letterboxActive = false;

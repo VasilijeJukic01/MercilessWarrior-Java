@@ -3,6 +3,7 @@ package platformer.model.effects;
 import platformer.animation.SpriteManager;
 import platformer.core.Framework;
 import platformer.core.Settings;
+import platformer.model.effects.combat.CombatSlashEffect;
 import platformer.model.effects.particles.*;
 import platformer.model.entities.Entity;
 import platformer.model.entities.player.Player;
@@ -23,11 +24,11 @@ public class EffectManager {
 
     private final List<DustParticle> foregroundParticles = new ArrayList<>();
     private final List<DustParticle> backgroundParticles = new ArrayList<>();
+    private final List<CombatSlashEffect> combatSlashEffects = new ArrayList<>();
     private final List<DamageNumber> damageNumbers = new ArrayList<>();
     private final List<ItemPickupText> itemPickupTexts = new ArrayList<>();
     private final Random rand = new Random();
 
-    // Text Effects
     private int itemTextYOffset = 0;
     private int itemTextCooldown = 0;
     private static final int ITEM_TEXT_COOLDOWN_MAX = 20;
@@ -63,7 +64,6 @@ public class EffectManager {
 
     /**
      * Pre-loads and caches all image assets required for ambient particles.
-     * This should be called once after SpriteManager is ready.
      */
     public void preloadAmbientParticleAssets() {
         this.smokeParticleFrames = SpriteManager.getInstance().loadFromSprite(SMOKE_SHEET, 1, 0, SMOKE_W, SMOKE_H, 0, SMOKE_W, SMOKE_H);
@@ -86,7 +86,7 @@ public class EffectManager {
         for (int i = 0; i < fireflies.length; i++) {
             int xPos = rand.nextInt(GAME_WIDTH - 10) + 10;
             int yPos = rand.nextInt(GAME_HEIGHT - 10) + 10;
-            int size = (int)((rand.nextInt(15 - 5) + 5) * SCALE);
+            int size = (int) ((rand.nextInt(15 - 5) + 5) * SCALE);
             BufferedImage[] images = dustParticleCache.computeIfAbsent(size, s ->
                     SpriteManager.getInstance().loadFromSprite(PARTICLE_SHEET, DEFAULT_PARTICLE_FRAMES, 0, s, s, 0, PARTICLE_W, PARTICLE_H)
             );
@@ -162,6 +162,22 @@ public class EffectManager {
         }
     }
 
+    public void spawnSwordSwingArc(double worldX, double worldY, int flipSign, int comboIndex, boolean transformed) {
+        combatSlashEffects.add(CombatSlashEffect.createSwingArc(worldX, worldY, flipSign, comboIndex, transformed));
+    }
+
+    public void spawnImpactGouge(double worldX, double worldY, int flipSign, int comboIndex, boolean heavyOrCrit) {
+        combatSlashEffects.add(CombatSlashEffect.createImpactGouge(worldX, worldY, flipSign, comboIndex, heavyOrCrit));
+    }
+
+    public void spawnBlockClang(double worldX, double worldY, int flipSign) {
+        combatSlashEffects.add(CombatSlashEffect.createBlockClang(worldX, worldY, flipSign));
+    }
+
+    public void spawnKillBurst(double worldX, double worldY, int flipSign) {
+        combatSlashEffects.add(CombatSlashEffect.createKillBurst(worldX, worldY, flipSign));
+    }
+
     public void spawnAura(Entity target, int count) {
         if (isAuraActive(target)) return;
         spawnDustParticles(target.getHitBox().getCenterX(), target.getHitBox().getCenterY(), count / 2, DustType.SW_AURA_PULSE, 0, target);
@@ -186,7 +202,7 @@ public class EffectManager {
     public void spawnItemPickupText(String text, Player player, Color color) {
         int yOffset = itemTextYOffset;
         itemPickupTexts.add(new ItemPickupText(text, player, yOffset, color));
-        itemTextYOffset += (int)(15 * SCALE);
+        itemTextYOffset += (int) (15 * SCALE);
         itemTextCooldown = ITEM_TEXT_COOLDOWN_MAX;
     }
 
@@ -206,6 +222,7 @@ public class EffectManager {
         else itemTextYOffset = 0;
         updateParticleList(foregroundParticles);
         updateParticleList(backgroundParticles);
+        updateCombatSlashEffects();
         updateDamageNumbers();
         updateItemPickupTexts();
         if (ambientEffectsActive) {
@@ -213,7 +230,8 @@ public class EffectManager {
             if (stormPeakMode) {
                 Arrays.stream(ambientParticles).forEach(AmbientParticle::update);
                 Arrays.stream(windParticles).forEach(p -> p.update(stormIntensity));
-            } else {
+            }
+            else {
                 if (nightFactor > 0.02f) {
                     Arrays.stream(ambientParticles).forEach(AmbientParticle::update);
                     Arrays.stream(windParticles).forEach(WindParticle::update);
@@ -231,6 +249,14 @@ public class EffectManager {
             DustParticle p = particles.get(i);
             p.update();
             if (!p.isActive()) particles.remove(i);
+        }
+    }
+
+    private void updateCombatSlashEffects() {
+        for (int i = combatSlashEffects.size() - 1; i >= 0; i--) {
+            CombatSlashEffect fx = combatSlashEffects.get(i);
+            fx.update();
+            if (!fx.isActive()) combatSlashEffects.remove(i);
         }
     }
 
@@ -284,6 +310,7 @@ public class EffectManager {
     }
 
     public void renderForegroundEffects(Graphics g, int xLevelOffset, int yLevelOffset) {
+        renderCombatSlashEffects(g, xLevelOffset, yLevelOffset);
         renderParticleList(g, xLevelOffset, yLevelOffset, foregroundParticles);
         renderDamageNumbers(g, xLevelOffset, yLevelOffset);
         renderItemPickupTexts(g, xLevelOffset, yLevelOffset);
@@ -293,27 +320,34 @@ public class EffectManager {
         renderParticleList(g, xLevelOffset, yLevelOffset, backgroundParticles);
     }
 
+    private void renderCombatSlashEffects(Graphics g, int xLevelOffset, int yLevelOffset) {
+        for (int i = 0; i < combatSlashEffects.size(); i++) {
+            combatSlashEffects.get(i).render(g, xLevelOffset, yLevelOffset);
+        }
+    }
+
     private void renderParticleList(Graphics g, int xLevelOffset, int yLevelOffset, List<DustParticle> particles) {
-        for (DustParticle particle : particles) {
-            particle.render(g, xLevelOffset, yLevelOffset);
+        for (int i = 0; i < particles.size(); i++) {
+            particles.get(i).render(g, xLevelOffset, yLevelOffset);
         }
     }
 
     private void renderDamageNumbers(Graphics g, int xLevelOffset, int yLevelOffset) {
-        for (DamageNumber damageNumber : damageNumbers) {
-            damageNumber.render(g, xLevelOffset, yLevelOffset);
+        for (int i = 0; i < damageNumbers.size(); i++) {
+            damageNumbers.get(i).render(g, xLevelOffset, yLevelOffset);
         }
     }
 
     private void renderItemPickupTexts(Graphics g, int xLevelOffset, int yLevelOffset) {
-        for (ItemPickupText itemPickupText : itemPickupTexts) {
-            itemPickupText.render(g, xLevelOffset, yLevelOffset);
+        for (int i = 0; i < itemPickupTexts.size(); i++) {
+            itemPickupTexts.get(i).render(g, xLevelOffset, yLevelOffset);
         }
     }
 
     public void reset() {
         foregroundParticles.clear();
         backgroundParticles.clear();
+        combatSlashEffects.clear();
         damageNumbers.clear();
         itemPickupTexts.clear();
         itemTextYOffset = 0;
@@ -334,5 +368,4 @@ public class EffectManager {
     public void setStormIntensity(double stormIntensity) {
         this.stormIntensity = stormIntensity;
     }
-
 }

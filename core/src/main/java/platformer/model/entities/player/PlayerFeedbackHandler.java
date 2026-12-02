@@ -141,9 +141,6 @@ public class PlayerFeedbackHandler {
         }
     }
 
-    /**
-     * Triggers hit-stop, camera punch, vignette flash, dual shockwaves, steel-clash sparks, and the blade lens-flare effect when the player successfully parries an attack.
-     */
     public void onParrySuccess() {
         this.parryFlashTick = 22;
         EventBus.getInstance().publish(new HitStopEvent(12));
@@ -152,26 +149,30 @@ public class PlayerFeedbackHandler {
         double clashWorldY = player.getHitBox().getCenterY() - (4.0 * SCALE);
 
         if (screenEffectsManager != null) {
-            screenEffectsManager.triggerShake(14, 8.5);
-            screenEffectsManager.triggerLightningStrobe(PARRY_GOLD, 135, false);
+            screenEffectsManager.triggerDirectionalShake(-player.getFlipSign(), 0.2, 10.5);
+            screenEffectsManager.triggerVignettePulse(PARRY_GOLD, 115);
 
             Camera cam = context.getCamera();
             if (cam != null) {
                 double screenX = clashWorldX - cam.getXOffset();
                 double screenY = clashWorldY - cam.getYOffset();
-                screenEffectsManager.triggerShockwave(screenX, screenY, scale(88), 22, PARRY_GOLD);
-                screenEffectsManager.triggerShockwave(screenX, screenY, scale(46), 15, PARRY_CORE_CYAN);
+                screenEffectsManager.triggerShockwave(screenX, screenY, scale(62), 16, PARRY_GOLD);
+                screenEffectsManager.triggerShockwave(screenX, screenY, scale(34), 11, PARRY_CORE_CYAN);
             }
         }
 
-        effectManager.spawnDustParticles(clashWorldX, clashWorldY, 18, DustType.IMPACT_SPARK, player.getFlipSign(), null);
+        if (context.getLightManager() != null) {
+            context.getLightManager().triggerCombatLightPulse(clashWorldX, clashWorldY, scale(145), PARRY_GOLD, 24, 1.0f);
+        }
+
+        effectManager.spawnDustParticles(clashWorldX, clashWorldY, 20, DustType.BLOCK_SPARK, -player.getFlipSign(), null);
         effectManager.spawnDustParticles(clashWorldX, clashWorldY, 12, DustType.CRITICAL_HIT, -player.getFlipSign(), null);
+        if (!player.isInAir()) {
+            effectManager.spawnDustParticles(player.getHitBox().getCenterX(), player.getHitBox().getMaxY(), 6, DustType.PARRY_SKID, player.getFlipSign(), player);
+        }
         effectManager.spawnDamageNumber("PARRY!", clashWorldX, player.getHitBox().y - (6.0 * SCALE), PARRY_GOLD);
     }
 
-    /**
-     * Handles all visual, camera, and audio feedback when the player takes damage.
-     */
     public void onPlayerDamaged(double damageValue) {
         this.hitFlashTick = 18;
         this.invulnerabilityTick = 125;
@@ -181,7 +182,11 @@ public class PlayerFeedbackHandler {
         if (screenEffectsManager != null) {
             double intensity = Math.min(12.0, 6.5 + (damageValue * 0.15));
             screenEffectsManager.triggerShake(16, intensity);
-            screenEffectsManager.triggerLightningStrobe(new Color(220, 20, 35), 130, false);
+            screenEffectsManager.triggerVignettePulse(new Color(220, 20, 35), 145);
+        }
+
+        if (context.getLightManager() != null) {
+            context.getLightManager().triggerCombatLightPulse(player.getHitBox().getCenterX(), player.getHitBox().getCenterY(), scale(80), new Color(255, 45, 45), 16, 0.65f);
         }
 
         effectManager.spawnDustParticles(player.getHitBox().getCenterX(), player.getHitBox().getCenterY(), 20 + rand.nextInt(6), DustType.PLAYER_HIT, player.getFlipSign(), player);

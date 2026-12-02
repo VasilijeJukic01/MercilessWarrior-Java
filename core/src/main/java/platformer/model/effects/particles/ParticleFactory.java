@@ -27,6 +27,8 @@ public class ParticleFactory {
         behaviorCache.put(DustType.IMPACT_SPARK, new ImpactSparkBehavior());
         behaviorCache.put(DustType.CRITICAL_HIT, new CriticalHitBehavior());
         behaviorCache.put(DustType.PLAYER_HIT, new PlayerHitBehavior());
+        behaviorCache.put(DustType.BLOCK_SPARK, new BlockSparkBehavior());
+        behaviorCache.put(DustType.PARRY_SKID, new ParrySkidBehavior());
         behaviorCache.put(DustType.SW_TELEPORT, new TeleportBehavior());
         behaviorCache.put(DustType.SW_CHANNELING_AURA, new ChannelingAuraBehavior());
         behaviorCache.put(DustType.SW_AURA_PULSE, new AuraPulseBehavior());

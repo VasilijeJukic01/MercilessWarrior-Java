@@ -17,6 +17,7 @@ import java.awt.*;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,25 +26,27 @@ import static platformer.constants.AnimConstants.LIGHT_ANIM_SPEED;
 import static platformer.constants.Constants.*;
 
 /**
- * Manages all screen-wide lighting, dynamic light sources, and atmospheric color grading for the game.
- * <p>
- * This class orchestrates several layers of visual effects to build a dynamic environment:
- * <ul>
- *     <li><b>Ambient Darkness:</b> A base darkness layer whose opacity shifts with the in-game day/night cycle or boss fight overrides.</li>
- *     <li><b>Dynamic Light Sources:</b> Uses an off-screen low-resolution lightmap buffer ({@code 1 / LIGHTMAP_SCALE}) where moving light sources
- *         (the player, enemies, and interactive objects) erase darkness via {@link AlphaComposite#DstOut}.</li>
- *     <li><b>Static Room Light Caching:</b> Pre-bakes all stationary level lights (glowing crystals, lanterns, and JSON metadata lights)
- *         once per room into cached buffers ({@link #staticRoomWhiteMap} and {@link #staticRoomColorMap}). During gameplay, rendering
- *         dozens of static lights requires only a single sub-region blit per frame.</li>
- *     <li><b>Day/Night Cycle Tinting:</b> Applies a full-screen color wash that smoothly interpolates between night, dawn, day, and dusk keyframes.</li>
- *     <li><b>Cosmetic Bloom & Glows:</b> Renders pulsing radial glow sprites over active light-emitting objects like candles and the shop wagon.</li>
- *     <li><b>Special Flash Filters:</b> Handles temporary full-screen flashes and color washes triggered by lightning strikes or boss phases.</li>
- * </ul>
- *
- * @see TimeCycleManager
- * @see DecorationLightManager
+ * Manages all screen-wide lighting, dynamic light sources, transient combat light pulses, and atmospheric color grading.
  */
 public class LightManager {
+
+    private static class TransientLightPulse {
+        final double worldX, worldY;
+        final int maxRadius;
+        final Color color;
+        final int maxTicks;
+        final float peakIntensity;
+        int tick = 0;
+
+        TransientLightPulse(double worldX, double worldY, int maxRadius, Color color, int maxTicks, float peakIntensity) {
+            this.worldX = worldX;
+            this.worldY = worldY;
+            this.maxRadius = Math.max(8, maxRadius);
+            this.color = color;
+            this.maxTicks = Math.max(1, maxTicks);
+            this.peakIntensity = Math.max(0.05f, Math.min(1.0f, peakIntensity));
+        }
+    }
 
     private GameContext context;
 
@@ -59,6 +62,7 @@ public class LightManager {
     private static final int LIGHTMAP_SCALE = 4;
     private static final int MAX_LIGHT_TEXTURES = 64;
     private static final int MAX_DYNAMIC_HALOS = 48;
+    private static final int MAX_TRANSIENT_PULSES = 16;
 
     private BufferedImage playerLightTexture, enemyLightTexture, objectLightTexture, shopLightTexture, lanternHaloTexture;
     private final Map<String, BufferedImage> lightTextureCache = new LinkedHashMap<>(32, 0.75f, true) {
@@ -73,6 +77,7 @@ public class LightManager {
             return size() > MAX_DYNAMIC_HALOS;
         }
     };
+    private final List<TransientLightPulse> transientLights = new ArrayList<>();
 
     /**
      * Cached room-sized buffers holding pre-baked white cutout masks and colored glow tints for all stationary decorations and metadata lights in the current level.
@@ -107,10 +112,16 @@ public class LightManager {
     }
 
     /**
-     * Pre-renders the circular light cutout gradients into reusable {@link BufferedImage} textures at native lightmap scale.
-     * <p>
-     * Pre-baking gradients at initialization avoids constructing expensive {@link RadialGradientPaint} objects and avoids rescaling textures on the fly during the frame loop.
+     * Spawns a transient dynamic light pulse at world coordinates that cuts through darkness and casts colored bounce light onto nearby terrain.
      */
+    public void triggerCombatLightPulse(double worldX, double worldY, int worldRadius, Color color, int durationTicks, float peakIntensity) {
+        if (color == null) return;
+        if (transientLights.size() >= MAX_TRANSIENT_PULSES) {
+            transientLights.remove(0);
+        }
+        transientLights.add(new TransientLightPulse(worldX, worldY, worldRadius, color, durationTicks, peakIntensity));
+    }
+
     private void initLightTextures() {
         float[] coreFractions = new float[]{0f, 0.42f, 1f};
         Color[] coreColors = new Color[]{Color.WHITE, new Color(1.0f, 1.0f, 1.0f, 0.92f), new Color(1.0f, 1.0f, 1.0f, 0f)};
@@ -260,6 +271,17 @@ public class LightManager {
         calculateTimeCycleEffects(timeManager);
         updateAmbientDarknessAndEffects();
         updatePulse();
+        updateTransientLights();
+    }
+
+    private void updateTransientLights() {
+        for (int i = transientLights.size() - 1; i >= 0; i--) {
+            TransientLightPulse p = transientLights.get(i);
+            p.tick++;
+            if (p.tick >= p.maxTicks) {
+                transientLights.remove(i);
+            }
+        }
     }
 
     /**
@@ -413,11 +435,6 @@ public class LightManager {
         glowObjects(g2d, xLevelOffset, yLevelOffset);
     }
 
-    /**
-     * Renders full-screen atmospheric color grading (time-of-day tint) and flash overlays after all world entities are drawn.
-     *
-     * @param g The graphics context.
-     */
     public void renderPostProcessing(Graphics g) {
         renderTimeCycleTint(g);
     }
@@ -625,16 +642,45 @@ public class LightManager {
                 lightmapG2d.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.26f * lightStrength));
                 lightmapG2d.drawImage(staticRoomColorMap, -srcX, -srcY, null);
             }
+
+            if (!transientLights.isEmpty()) {
+                renderTransientLightsToLightmap(lightmapG2d, xLevelOffset, yLevelOffset);
+            }
         } finally {
             lightmapG2d.dispose();
         }
     }
 
-    /**
-     * Renders the full-screen color tint based on the current time of day.
-     *
-     * @param g The graphics context.
-     */
+    private void renderTransientLightsToLightmap(Graphics2D g2d, int xLevelOffset, int yLevelOffset) {
+        for (int i = 0; i < transientLights.size(); i++) {
+            TransientLightPulse p = transientLights.get(i);
+            float progress = (float) p.tick / p.maxTicks;
+            float life = (float) Math.pow(1.0 - progress, 1.45);
+            if (life <= 0.02f) continue;
+
+            float radiusScale = 0.60f + 0.40f * (1.0f - (float) Math.pow(1.0 - Math.min(1.0, progress * 2.5), 3));
+            int rawLmRadius = Math.max(4, Math.round((p.maxRadius * radiusScale) / LIGHTMAP_SCALE));
+            int lmRadius = Math.max(4, (rawLmRadius / 4) * 4);
+            int lmDiameter = lmRadius * 2;
+
+            String whiteKey = "white_" + lmRadius;
+            String colorKey = p.color.getRGB() + "_" + lmRadius;
+            BufferedImage whiteTex = lightTextureCache.computeIfAbsent(whiteKey, k -> createLightTexture(lmDiameter, new float[]{0f, 1f}, new Color[]{Color.WHITE, new Color(1.0f, 1.0f, 1.0f, 0f)}));
+            BufferedImage colorTex = lightTextureCache.computeIfAbsent(colorKey, k -> createColoredLightTexture(lmDiameter, p.color));
+
+            int cx = (int) Math.round((p.worldX - xLevelOffset) / LIGHTMAP_SCALE);
+            int cy = (int) Math.round((p.worldY - yLevelOffset) / LIGHTMAP_SCALE);
+
+            float cutoutAlpha = Math.min(1.0f, life * p.peakIntensity);
+            g2d.setComposite(AlphaComposite.getInstance(AlphaComposite.DST_OUT, cutoutAlpha));
+            g2d.drawImage(whiteTex, cx - lmRadius, cy - lmRadius, null);
+
+            float tintAlpha = Math.min(0.65f, 0.46f * life * p.peakIntensity);
+            g2d.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, tintAlpha));
+            g2d.drawImage(colorTex, cx - lmRadius, cy - lmRadius, null);
+        }
+    }
+
     private void renderTimeCycleTint(Graphics g) {
         if (ambientDarknessOverridden) return;
         if (timeCycleTintColor.getAlpha() > 0) {
@@ -691,11 +737,32 @@ public class LightManager {
         tableFilter(g2d, xLevelOffset, yLevelOffset);
         shopFilter(g2d, xLevelOffset, yLevelOffset);
         renderDynamicMetadataLights(g2d, xLevelOffset, yLevelOffset);
+        renderTransientCombatHalos(g2d, xLevelOffset, yLevelOffset);
     }
 
-    /**
-     * Renders smoothly flickering and breathing glow halos for room lights that specify a {@code flicker} mode.
-     */
+    private void renderTransientCombatHalos(Graphics2D g2d, int xLevelOffset, int yLevelOffset) {
+        if (transientLights.isEmpty()) return;
+        Composite original = g2d.getComposite();
+        for (int i = 0; i < transientLights.size(); i++) {
+            TransientLightPulse p = transientLights.get(i);
+            float progress = (float) p.tick / p.maxTicks;
+            float life = (float) Math.pow(1.0 - progress, 1.7);
+            float alpha = Math.min(0.55f, 0.44f * life * p.peakIntensity);
+            if (alpha <= 0.02f) continue;
+
+            int screenX = (int) Math.round(p.worldX - xLevelOffset);
+            int screenY = (int) Math.round(p.worldY - yLevelOffset);
+            int drawRadius = Math.max(12, Math.round(p.maxRadius * 0.62f * (0.65f + 0.35f * progress)));
+            int quantizedR = Math.max(12, (drawRadius / 8) * 8);
+            String key = p.color.getRGB() + "_" + quantizedR;
+            BufferedImage haloTex = dynamicHaloCache.computeIfAbsent(key, k -> createDynamicHaloTexture(quantizedR * 2, p.color));
+
+            g2d.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
+            g2d.drawImage(haloTex, screenX - drawRadius, screenY - drawRadius, drawRadius * 2, drawRadius * 2, null);
+        }
+        g2d.setComposite(original);
+    }
+
     private void renderDynamicMetadataLights(Graphics2D g2d, int xLevelOffset, int yLevelOffset) {
         float baseStrength = getSmoothGlowAlpha();
         if (baseStrength <= 0.01f) return;
@@ -901,15 +968,6 @@ public class LightManager {
         this.ambientDarknessOverridden = false;
     }
 
-    // Helper
-    /**
-     * Linearly interpolates between two integer values.
-     *
-     * @param start    The starting value.
-     * @param end      The ending value.
-     * @param progress The interpolation progress (0.0 to 1.0).
-     * @return The interpolated integer value.
-     */
     private int interpolate(int start, int end, float progress) {
         return (int) (start + (end - start) * progress);
     }
@@ -937,9 +995,6 @@ public class LightManager {
         }
     }
 
-    /**
-     * Forces the static room light cache to be rebuilt on the next frame.
-     */
     public void invalidateStaticRoomLights() {
         this.cachedStaticLevel = null;
     }
@@ -956,5 +1011,6 @@ public class LightManager {
         this.isFadingBack = false;
         this.fadeBackAnimTick = 0;
         this.cachedStaticLevel = null;
+        this.transientLights.clear();
     }
 }

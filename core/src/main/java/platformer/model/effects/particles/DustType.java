@@ -10,6 +10,8 @@ public enum DustType {
     IMPACT_SPARK,
     CRITICAL_HIT,
     PLAYER_HIT,
+    BLOCK_SPARK,
+    PARRY_SKID,
     SW_TELEPORT,
     SW_CHANNELING_AURA,
     SW_AURA_PULSE,

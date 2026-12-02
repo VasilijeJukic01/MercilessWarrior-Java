@@ -350,9 +350,7 @@ public class Player extends Entity {
         else if (canBlock) {
             pushOffsetDirection = Direction.DOWN;
             pushDirection = (flipSign == 1) ? Direction.LEFT : Direction.RIGHT;
-            if (animIndex <= playerRenderer.getFrameCount(entityState)) {
-                pushBack(pushDirection, levelData, 0.1, PLAYER_SPEED);
-            }
+            combatHandler.updateParryRecoil(levelData);
             updatePushOffset();
         }
         else movementHandler.updatePosition(levelData, combatHandler, minimapHandler);

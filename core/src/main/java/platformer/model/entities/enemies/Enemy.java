@@ -41,6 +41,13 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
     protected int freezeTick = 0;
     protected int stunImmunityTick = 0;
 
+    private long hitJitterEndMs = 0;
+    private int hitJitterDurationMs = 1;
+    private long hitFlashEndMs = 0;
+    private int hitFlashDurationMs = 1;
+    private double parryRecoilSpeed = 0.0;
+    private Direction parryRecoilDir = Direction.RIGHT;
+
     private static final double PATROL_TETHER_RADIUS = 3.2 * TILES_SIZE;
     protected int patrolPauseTicks = 0;
     protected boolean terrified = false;
@@ -69,14 +76,8 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
         }
     }
 
-    /**
-     * Updates standard enemies for a single engine tick. Bosses override {@link #update(int[][], GameContext)}.
-     */
     public void update(int[][] levelData, Player player, Entity follower) {}
 
-    /**
-     * Unified polymorphic update entry point called by {@link EnemyManager}.
-     */
     public void update(int[][] levelData, GameContext context) {
         update(levelData, context.getPlayer(), context.getObjectManager().getActiveFollower());
     }
@@ -118,7 +119,6 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
         }
     }
 
-    // Combat Director Token Helpers
     public void setCombatDirector(CombatDirector combatDirector) {
         this.combatDirector = combatDirector;
     }
@@ -137,7 +137,6 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
         }
     }
 
-    // Targeting
     protected Entity getCloseTarget(Player player, Entity follower) {
         if (follower == null) return player;
         if (follower instanceof Follower f && f.isKnockedDown()) {
@@ -185,18 +184,12 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
         enemySpeed = definition.getScaledWalkSpeed();
     }
 
-    /**
-     * Switches between IDLE, WALK, and RUN without resetting the animation index if already in that state.
-     */
     protected void setLocomotionState(Anim nextState) {
         if (entityState != nextState) {
             setEnemyAction(nextState);
         }
     }
 
-    /**
-     * Advances toward, holds ground at, or steps back from the target to maintain clean weapon-tip spacing.
-     */
     protected void moveWithCombatSpacing(int[][] levelData, Entity target, double chaseSpeed, double minSpacing, double retreatSpacing) {
         boolean waiting = (combatDirector != null) && combatDirector.isWaitingGuard(this);
         double effectiveMin = (combatDirector != null) ? combatDirector.getAssignedMinSpacing(this, minSpacing) : minSpacing;
@@ -245,10 +238,6 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
         }
     }
 
-    /**
-     * Moves the enemy back and forth within its home patrol territory, pausing naturally at turnaround points
-     * so enemies guard their posts instead of clumping together at one end of the room.
-     */
     protected void patrolStep(int[][] levelData) {
         cowering = false;
         if (patrolPauseTicks > 0) {
@@ -284,9 +273,6 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
         }
     }
 
-    /**
-     * Steps forward during a melee lunge while clamping movement so the enemy never slides through or overlaps the target's hitbox.
-     */
     protected void stepForwardClamped(int[][] levelData, Entity target, double stepSpeed) {
         double dirSign = (direction == Direction.LEFT) ? -1.0 : 1.0;
         double dx = dirSign * stepSpeed;
@@ -310,9 +296,6 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
         }
     }
 
-    /**
-     * Anchors the enemy's attackBox forward in the direction it is facing with a slight body overlap so melee hits are readable and fair.
-     */
     protected void updateForwardAttackBox(double width) {
         attackBox.width = width;
         double overlap = hitBox.width * 0.25;
@@ -323,10 +306,6 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
         attackBox.y = hitBox.y;
     }
 
-    /**
-     * Checks whether the target player successfully parried this enemy's windup attack.
-     * Supports 360-degree multi-parry protection if the player is already mid-parry (CAN_BLOCK).
-     */
     protected boolean checkPlayerParry(Entity target) {
         if (target instanceof Player player) {
             if (player.checkAction(PlayerAction.CAN_BLOCK)) {
@@ -384,6 +363,44 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
         return breakFrame >= 0 && animIndex == breakFrame;
     }
 
+    /**
+     * Triggers real-time sprite vibration (active even during hit-stop freezes) and an optional white impact flash.
+     */
+    public void triggerHitFeedback(int jitterMs, int flashMs) {
+        long now = System.currentTimeMillis();
+        if (jitterMs > 0) {
+            this.hitJitterDurationMs = jitterMs;
+            this.hitJitterEndMs = now + jitterMs;
+        }
+        if (flashMs > 0) {
+            this.hitFlashDurationMs = flashMs;
+            this.hitFlashEndMs = now + flashMs;
+        }
+    }
+
+    /**
+     * Applies a smooth decaying pushback slide when this enemy is parried by the player.
+     */
+    public void applyParryRecoil(Direction awayDir, double initialSpeed) {
+        this.parryRecoilDir = awayDir;
+        this.parryRecoilSpeed = Math.max(this.parryRecoilSpeed, initialSpeed);
+    }
+
+    public int getHitJitterOffsetX() {
+        long remaining = hitJitterEndMs - System.currentTimeMillis();
+        if (remaining <= 0) return 0;
+        double ratio = Math.min(1.0, (double) remaining / Math.max(1, hitJitterDurationMs));
+        double amp = 2.4 * SCALE * ratio;
+        return (int) Math.round(Math.sin(System.currentTimeMillis() * 0.16) * amp);
+    }
+
+    public float getHitFlashAlpha() {
+        long remaining = hitFlashEndMs - System.currentTimeMillis();
+        if (remaining <= 0) return 0.0f;
+        float ratio = (float) Math.min(1.0, (double) remaining / Math.max(1, hitFlashDurationMs));
+        return ratio * 0.85f;
+    }
+
     public void freeze(int ticks) {
         if (entityState == Anim.DEATH || !alive || stunImmunityTick > 0) return;
         int appliedTicks = definition.isBoss() ? Math.min(ticks, 95) : ticks;
@@ -402,9 +419,6 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
         }
     }
 
-    /**
-     * Immediately breaks a stun when the enemy takes a wake-up hit and grants brief stun immunity.
-     */
     public void wakeUp() {
         if (freezeTick > 0) {
             this.freezeTick = 0;
@@ -418,6 +432,8 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
 
     protected boolean handleStunTick(int[][] levelData, double gravity, double collisionFallSpeed) {
         if (stunImmunityTick > 0) stunImmunityTick--;
+        updateParryRecoilStep(levelData);
+
         if (freezeTick > 0) {
             freezeTick--;
             if (!isEntityOnFloor(hitBox, levelData)) {
@@ -435,9 +451,23 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
         return false;
     }
 
-    /**
-     * Returns true during the windup animation frames when the player can parry this enemy's attack.
-     */
+    private void updateParryRecoilStep(int[][] levelData) {
+        if (parryRecoilSpeed <= 0.08 * SCALE) {
+            parryRecoilSpeed = 0.0;
+            return;
+        }
+        double dirSign = (parryRecoilDir == Direction.RIGHT) ? 1.0 : -1.0;
+        double step = dirSign * parryRecoilSpeed;
+        if (canMoveHere(hitBox.x + step, hitBox.y, hitBox.width, hitBox.height, levelData) && (inAir || isFloor(hitBox, step, levelData, parryRecoilDir))) {
+            hitBox.x += step;
+        }
+        else {
+            parryRecoilSpeed = 0.0;
+            return;
+        }
+        parryRecoilSpeed *= 0.86;
+    }
+
     public boolean isParryWindup() {
         if (!alive || freezeTick > 0 || attackCheck) return false;
         if (definition.getParryWindupStart() < 0) return false;
@@ -445,9 +475,6 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
         return animIndex >= definition.getParryWindupStart() && animIndex <= definition.getParryWindupEnd();
     }
 
-    /**
-     * Positions the enemy's visual animation state and facing direction during a scripted clash or cutscene.
-     */
     public void setCinematicPose(Anim pose, int frameIndex, Direction faceDir, boolean airborne) {
         setDirection(faceDir);
         this.entityState = pose;
@@ -456,9 +483,6 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
         this.inAir = airborne;
     }
 
-    /**
-     * Evaluates whether this enemy should be terrified of the player based on its JSON fearFlag and fearChance.
-     */
     public void evaluateFearState(WorldMemoryManager memory) {
         terrified = false;
         cowering = false;
@@ -470,9 +494,6 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
         }
     }
 
-    /**
-     * Makes a terrified enemy turn away and sprint from the player, cowering in place if cornered against a wall or ledge.
-     */
     protected void fleeFromEntity(int[][] levelData, Entity target) {
         double awayDirSign = (target.getHitBox().getCenterX() <= hitBox.getCenterX()) ? 1.0 : -1.0;
         Direction awayDir = (awayDirSign > 0) ? Direction.RIGHT : Direction.LEFT;
@@ -492,9 +513,6 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
         }
     }
 
-    /**
-     * Keeps the enemy stationary in its IDLE animation during cutscenes and dialogues so enemies never chase or attack the player while controls are locked.
-     */
     public void updateCinematicIdle(int[][] levelData) {
         if (!isEntityOnFloor(hitBox, levelData)) inAir = true;
         if (inAir) {
@@ -510,7 +528,6 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
 
     public abstract void spellHit(double damage);
 
-    // Reset
     protected void reset() {
         releaseCombatToken();
         hitBox.x = xPos;
@@ -524,9 +541,11 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
         pushOffset = 0;
         freezeTick = 0;
         stunImmunityTick = 0;
+        hitJitterEndMs = 0;
+        hitFlashEndMs = 0;
+        parryRecoilSpeed = 0.0;
     }
 
-    // Debug Rendering
     @Override
     public void hitBoxRenderer(Graphics g, int xLevelOffset, int yLevelOffset, Color color) {
         renderHitBox(g, xLevelOffset, yLevelOffset, color);
@@ -537,7 +556,6 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
         renderAttackBox(g, xLevelOffset, yLevelOffset);
     }
 
-    // Getters & Setters
     public EnemyDefinition getDefinition() {
         return definition;
     }
@@ -596,9 +614,6 @@ public abstract class Enemy extends Entity implements DamageSource, Debug<Graphi
         return cowering;
     }
 
-    /**
-     * Dynamically adjusts animation speed from {@link EnemyDefinition} based on the current state.
-     */
     protected void setAnimSpeedByState() {
         if (definition.isBoss()) return;
 

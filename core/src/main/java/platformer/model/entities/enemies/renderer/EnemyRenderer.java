@@ -2,6 +2,7 @@ package platformer.model.entities.enemies.renderer;
 
 import platformer.model.entities.enemies.Enemy;
 import platformer.model.entities.enemies.loader.EnemyDefinition;
+import platformer.utils.ImageUtils;
 
 import java.awt.*;
 import java.awt.geom.AffineTransform;
@@ -21,9 +22,12 @@ import static platformer.constants.Constants.SCALE;
 public interface EnemyRenderer<T extends Enemy> {
 
     Color PARRY_RIM_COLOR = new Color(255, 65, 50, 245);
-    Color PARRY_FLASH_COLOR = new Color(255, 230, 140, 255);
+    Color PARRY_FLASH_COLOR = new Color(255, 225, 130, 255);
+    Color HIT_FLASH_COLOR = new Color(255, 255, 255, 255);
+
     Map<BufferedImage, BufferedImage> PARRY_RIM_CACHE = Collections.synchronizedMap(new WeakHashMap<>());
     Map<BufferedImage, BufferedImage> PARRY_FLASH_CACHE = Collections.synchronizedMap(new WeakHashMap<>());
+    Map<BufferedImage, BufferedImage> HIT_FLASH_CACHE = Collections.synchronizedMap(new WeakHashMap<>());
 
     /**
      * Renders an enemy of type T on the screen.
@@ -49,38 +53,93 @@ public interface EnemyRenderer<T extends Enemy> {
     }
 
     /**
-     * Draws the enemy sprite frame and, if the enemy is in its parryable windup frames, renders cached red rim and instant-peak golden flash silhouettes without per-frame allocations.
+     * Draws the enemy sprite with hit-stop micro-jitter, cached white impact flashes, and a crisp parry windup rim + weapon glint star.
      */
     default void drawEnemySprite(Graphics g, T enemy, BufferedImage frame, int x, int y, int width, int height) {
         if (frame == null) return;
-        if (!enemy.isParryWindup()) {
-            g.drawImage(frame, x, y, width, height, null);
-            return;
+        int drawX = x + enemy.getHitJitterOffsetX();
+        float hitFlashAlpha = enemy.getHitFlashAlpha();
+
+        if (enemy.isParryWindup()) {
+            BufferedImage rimSilhouette = PARRY_RIM_CACHE.computeIfAbsent(frame, f -> bakeSilhouette(f, PARRY_RIM_COLOR));
+            BufferedImage flashSilhouette = PARRY_FLASH_CACHE.computeIfAbsent(frame, f -> bakeSilhouette(f, PARRY_FLASH_COLOR));
+
+            int rimStep = Math.max(1, (int) Math.round(SCALE * 1.25));
+            g.drawImage(rimSilhouette, drawX - rimStep, y, width, height, null);
+            g.drawImage(rimSilhouette, drawX + rimStep, y, width, height, null);
+            g.drawImage(rimSilhouette, drawX, y - rimStep, width, height, null);
+            g.drawImage(rimSilhouette, drawX, y + rimStep, width, height, null);
+
+            g.drawImage(frame, drawX, y, width, height, null);
+
+            double progress = (double) enemy.getAnimTick() / Math.max(1, enemy.getAnimSpeed());
+            float pulse = (float) Math.cos(Math.min(1.0, progress) * Math.PI * 0.5);
+            float tintAlpha = Math.max(0.08f, Math.min(0.28f, (30.0f + 42.0f * pulse) / 255.0f));
+
+            Graphics2D g2d = (Graphics2D) g.create();
+            g2d.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, tintAlpha));
+            g2d.drawImage(flashSilhouette, drawX, y, width, height, null);
+            g2d.dispose();
+
+            renderParryWeaponGlint(g, drawX + width * 0.62, y + height * 0.44, pulse);
+        }
+        else {
+            g.drawImage(frame, drawX, y, width, height, null);
         }
 
-        BufferedImage rimSilhouette = PARRY_RIM_CACHE.computeIfAbsent(frame, f -> bakeSilhouette(f, PARRY_RIM_COLOR));
-        BufferedImage flashSilhouette = PARRY_FLASH_CACHE.computeIfAbsent(frame, f -> bakeSilhouette(f, PARRY_FLASH_COLOR));
+        if (hitFlashAlpha > 0.02f) {
+            BufferedImage whiteSilhouette = HIT_FLASH_CACHE.computeIfAbsent(frame, f -> bakeSilhouette(f, HIT_FLASH_COLOR));
+            Graphics2D g2d = (Graphics2D) g.create();
+            g2d.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, hitFlashAlpha));
+            g2d.drawImage(whiteSilhouette, drawX, y, width, height, null);
+            g2d.dispose();
+        }
+    }
 
-        int rimStep = Math.max(1, (int) Math.round(SCALE * 1.25));
-        g.drawImage(rimSilhouette, x - rimStep, y, width, height, null);
-        g.drawImage(rimSilhouette, x + rimStep, y, width, height, null);
-        g.drawImage(rimSilhouette, x, y - rimStep, width, height, null);
-        g.drawImage(rimSilhouette, x, y + rimStep, width, height, null);
-
-        g.drawImage(frame, x, y, width, height, null);
-
-        double progress = (double) enemy.getAnimTick() / Math.max(1, enemy.getAnimSpeed());
-        float pulse = (float) Math.cos(Math.min(1.0, progress) * Math.PI * 0.5);
-        float flashAlpha = Math.max(0.0f, Math.min(1.0f, (105.0f + 95.0f * pulse) / 255.0f));
-
+    private static void renderParryWeaponGlint(Graphics g, double cx, double cy, float pulse) {
         Graphics2D g2d = (Graphics2D) g.create();
-        g2d.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, flashAlpha));
-        g2d.drawImage(flashSilhouette, x, y, width, height, null);
+        g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+        double outerArm = (10.5 + 8.5 * pulse) * SCALE;
+        double innerCore = (1.8 + 1.0 * pulse) * SCALE;
+        int alpha = Math.max(0, Math.min(255, (int) (175 + 80 * pulse)));
+
+        AffineTransform old = g2d.getTransform();
+        g2d.translate(cx, cy);
+        g2d.rotate(Math.toRadians(12.0 + (1.0 - pulse) * 20.0));
+
+        Path2D.Double outerStar = buildFourPointStar(outerArm, innerCore * 1.35);
+        g2d.setColor(new Color(255, 75, 50, (int) (alpha * 0.85)));
+        g2d.fill(outerStar);
+
+        Path2D.Double midStar = buildFourPointStar(outerArm * 0.78, innerCore * 0.9);
+        g2d.setColor(new Color(255, 220, 95, alpha));
+        g2d.fill(midStar);
+
+        Path2D.Double coreStar = buildFourPointStar(outerArm * 0.48, innerCore * 0.55);
+        g2d.setColor(new Color(255, 255, 245, alpha));
+        g2d.fill(coreStar);
+
+        g2d.setTransform(old);
         g2d.dispose();
     }
 
+    private static Path2D.Double buildFourPointStar(double outerR, double innerR) {
+        Path2D.Double star = new Path2D.Double();
+        for (int i = 0; i < 8; i++) {
+            double a = i * (Math.PI / 4.0);
+            double r = (i % 2 == 0) ? outerR : innerR;
+            double px = Math.cos(a) * r;
+            double py = Math.sin(a) * r;
+            if (i == 0) star.moveTo(px, py);
+            else star.lineTo(px, py);
+        }
+        star.closePath();
+        return star;
+    }
+
     private static BufferedImage bakeSilhouette(BufferedImage src, Color tint) {
-        BufferedImage out = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        BufferedImage out = ImageUtils.createCompatibleImage(src.getWidth(), src.getHeight());
         Graphics2D g2d = out.createGraphics();
         g2d.drawImage(src, 0, 0, null);
         g2d.setComposite(AlphaComposite.SrcAtop);
