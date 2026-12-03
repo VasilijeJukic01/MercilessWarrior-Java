@@ -22,6 +22,7 @@ import platformer.event.events.ui.OverlayChangeEvent;
 import platformer.event.handlers.GameFlowEventHandler;
 import platformer.event.handlers.LancerEventHandler;
 import platformer.event.handlers.RoricEventHandler;
+import platformer.event.handlers.WorldFeedbackEventHandler;
 import platformer.event.listeners.QuestSystemListener;
 import platformer.model.combat.CombatSequenceManager;
 import platformer.model.cutscene.CutsceneManager;
@@ -171,6 +172,10 @@ public class GameInitializer {
         eventBus.register(FightInitiatedEvent.class, gameFlowManager::onFightInitiated);
         eventBus.register(BossDefeatedEvent.class, gameFlowManager::onBossDefeated);
         eventBus.register(EnemyDefeatedEvent.class, gameFlowManager::onEnemyDefeated);
+
+        // World Feedback Handler
+        WorldFeedbackEventHandler worldFeedbackHandler = new WorldFeedbackEventHandler(context);
+        eventBus.register(JumpPadLaunchedEvent.class, worldFeedbackHandler::onJumpPadLaunched);
 
         // Effects
         eventBus.register(HitStopEvent.class, e -> screenEffectsManager.triggerHitStop(e.frames()));

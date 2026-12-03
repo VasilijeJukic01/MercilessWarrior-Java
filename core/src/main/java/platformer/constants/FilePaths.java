@@ -24,30 +24,6 @@ public final class FilePaths {
     public static final String MINIMAP_ICONS = "/images/levels/minimap/MapIcons.png";
     public static final String BIOMES_PATH = "/meta/biomes.json";
 
-    public static final String FOREST_BG_1 = "/images/levels/backgrounds/forest1.png";
-    public static final String FOREST_BG_2 = "/images/levels/backgrounds/forest2.png";
-    public static final String FOREST_BG_3 = "/images/levels/backgrounds/forest3.png";
-    public static final String FOREST_BG_4 = "/images/levels/backgrounds/forest4.png";
-    public static final String FOREST_ENTRANCE_BG = "/images/levels/backgrounds/FOREST_ENTRANCE.png";
-    public static final String FOREST_ROOTS_BG = "/images/levels/backgrounds/FOREST_ROOTS.png";
-    public static final String FOREST_DEEP_BG = "/images/levels/backgrounds/FOREST_DEEP.png";
-    public static final String FOREST_STORM_PEAK_BG = "/images/levels/backgrounds/FOREST_STORM_PEAK.png";
-    public static final String FOREST_VILLAGE_BG = "/images/levels/backgrounds/FOREST_VILLAGE.png";
-    public static final String FOREST_VILLAGE_ENTRANCE_BG = "/images/levels/backgrounds/FOREST_VILLAGE_ENTRANCE.png";
-    public static final String RORIC_ARENA_BG = "/images/levels/backgrounds/RORIC_ARENA.png";
-    public static final String FOREST_HUB_BG = "/images/levels/backgrounds/FOREST_HUB.png";
-    public static final String FOREST_CONNECTOR_BG = "/images/levels/backgrounds/FOREST_CONNECTOR.png";
-    public static final String FOREST_RUINS_BG = "/images/levels/backgrounds/FOREST_RUINS.png";
-    public static final String FOREST_CAVES_BG = "/images/levels/backgrounds/FOREST_CAVES.png";
-    public static final String THORNS_TRIALS_BG = "/images/levels/backgrounds/THORNS_TRIALS.png";
-    public static final String THORNS_PIT_BG = "/images/levels/backgrounds/THORNS_PIT.png";
-
-    public static final String TAVERN_BG = "/images/levels/backgrounds/tavern.png";
-    public static final String CRYPT1_BG = "/images/levels/backgrounds/CRYPT1.png";
-    public static final String CRYPT2_BG = "/images/levels/backgrounds/CRYPT2.png";
-    public static final String GOBLIN_CAVE_BG = "/images/levels/backgrounds/GOBLIN_CAVE.png";
-    public static final String CAVE1_BG = "/images/levels/backgrounds/CAVE1.png";
-
     // Enemy
     public static final String ENEMIES_PATH = "/enemies/enemies.json";
     public static final String RORIC_SHEET = "/images/enemies/boss/Roric.png";

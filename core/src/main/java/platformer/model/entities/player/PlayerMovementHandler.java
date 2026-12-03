@@ -34,6 +34,7 @@ public class PlayerMovementHandler {
     private static final int WALL_JUMP_LOCK_TICKS = 22;
     private static final int MAX_JUMPS = 2;
     private static final double POST_DASH_MOMENTUM_DECAY = 0.88;
+    private static final double JUMP_PAD_GRAVITY_MULTIPLIER = 2.65;
 
     private final Player player;
     private final LevelManager levelManager;
@@ -43,7 +44,6 @@ public class PlayerMovementHandler {
     private final InteriorManager interiorManager;
     private final EffectManager effectManager;
 
-    // Physics
     private final double downwardGravity = 0.03 * SCALE;
     private final double upwardGravity = 0.022 * SCALE;
     private final double jumpCutGravityMultiplier = 3.0;
@@ -59,7 +59,6 @@ public class PlayerMovementHandler {
     private final double jumpSpeed = -2.25 * SCALE;
     private final double collisionFallSpeed = 0.5 * SCALE;
 
-    // Status
     private int currentJumps = 0;
     private int coyoteTimer = 0;
     private int wallCoyoteTimer = 0;
@@ -69,13 +68,13 @@ public class PlayerMovementHandler {
     private int wallJumpDir = 0;
     private int dashTick = 0;
     private double dashMomentumX = 0.0;
+    private boolean jumpPadLaunchActive = false;
+    private int jumpPadTrailTick = 0;
 
-    // Hazard
     private Point lastSafeGroundPoint;
     private Point activeHazardCheckpoint = null;
     private boolean levelHasTeleportCheckpoints = false;
 
-    // Effect
     private LvlTriggerType transitionExitType = null;
 
     public PlayerMovementHandler(Player player, GameContext context) {
@@ -127,6 +126,7 @@ public class PlayerMovementHandler {
             wallCoyoteTimer = 0;
             currentJumps = 0;
             wallJumpLockTimer = 0;
+            jumpPadLaunchActive = false;
             player.removeAction(PlayerAction.DOUBLE_JUMP);
             if (!onCrumblingPlatform) {
                 recordSafeGroundIfStable(hitBox, levelData, onObject);
@@ -186,6 +186,7 @@ public class PlayerMovementHandler {
         if (dash) {
             wallJumpLockTimer = 0;
             dashMomentumX = 0;
+            jumpPadLaunchActive = false;
             combatHandler.clearImpulses();
             if (((!left && !right) || (left && right)) && player.getFlipSign() == -1) dx = -PLAYER_SPEED;
             else if (((!left && !right) || (left && right)) && player.getFlipSign() == 1) dx = PLAYER_SPEED;
@@ -261,8 +262,24 @@ public class PlayerMovementHandler {
         boolean onWall = player.checkAction(PlayerAction.ON_WALL);
         double airSpeed = player.getAirSpeed();
 
+        if (jumpPadLaunchActive) {
+            if (airSpeed < -2.3 * SCALE && !onWall) {
+                jumpPadTrailTick++;
+                if (jumpPadTrailTick >= 2) {
+                    jumpPadTrailTick = 0;
+                    effectManager.spawnDustParticles(hitBox.getCenterX(), hitBox.getMaxY(), 1, DustType.JUMP_PAD, 1, null);
+                }
+            }
+            else if (airSpeed >= -0.5 * SCALE) {
+                jumpPadLaunchActive = false;
+            }
+        }
+
         if (airSpeed < 0) {
-            if (!player.checkAction(PlayerAction.JUMP)) {
+            if (jumpPadLaunchActive) {
+                airSpeed += upwardGravity * JUMP_PAD_GRAVITY_MULTIPLIER;
+            }
+            else if (!player.checkAction(PlayerAction.JUMP)) {
                 airSpeed += upwardGravity * jumpCutGravityMultiplier;
             }
             else if (Math.abs(airSpeed) < apexSpeedThreshold) {
@@ -295,6 +312,7 @@ public class PlayerMovementHandler {
                 wallJumpLockTimer = 0;
                 wallCoyoteTimer = 0;
                 coyoteTimer = COYOTE_TIME_TICKS;
+                jumpPadLaunchActive = false;
 
                 boolean isHit = player.checkAction(PlayerAction.HIT);
                 if (!isHit) {
@@ -304,7 +322,10 @@ public class PlayerMovementHandler {
                     effectManager.spawnDustParticles(hitBox.x + hitBox.width / 2, hitBox.y + hitBox.height, LAND_DUST_BURST, DustType.IMPACT, player.getFlipSign(), player);
                 }
             }
-            else player.setAirSpeed((onWall) ? wallSlideAcceleration : collisionFallSpeed);
+            else {
+                jumpPadLaunchActive = false;
+                player.setAirSpeed((onWall) ? wallSlideAcceleration : collisionFallSpeed);
+            }
         }
     }
 
@@ -339,6 +360,7 @@ public class PlayerMovementHandler {
             lastWallSide = wallSide;
             wallCoyoteTimer = WALL_COYOTE_TICKS;
             dashMomentumX = 0;
+            jumpPadLaunchActive = false;
             player.setAirSpeed(Math.min(player.getAirSpeed(), 0.15 * SCALE));
         }
         if (onWall) {
@@ -409,6 +431,7 @@ public class PlayerMovementHandler {
             currentJumps = 0;
             wallCoyoteTimer = 0;
             coyoteTimer = COYOTE_TIME_TICKS;
+            jumpPadLaunchActive = false;
             player.addAction(PlayerAction.ON_OBJECT);
         }
         else if (onObject && !objectManager.isPlayerTouchingObject(player)) {
@@ -457,6 +480,7 @@ public class PlayerMovementHandler {
             this.wallJumpDir = kickDir;
             this.wallJumpLockTimer = WALL_JUMP_LOCK_TICKS;
             this.wallCoyoteTimer = 0;
+            this.jumpPadLaunchActive = false;
             combatHandler.clearImpulses();
 
             player.removeActions(PlayerAction.ON_WALL, PlayerAction.DOUBLE_JUMP);
@@ -474,6 +498,7 @@ public class PlayerMovementHandler {
             currentJumps = 1;
             coyoteTimer = 0;
             jumpBufferTimer = 0;
+            jumpPadLaunchActive = false;
             player.setInAir(true);
             player.setAirSpeed(jumpSpeed);
             player.resetAnimTickAndIndex();
@@ -482,10 +507,13 @@ public class PlayerMovementHandler {
         }
 
         if (!inInterior && currentJumps < MAX_JUMPS && !doubleJump) {
+            if (jumpPadLaunchActive && player.getAirSpeed() < jumpSpeed) return;
+
             currentJumps = MAX_JUMPS;
             player.addAction(PlayerAction.DOUBLE_JUMP);
             wallJumpLockTimer = 0;
             jumpBufferTimer = 0;
+            jumpPadLaunchActive = false;
             player.setInAir(true);
             player.setAirSpeed(jumpSpeed * 0.94);
             player.resetAnimTickAndIndex();
@@ -577,13 +605,19 @@ public class PlayerMovementHandler {
         }
     }
 
+    /**
+     * Launches the player upward from a Jump Pad with consistent bounce state and particles.
+     */
     public void launch(double launchSpeed) {
         Rectangle2D.Double hitBox = player.getHitBox();
-        effectManager.spawnDustParticles(hitBox.getCenterX(), hitBox.y + hitBox.height, 25, DustType.JUMP_PAD, 0, player);
+        effectManager.spawnDustParticles(hitBox.getCenterX(), hitBox.y + hitBox.height, 22, DustType.JUMP_PAD, 0, player);
         player.setInAir(true);
         currentJumps = 1;
+        jumpBufferTimer = 0;
         wallJumpLockTimer = 0;
         wallCoyoteTimer = 0;
+        jumpPadLaunchActive = true;
+        jumpPadTrailTick = 0;
         player.removeAction(PlayerAction.DOUBLE_JUMP);
         player.setAirSpeed(launchSpeed);
     }
@@ -664,5 +698,7 @@ public class PlayerMovementHandler {
         wallJumpLockTimer = 0;
         dashTick = 0;
         dashMomentumX = 0.0;
+        jumpPadLaunchActive = false;
+        jumpPadTrailTick = 0;
     }
 }

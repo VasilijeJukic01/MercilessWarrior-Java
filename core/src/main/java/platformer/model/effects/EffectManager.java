@@ -141,8 +141,8 @@ public class EffectManager {
             if (type == DustType.DASH) {
                 yOffset = (rand.nextDouble() - 0.5) * (target.getHitBox().height * 0.8);
             }
-            else if (type == DustType.JUMP_PAD) {
-                yOffset = target.getHitBox().height * 0.5;
+            else if (type == DustType.JUMP_PAD && target != null) {
+                yOffset = -2.0 * SCALE;
             }
 
             DustParticle particle = ParticleFactory.createParticle((int) x, (int) (y + yOffset), 0, type, flipSign, target);
