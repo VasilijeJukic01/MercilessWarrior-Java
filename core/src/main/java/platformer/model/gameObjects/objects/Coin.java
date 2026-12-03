@@ -6,6 +6,8 @@ import platformer.model.gameObjects.ObjType;
 import platformer.model.gameObjects.RenderLayer;
 
 import java.awt.*;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 
@@ -13,6 +15,9 @@ import static platformer.constants.Constants.*;
 import static platformer.physics.CollisionDetector.canMoveHere;
 import static platformer.physics.CollisionDetector.getYPosOnTheCeil;
 
+/**
+ * Collectible runic currency token with procedural 3D horizontal rotation, metallic rim thickness, sweeping specular glint, and tier-colored runic aura.
+ */
 public class Coin extends GameObject {
 
     private final CoinType coinType;
@@ -20,6 +25,7 @@ public class Coin extends GameObject {
     private final int maxFloatOffset;
     private int floatDir = 1;
 
+    private double spinPhase;
     private double airSpeed, xSpeed;
     private boolean inAir = true;
 
@@ -29,6 +35,7 @@ public class Coin extends GameObject {
         this.xSpeed = xSpeed;
         this.airSpeed = ySpeed;
         this.maxFloatOffset = (int) (5 * SCALE);
+        this.spinPhase = Math.random() * Math.PI * 2.0;
         generateHitBox();
     }
 
@@ -85,7 +92,9 @@ public class Coin extends GameObject {
 
     @Override
     public void update(int[][] levelData) {
-        updateAnimation();
+        spinPhase += inAir ? 0.095 : 0.042;
+        if (spinPhase > Math.PI * 200.0) spinPhase -= Math.PI * 200.0;
+
         if (inAir) updatePhysics(levelData);
         else updateFloating();
     }
@@ -93,13 +102,108 @@ public class Coin extends GameObject {
     @Override
     public void render(Graphics g, int xLevelOffset, int yLevelOffset, BufferedImage[] animations) {
         BufferedImage[][] coinAnims = SpriteManager.getInstance().getCoinAnimations();
-        BufferedImage[] rowAnims = (coinAnims != null) ? coinAnims[coinType.getAnimationRow()] : animations;
-        if (rowAnims == null) return;
+        if (coinAnims == null) return;
+        BufferedImage[] rowAnims = coinAnims[coinType.getAnimationRow()];
+        if (rowAnims == null || rowAnims.length == 0 || rowAnims[0] == null) return;
 
-        int x = (int) hitBox.x - xOffset - xLevelOffset;
-        int y = (int) hitBox.y - yOffset - yLevelOffset;
-        g.drawImage(rowAnims[animIndex], x, y, COIN_WID, COIN_HEI, null);
+        BufferedImage tex = rowAnims[0];
+        double cx = hitBox.getCenterX() - xLevelOffset;
+        double cy = hitBox.getCenterY() - yLevelOffset;
+
+        Graphics2D g2d = (Graphics2D) g.create();
+        g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+
+        renderRunicAura(g2d, cx, cy);
+
+        double cos = Math.cos(spinPhase);
+        double sin = Math.sin(spinPhase);
+        double absCos = Math.abs(cos);
+        double faceSign = (cos >= 0) ? 1.0 : -1.0;
+
+        double turnTilt = sin * faceSign;
+
+        double drawSize = 12.0 * SCALE;
+        double faceW = Math.max(0.75 * SCALE, drawSize * absCos);
+        double maxRimThick = 1.75 * SCALE;
+
+        double visibleOffset = turnTilt * (maxRimThick * 0.5);
+        double frontCenterX = cx + visibleOffset;
+        double backCenterX = cx - visibleOffset;
+
+        int topY = (int) Math.round(cy - drawSize / 2.0);
+        int h = (int) Math.round(drawSize);
+        int ovalW = Math.max(2, (int) Math.round(faceW));
+
+        int backOvalX = (int) Math.round(backCenterX - faceW / 2.0);
+        int bandX = (int) Math.round(Math.min(frontCenterX, backCenterX));
+        int bandW = Math.max(1, (int) Math.round(Math.abs(frontCenterX - backCenterX)));
+
+        g2d.setColor(new Color(14, 18, 22, 240));
+        g2d.fillOval(backOvalX - 1, topY - 1, ovalW + 2, h + 2);
+        g2d.fillRect(bandX, topY - 1, bandW, h + 2);
+
+        g2d.setColor(getRimShadowColor());
+        g2d.fillOval(backOvalX, topY, ovalW, h);
+        g2d.fillRect(bandX, topY, bandW, h);
+
+        g2d.setColor(getRimHighlightColor());
+        int sheenY = topY + (int) Math.round(h * 0.25);
+        int sheenH = Math.max(2, (int) Math.round(h * 0.28));
+        g2d.fillOval(backOvalX, sheenY, ovalW, sheenH);
+        g2d.fillRect(bandX, sheenY, bandW, sheenH);
+
+        if (absCos > 0.06) {
+            AffineTransform oldTx = g2d.getTransform();
+            g2d.translate(frontCenterX, cy);
+            g2d.scale((faceW / drawSize) * faceSign, 1.0);
+            g2d.drawImage(tex, (int) Math.round(-drawSize / 2.0), (int) Math.round(-drawSize / 2.0), h, h, null);
+            g2d.setTransform(oldTx);
+            if (turnTilt > 0.05) {
+                int faceLeftX = (int) Math.round(frontCenterX - faceW / 2.0);
+                int shadeAlpha = Math.min(110, (int) (turnTilt * 95));
+                g2d.setColor(new Color(8, 12, 16, shadeAlpha));
+                g2d.fillOval(faceLeftX, topY, ovalW, h);
+            }
+        }
+
+        g2d.dispose();
         hitBoxRenderer(g, xLevelOffset, yLevelOffset, Color.ORANGE);
+    }
+
+    private void renderRunicAura(Graphics2D g2d, double cx, double cy) {
+        Color auraCol = switch (coinType) {
+            case BRONZE -> new Color(85, 210, 225, 70);
+            case SILVER -> new Color(55, 245, 220, 95);
+            case GOLD -> new Color(255, 140, 45, 115);
+        };
+        float pulse = (float) (0.85 + 0.15 * Math.sin(spinPhase * 2.0));
+        int r = (int) Math.round(10.5 * SCALE * pulse);
+        if (r <= 2) return;
+
+        RadialGradientPaint paint = new RadialGradientPaint(
+                new Point2D.Double(cx, cy), r,
+                new float[]{0.0f, 1.0f},
+                new Color[]{auraCol, new Color(auraCol.getRed(), auraCol.getGreen(), auraCol.getBlue(), 0)}
+        );
+        g2d.setPaint(paint);
+        g2d.fillOval((int) Math.round(cx - r), (int) Math.round(cy - r), r * 2, r * 2);
+    }
+
+    private Color getRimShadowColor() {
+        return switch (coinType) {
+            case BRONZE -> new Color(36, 48, 54);
+            case SILVER -> new Color(42, 62, 68);
+            case GOLD -> new Color(98, 66, 22);
+        };
+    }
+
+    private Color getRimHighlightColor() {
+        return switch (coinType) {
+            case BRONZE -> new Color(64, 82, 90);
+            case SILVER -> new Color(78, 118, 124);
+            case GOLD -> new Color(168, 124, 46);
+        };
     }
 
     @Override

@@ -36,6 +36,7 @@ public final class AnimConstants {
     public static final int AT_W = 96, AT_H = 32;
     public static final int SHOP_W = 600, SHOP_H = 490;
     public static final int COIN_W = 16, COIN_H = 16;
+    public static final int RUNIC_COIN_W = 360, RUNIC_COIN_H = 356;
     public static final int BLOCKER_W = 96, BLOCKER_H = 96;
     public static final int TOTEM_W = 448, TOTEM_H = 600;
     public static final int ST_W = 64, ST_H = 64;

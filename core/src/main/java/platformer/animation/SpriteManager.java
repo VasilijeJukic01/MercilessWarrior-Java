@@ -9,8 +9,10 @@ import platformer.model.gameObjects.npc.NpcType;
 import platformer.utils.CollectionUtils;
 import platformer.utils.ImageUtils;
 
+import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.util.*;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -253,13 +255,41 @@ public class SpriteManager {
     }
 
     private void loadCoinAnimations() {
-        coinAnimations = new BufferedImage[3][];
-        // Bronze
-        coinAnimations[0] = loadFromSprite(COIN_SHEET, 4, 0, COIN_WID, COIN_HEI, 0, COIN_W, COIN_H);
-        // Silver
-        coinAnimations[1] = loadFromSprite(COIN_SHEET, 4, 1, COIN_WID, COIN_HEI, 0, COIN_W, COIN_H);
-        // Gold
-        coinAnimations[2] = loadFromSprite(COIN_SHEET, 4, 2, COIN_WID, COIN_HEI, 0, COIN_W, COIN_H);
+        BufferedImage sheet = rawSheets.computeIfAbsent(COIN_SHEET, path -> ImageUtils.importImage(path, -1, -1));
+        coinAnimations = new BufferedImage[3][1];
+        int targetSize = (int) Math.round(12.5 * SCALE);
+
+        for (int i = 0; i < 3; i++) {
+            if (sheet != null) {
+                BufferedImage sub = sheet.getSubimage(i * RUNIC_COIN_W, 0, RUNIC_COIN_W, RUNIC_COIN_H);
+                coinAnimations[i][0] = resizeSmooth(sub, targetSize, targetSize);
+            }
+            else {
+                coinAnimations[i][0] = ImageUtils.createCompatibleImage(targetSize, targetSize);
+            }
+        }
+    }
+
+    private BufferedImage resizeSmooth(BufferedImage src, int targetW, int targetH) {
+        BufferedImage current = src;
+        int w = src.getWidth(), h = src.getHeight();
+        while (w / 2 >= targetW && h / 2 >= targetH) {
+            w /= 2;
+            h /= 2;
+            BufferedImage step = ImageUtils.createCompatibleImage(w, h);
+            Graphics2D g2d = step.createGraphics();
+            g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g2d.drawImage(current, 0, 0, w, h, null);
+            g2d.dispose();
+            current = step;
+        }
+        BufferedImage out = ImageUtils.createCompatibleImage(targetW, targetH);
+        Graphics2D g2d = out.createGraphics();
+        g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2d.drawImage(current, 0, 0, targetW, targetH, null);
+        g2d.dispose();
+        return out;
     }
 
     // NPC
