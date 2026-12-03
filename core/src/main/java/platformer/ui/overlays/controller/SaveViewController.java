@@ -1,10 +1,10 @@
 package platformer.ui.overlays.controller;
 
-import platformer.core.Framework;
-import platformer.core.GameContext;
-import platformer.event.EventBus;
-import platformer.event.events.ui.OverlayChangeEvent;
-import platformer.model.levels.LevelManager.TotemNode;
+import platformer.engine.core.Framework;
+import platformer.engine.core.GameContext;
+import platformer.engine.event.EventBus;
+import platformer.engine.event.events.ui.OverlayChangeEvent;
+import platformer.world.levels.LevelManager.TotemNode;
 import platformer.ui.buttons.AbstractButton;
 import platformer.ui.buttons.MediumButton;
 import platformer.ui.components.slots.GameSlot;
@@ -18,7 +18,7 @@ import java.awt.event.MouseEvent;
 import java.util.Arrays;
 import java.util.List;
 
-import static platformer.constants.UI.GAME_SLOT_CAP;
+import static platformer.shared.constants.UI.GAME_SLOT_CAP;
 import static platformer.ui.overlays.SaveGameOverlay.*;
 
 /**

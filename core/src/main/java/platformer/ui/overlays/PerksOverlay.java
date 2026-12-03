@@ -1,9 +1,9 @@
 package platformer.ui.overlays;
 
-import platformer.core.GameContext;
-import platformer.model.perks.Perk;
-import platformer.model.perks.PerksManager;
-import platformer.state.types.GameState;
+import platformer.engine.core.GameContext;
+import platformer.gameplay.perks.Perk;
+import platformer.gameplay.perks.PerksManager;
+import platformer.engine.state.types.GameState;
 import platformer.ui.buttons.ButtonType;
 import platformer.ui.buttons.MediumButton;
 import platformer.ui.buttons.UIButtonRenderer;
@@ -17,8 +17,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import static platformer.constants.Constants.*;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.Constants.*;
+import static platformer.shared.constants.UI.*;
 
 /**
  * Graph-based Skill Tree renderer for the Mastery Perks overlay.

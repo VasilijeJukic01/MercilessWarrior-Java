@@ -1,18 +1,18 @@
 package platformer.ui.overlays.controller;
 
-import platformer.audio.Audio;
-import platformer.audio.types.Sound;
-import platformer.core.GameContext;
-import platformer.event.EventBus;
-import platformer.event.events.ui.OverlayChangeEvent;
-import platformer.model.entities.player.Player;
-import platformer.model.inventory.craft.BlacksmithRecipeManager;
-import platformer.model.inventory.craft.BlacksmithRecipeManager.SmithingRecipe;
-import platformer.model.inventory.craft.BlacksmithRecipeManager.SwordUpgradeTier;
-import platformer.model.inventory.database.ItemDatabase;
-import platformer.model.inventory.item.InventoryItem;
-import platformer.model.inventory.item.ItemData;
-import platformer.model.quests.QuestObjectiveType;
+import platformer.engine.audio.Audio;
+import platformer.engine.audio.types.Sound;
+import platformer.engine.core.GameContext;
+import platformer.engine.event.EventBus;
+import platformer.engine.event.events.ui.OverlayChangeEvent;
+import platformer.gameplay.entities.player.Player;
+import platformer.gameplay.inventory.craft.BlacksmithRecipeManager;
+import platformer.gameplay.inventory.craft.BlacksmithRecipeManager.SmithingRecipe;
+import platformer.gameplay.inventory.craft.BlacksmithRecipeManager.SwordUpgradeTier;
+import platformer.gameplay.inventory.database.ItemDatabase;
+import platformer.gameplay.inventory.item.InventoryItem;
+import platformer.gameplay.inventory.item.ItemData;
+import platformer.world.quests.QuestObjectiveType;
 import platformer.ui.buttons.AbstractButton;
 import platformer.ui.buttons.ButtonType;
 import platformer.ui.overlays.BlacksmithOverlay;
@@ -27,7 +27,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-import static platformer.constants.UI.SLOT_SIZE;
+import static platformer.shared.constants.UI.SLOT_SIZE;
 import static platformer.ui.overlays.BlacksmithOverlay.*;
 
 /**

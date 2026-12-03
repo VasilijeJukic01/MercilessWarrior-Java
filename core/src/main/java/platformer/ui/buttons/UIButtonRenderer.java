@@ -1,13 +1,13 @@
 package platformer.ui.buttons;
 
-import platformer.core.Framework;
+import platformer.engine.core.Framework;
 
 import java.awt.*;
 import java.awt.geom.Arc2D;
 import java.awt.geom.Path2D;
 import java.io.InputStream;
 
-import static platformer.constants.Constants.*;
+import static platformer.shared.constants.Constants.*;
 
 /**
  * Renders runic typography, crisp vector icons, and procedural dark-slate UI plaques/slots.

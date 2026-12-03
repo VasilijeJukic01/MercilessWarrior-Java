@@ -1,17 +1,17 @@
 package platformer.ui.overlays.hud;
 
-import platformer.model.entities.enemies.Enemy;
-import platformer.model.entities.enemies.boss.Lancer;
-import platformer.model.entities.enemies.boss.Roric;
-import platformer.utils.ImageUtils;
+import platformer.gameplay.entities.enemies.Enemy;
+import platformer.gameplay.entities.enemies.boss.Lancer;
+import platformer.gameplay.entities.enemies.boss.Roric;
+import platformer.shared.utils.ImageUtils;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
 
-import static platformer.constants.Constants.FONT_DAMAGE;
-import static platformer.constants.FilePaths.LANCER_BOSS_BAR;
-import static platformer.constants.FilePaths.RORIC_BOSS_BAR;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.Constants.FONT_DAMAGE;
+import static platformer.shared.constants.FilePaths.LANCER_BOSS_BAR;
+import static platformer.shared.constants.FilePaths.RORIC_BOSS_BAR;
+import static platformer.shared.constants.UI.*;
 
 /**
  * This class is responsible for rendering the boss HUD.

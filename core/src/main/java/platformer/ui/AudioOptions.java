@@ -1,7 +1,7 @@
 package platformer.ui;
 
-import platformer.audio.Audio;
-import platformer.core.Settings;
+import platformer.engine.audio.Audio;
+import platformer.engine.core.Settings;
 import platformer.ui.buttons.AbstractButton;
 import platformer.ui.buttons.AudioButton;
 import platformer.ui.buttons.ButtonType;
@@ -11,8 +11,8 @@ import java.awt.*;
 import java.awt.event.MouseEvent;
 import java.util.function.Consumer;
 
-import static platformer.constants.Constants.SOUND_BTN_SIZE;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.Constants.SOUND_BTN_SIZE;
+import static platformer.shared.constants.UI.*;
 
 /**
  * Manages the audio control interface components and their interactions in the game.

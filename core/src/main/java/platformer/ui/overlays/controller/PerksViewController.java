@@ -1,11 +1,11 @@
 package platformer.ui.overlays.controller;
 
-import platformer.audio.Audio;
-import platformer.audio.types.Sound;
-import platformer.core.GameContext;
-import platformer.event.EventBus;
-import platformer.event.events.ui.OverlayChangeEvent;
-import platformer.model.perks.Perk;
+import platformer.engine.audio.Audio;
+import platformer.engine.audio.types.Sound;
+import platformer.engine.core.GameContext;
+import platformer.engine.event.EventBus;
+import platformer.engine.event.events.ui.OverlayChangeEvent;
+import platformer.gameplay.perks.Perk;
 import platformer.ui.buttons.AbstractButton;
 import platformer.ui.overlays.PerksOverlay;
 

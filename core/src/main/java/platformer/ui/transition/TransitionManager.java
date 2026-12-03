@@ -1,14 +1,14 @@
 package platformer.ui.transition;
 
-import platformer.audio.Audio;
-import platformer.audio.types.Sound;
+import platformer.engine.audio.Audio;
+import platformer.engine.audio.types.Sound;
 
 import java.awt.*;
 import java.awt.geom.GeneralPath;
 import java.util.Random;
 
-import static platformer.constants.Constants.GAME_HEIGHT;
-import static platformer.constants.Constants.GAME_WIDTH;
+import static platformer.shared.constants.Constants.GAME_HEIGHT;
+import static platformer.shared.constants.Constants.GAME_WIDTH;
 
 /**
  * Manages a directional screen wipe transition for level changes.

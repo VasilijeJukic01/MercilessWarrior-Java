@@ -1,13 +1,13 @@
 package platformer.ui.overlays;
 
-import platformer.animation.SpriteManager;
-import platformer.model.inventory.Inventory;
-import platformer.model.inventory.craft.Recipe;
-import platformer.model.inventory.craft.RecipeManager;
-import platformer.model.inventory.database.ItemDatabase;
-import platformer.model.inventory.item.InventoryItem;
-import platformer.model.inventory.item.ItemData;
-import platformer.state.types.GameState;
+import platformer.engine.animation.SpriteManager;
+import platformer.gameplay.inventory.Inventory;
+import platformer.gameplay.inventory.craft.Recipe;
+import platformer.gameplay.inventory.craft.RecipeManager;
+import platformer.gameplay.inventory.database.ItemDatabase;
+import platformer.gameplay.inventory.item.InventoryItem;
+import platformer.gameplay.inventory.item.ItemData;
+import platformer.engine.state.types.GameState;
 import platformer.ui.buttons.ButtonType;
 import platformer.ui.buttons.MediumButton;
 import platformer.ui.buttons.SmallButton;
@@ -22,11 +22,11 @@ import java.awt.image.BufferedImage;
 import java.util.*;
 import java.util.List;
 
-import static platformer.constants.AnimConstants.COIN_H;
-import static platformer.constants.AnimConstants.COIN_W;
-import static platformer.constants.Constants.*;
-import static platformer.constants.FilePaths.COIN_SHEET;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.AnimConstants.COIN_H;
+import static platformer.shared.constants.AnimConstants.COIN_W;
+import static platformer.shared.constants.Constants.*;
+import static platformer.shared.constants.FilePaths.COIN_SHEET;
+import static platformer.shared.constants.UI.*;
 
 /**
  * Renders the Alchemy & Material Crafting Table overlay with runic plaques, craftable-ready indicators, and a detailed Recipe Inspector.

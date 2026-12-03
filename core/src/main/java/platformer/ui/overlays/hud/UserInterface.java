@@ -1,22 +1,22 @@
 package platformer.ui.overlays.hud;
 
-import platformer.core.Framework;
-import platformer.model.effects.TimeCycleManager;
-import platformer.model.entities.Cooldown;
-import platformer.model.entities.player.Player;
-import platformer.model.minimap.MinimapManager;
+import platformer.engine.core.Framework;
+import platformer.vfx.effects.TimeCycleManager;
+import platformer.gameplay.entities.Cooldown;
+import platformer.gameplay.entities.player.Player;
+import platformer.world.minimap.MinimapManager;
 import platformer.ui.buttons.UIButtonRenderer;
-import platformer.utils.ImageUtils;
+import platformer.shared.utils.ImageUtils;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 
-import static platformer.constants.AnimConstants.*;
-import static platformer.constants.Constants.*;
-import static platformer.constants.FilePaths.*;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.AnimConstants.*;
+import static platformer.shared.constants.Constants.*;
+import static platformer.shared.constants.FilePaths.*;
+import static platformer.shared.constants.UI.*;
 
 /**
  * This class is responsible for rendering the player's HUD.

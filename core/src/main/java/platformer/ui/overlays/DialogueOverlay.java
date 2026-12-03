@@ -1,13 +1,13 @@
 package platformer.ui.overlays;
 
-import platformer.animation.SpriteManager;
-import platformer.controller.KeyboardController;
-import platformer.core.Framework;
-import platformer.model.dialogue.Dialogue;
-import platformer.model.dialogue.question.Question;
-import platformer.model.gameObjects.GameObject;
-import platformer.model.gameObjects.npc.Npc;
-import platformer.model.gameObjects.npc.NpcType;
+import platformer.engine.animation.SpriteManager;
+import platformer.engine.controller.KeyboardController;
+import platformer.engine.core.Framework;
+import platformer.world.dialogue.Dialogue;
+import platformer.world.dialogue.question.Question;
+import platformer.world.gameObjects.GameObject;
+import platformer.world.gameObjects.npc.Npc;
+import platformer.world.gameObjects.npc.NpcType;
 import platformer.ui.buttons.UIButtonRenderer;
 
 import java.awt.*;
@@ -19,9 +19,9 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 
-import static platformer.constants.AnimConstants.DIALOGUE_ANIM_SPEED;
-import static platformer.constants.AnimConstants.DIALOGUE_ARR_ANIM_SPEED;
-import static platformer.constants.Constants.*;
+import static platformer.shared.constants.AnimConstants.DIALOGUE_ANIM_SPEED;
+import static platformer.shared.constants.AnimConstants.DIALOGUE_ARR_ANIM_SPEED;
+import static platformer.shared.constants.Constants.*;
 
 /**
  * Renders the in-game dialogue overlay.

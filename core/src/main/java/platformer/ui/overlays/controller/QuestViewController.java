@@ -1,8 +1,8 @@
 package platformer.ui.overlays.controller;
 
-import platformer.core.GameContext;
-import platformer.event.EventBus;
-import platformer.event.events.ui.OverlayChangeEvent;
+import platformer.engine.core.GameContext;
+import platformer.engine.event.EventBus;
+import platformer.engine.event.events.ui.OverlayChangeEvent;
 import platformer.ui.components.slots.QuestSlot;
 import platformer.ui.buttons.AbstractButton;
 import platformer.ui.buttons.ButtonType;
@@ -14,7 +14,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
-import static platformer.constants.UI.QUEST_SLOT_CAP;
+import static platformer.shared.constants.UI.QUEST_SLOT_CAP;
 
 /**
  * Manages the interaction logic for the quest overlay in the game.

@@ -1,19 +1,20 @@
 package platformer.ui.overlays.hud;
 
 import lombok.Getter;
-import platformer.controller.KeyboardController;
-import platformer.core.Framework;
-import platformer.model.entities.Cooldown;
-import platformer.model.entities.player.Player;
+import platformer.engine.controller.KeyboardController;
+import platformer.engine.core.Framework;
+import platformer.gameplay.entities.Cooldown;
+import platformer.gameplay.entities.player.Player;
 import platformer.ui.buttons.UIButtonRenderer;
-import platformer.utils.ImageUtils;
+import platformer.shared.utils.ImageUtils;
 
 import java.awt.*;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 
-import static platformer.constants.Constants.*;
-import static platformer.constants.UI.COOLDOWN_SLOT_SIZE;
+import static platformer.shared.constants.Constants.SCALE;
+import static platformer.shared.constants.Constants.scale;
+import static platformer.shared.constants.UI.COOLDOWN_SLOT_SIZE;
 
 /**
  * Represents a slot in the HUD for displaying an ability's icon and its cooldown status.

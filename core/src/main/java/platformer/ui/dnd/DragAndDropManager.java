@@ -1,14 +1,14 @@
 package platformer.ui.dnd;
 
-import platformer.model.inventory.item.InventoryItem;
-import platformer.model.inventory.item.ItemData;
+import platformer.gameplay.inventory.item.InventoryItem;
+import platformer.gameplay.inventory.item.ItemData;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
 
-import static platformer.constants.Constants.FONT_MEDIUM;
-import static platformer.constants.Constants.SCALE;
-import static platformer.constants.UI.ITEM_SIZE;
+import static platformer.shared.constants.Constants.FONT_MEDIUM;
+import static platformer.shared.constants.Constants.SCALE;
+import static platformer.shared.constants.UI.ITEM_SIZE;
 
 /**
  * Manages the state and rendering for a drag-and-drop operation within the UI.

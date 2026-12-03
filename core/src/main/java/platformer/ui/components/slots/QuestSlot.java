@@ -2,14 +2,14 @@ package platformer.ui.components.slots;
 
 import lombok.Getter;
 import lombok.Setter;
-import platformer.model.quests.Quest;
-import platformer.model.quests.QuestObjective;
-import platformer.model.quests.QuestType;
+import platformer.world.quests.Quest;
+import platformer.world.quests.QuestObjective;
+import platformer.world.quests.QuestType;
 
 import java.awt.*;
 
-import static platformer.constants.Constants.*;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.Constants.*;
+import static platformer.shared.constants.UI.*;
 
 /**
  * The QuestSlot class represents a slot in the quest log where a player's quests are stored.

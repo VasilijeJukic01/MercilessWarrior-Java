@@ -1,20 +1,20 @@
 package platformer.ui.overlays;
 
-import platformer.animation.SpriteManager;
-import platformer.core.GameContext;
-import platformer.model.inventory.item.ItemData;
-import platformer.model.inventory.database.ItemDatabase;
-import platformer.model.quests.Quest;
-import platformer.model.quests.QuestManager;
-import platformer.model.quests.QuestObjective;
-import platformer.model.quests.QuestObjectiveType;
+import platformer.engine.animation.SpriteManager;
+import platformer.engine.core.GameContext;
+import platformer.gameplay.inventory.item.ItemData;
+import platformer.gameplay.inventory.database.ItemDatabase;
+import platformer.world.quests.Quest;
+import platformer.world.quests.QuestManager;
+import platformer.world.quests.QuestObjective;
+import platformer.world.quests.QuestObjectiveType;
 import platformer.ui.buttons.UIButtonRenderer;
 import platformer.ui.components.slots.QuestSlot;
 import platformer.ui.buttons.ButtonType;
 import platformer.ui.buttons.MediumButton;
 import platformer.ui.buttons.SmallButton;
 import platformer.ui.overlays.controller.QuestViewController;
-import platformer.utils.ImageUtils;
+import platformer.shared.utils.ImageUtils;
 
 
 import java.awt.*;
@@ -27,10 +27,12 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
-import static platformer.constants.AnimConstants.*;
-import static platformer.constants.Constants.*;
-import static platformer.constants.FilePaths.*;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.AnimConstants.COIN_H;
+import static platformer.shared.constants.AnimConstants.COIN_W;
+import static platformer.shared.constants.Constants.*;
+import static platformer.shared.constants.FilePaths.QUEST_COIN_PATH;
+import static platformer.shared.constants.FilePaths.QUEST_EXP_PATH;
+import static platformer.shared.constants.UI.*;
 
 /**
  * QuestOverlay class is an overlay that is displayed when the player opens the quest log.

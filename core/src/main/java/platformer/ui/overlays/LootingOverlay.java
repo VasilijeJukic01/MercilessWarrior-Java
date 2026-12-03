@@ -1,17 +1,17 @@
 package platformer.ui.overlays;
 
-import platformer.animation.SpriteManager;
-import platformer.core.GameContext;
-import platformer.core.config.BalanceManager;
-import platformer.event.EventBus;
-import platformer.event.events.ui.OverlayChangeEvent;
-import platformer.model.gameObjects.Interactable;
-import platformer.model.gameObjects.ObjType;
-import platformer.model.gameObjects.objects.Container;
-import platformer.model.inventory.Inventory;
-import platformer.model.inventory.InventoryBonus;
-import platformer.model.inventory.item.InventoryItem;
-import platformer.model.inventory.item.ItemData;
+import platformer.engine.animation.SpriteManager;
+import platformer.engine.core.GameContext;
+import platformer.engine.core.config.BalanceManager;
+import platformer.engine.event.EventBus;
+import platformer.engine.event.events.ui.OverlayChangeEvent;
+import platformer.world.gameObjects.Interactable;
+import platformer.world.gameObjects.ObjType;
+import platformer.world.gameObjects.objects.Container;
+import platformer.gameplay.inventory.Inventory;
+import platformer.gameplay.inventory.InventoryBonus;
+import platformer.gameplay.inventory.item.InventoryItem;
+import platformer.gameplay.inventory.item.ItemData;
 import platformer.ui.buttons.ButtonType;
 import platformer.ui.buttons.MediumButton;
 import platformer.ui.buttons.UIButtonRenderer;
@@ -26,8 +26,8 @@ import java.awt.image.BufferedImage;
 import java.util.*;
 import java.util.List;
 
-import static platformer.constants.Constants.*;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.Constants.*;
+import static platformer.shared.constants.UI.*;
 
 /**
  * Renders the Runic Looting overlay for crates, barrels, and fallen enemy loot bags.

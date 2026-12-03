@@ -1,17 +1,17 @@
 package platformer.ui.overlays.controller;
 
-import platformer.audio.Audio;
-import platformer.audio.types.Sound;
-import platformer.core.GameContext;
-import platformer.event.EventBus;
-import platformer.event.events.ui.OverlayChangeEvent;
-import platformer.model.entities.player.Player;
-import platformer.model.gameObjects.Interactable;
-import platformer.model.gameObjects.objects.Container;
-import platformer.model.gameObjects.objects.Loot;
-import platformer.model.inventory.Inventory;
-import platformer.model.inventory.item.InventoryItem;
-import platformer.model.inventory.item.ItemData;
+import platformer.engine.audio.Audio;
+import platformer.engine.audio.types.Sound;
+import platformer.engine.core.GameContext;
+import platformer.engine.event.EventBus;
+import platformer.engine.event.events.ui.OverlayChangeEvent;
+import platformer.gameplay.entities.player.Player;
+import platformer.world.gameObjects.Interactable;
+import platformer.world.gameObjects.objects.Container;
+import platformer.world.gameObjects.objects.Loot;
+import platformer.gameplay.inventory.Inventory;
+import platformer.gameplay.inventory.item.InventoryItem;
+import platformer.gameplay.inventory.item.ItemData;
 import platformer.ui.buttons.AbstractButton;
 import platformer.ui.overlays.LootingOverlay;
 
@@ -24,8 +24,8 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-import static platformer.constants.Constants.ITEM_TEXT_COLOR;
-import static platformer.constants.UI.SLOT_SIZE;
+import static platformer.shared.constants.Constants.ITEM_TEXT_COLOR;
+import static platformer.shared.constants.UI.SLOT_SIZE;
 import static platformer.ui.overlays.LootingOverlay.*;
 
 /**

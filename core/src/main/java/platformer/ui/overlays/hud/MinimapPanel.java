@@ -1,14 +1,14 @@
 package platformer.ui.overlays.hud;
 
-import platformer.model.minimap.MinimapManager;
+import platformer.world.minimap.MinimapManager;
 import platformer.ui.overlays.render.MinimapRenderer;
 
 import java.awt.*;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 
-import static platformer.constants.Constants.MINIMAP_ZOOM;
-import static platformer.constants.Constants.SCALE;
+import static platformer.shared.constants.Constants.MINIMAP_ZOOM;
+import static platformer.shared.constants.Constants.SCALE;
 
 public class MinimapPanel {
 

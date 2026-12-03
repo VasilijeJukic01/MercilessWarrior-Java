@@ -1,8 +1,8 @@
 package platformer.ui.overlays;
 
-import platformer.event.EventBus;
-import platformer.event.events.multiplayer.ChatMessageReceivedEvent;
-import platformer.state.types.GameState;
+import platformer.engine.event.EventBus;
+import platformer.engine.event.events.multiplayer.ChatMessageReceivedEvent;
+import platformer.engine.state.types.GameState;
 
 import java.awt.*;
 import java.awt.event.KeyEvent;
@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 
-import static platformer.constants.Constants.*;
+import static platformer.shared.constants.Constants.*;
 
 public class ChatOverlay implements Overlay<MouseEvent, KeyEvent, Graphics> {
 

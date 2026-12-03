@@ -1,27 +1,27 @@
 package platformer.ui.overlays;
 
-import platformer.core.GameContext;
-import platformer.model.effects.EffectManager;
-import platformer.model.effects.RainManager;
-import platformer.model.effects.TimeCycleManager;
-import platformer.model.effects.lighting.LightManager;
-import platformer.model.entities.enemies.EnemyManager;
-import platformer.model.entities.player.Player;
-import platformer.model.gameObjects.ObjectManager;
-import platformer.model.levels.Level;
-import platformer.model.levels.LevelManager;
-import platformer.model.levels.LvlTriggerType;
-import platformer.model.minimap.MinimapManager;
-import platformer.model.projectiles.ProjectileManager;
-import platformer.model.quests.QuestManager;
-import platformer.model.spells.SpellManager;
-import platformer.model.world.WorldMemoryManager;
+import platformer.engine.core.GameContext;
+import platformer.vfx.effects.EffectManager;
+import platformer.vfx.effects.RainManager;
+import platformer.vfx.effects.TimeCycleManager;
+import platformer.vfx.effects.lighting.LightManager;
+import platformer.gameplay.entities.enemies.EnemyManager;
+import platformer.gameplay.entities.player.Player;
+import platformer.world.gameObjects.ObjectManager;
+import platformer.world.levels.Level;
+import platformer.world.levels.LevelManager;
+import platformer.world.levels.LvlTriggerType;
+import platformer.world.minimap.MinimapManager;
+import platformer.gameplay.projectiles.ProjectileManager;
+import platformer.world.quests.QuestManager;
+import platformer.gameplay.spells.SpellManager;
+import platformer.world.state.WorldMemoryManager;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.util.Random;
 
-import static platformer.constants.Constants.*;
+import static platformer.shared.constants.Constants.*;
 
 /**
  * Renders the main menu background scene by running the 'menu' level through the core engine managers.

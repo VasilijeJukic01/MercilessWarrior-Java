@@ -1,8 +1,8 @@
 package platformer.ui.overlays;
 
-import platformer.audio.Audio;
-import platformer.core.Game;
-import platformer.state.types.GameState;
+import platformer.engine.audio.Audio;
+import platformer.engine.core.Game;
+import platformer.engine.state.types.GameState;
 import platformer.ui.buttons.AbstractButton;
 import platformer.ui.buttons.ButtonType;
 import platformer.ui.buttons.SmallButton;
@@ -12,8 +12,8 @@ import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 
-import static platformer.constants.Constants.*;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.Constants.*;
+import static platformer.shared.constants.UI.*;
 
 /**
  * Class that represents the overlay that is displayed when the player dies.

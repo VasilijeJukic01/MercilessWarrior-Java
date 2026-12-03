@@ -1,9 +1,9 @@
 package platformer.ui.overlays.render;
 
-import platformer.model.minimap.MinimapIcon;
-import platformer.model.minimap.MinimapIconType;
-import platformer.model.minimap.MinimapManager;
-import platformer.model.minimap.MinimapManager.QuestMinimapMarker;
+import platformer.world.minimap.MinimapIcon;
+import platformer.world.minimap.MinimapIconType;
+import platformer.world.minimap.MinimapManager;
+import platformer.world.minimap.MinimapManager.QuestMinimapMarker;
 import platformer.ui.buttons.UIButtonRenderer;
 
 import java.awt.*;
@@ -14,8 +14,8 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
-import static platformer.constants.Constants.*;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.Constants.*;
+import static platformer.shared.constants.UI.*;
 
 /**
  * Responsible for rendering all minimap-related visuals (icons, player position, quest markers, pins, and paths) onto the minimap overlay.

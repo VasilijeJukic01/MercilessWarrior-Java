@@ -1,20 +1,20 @@
 package platformer.ui.overlays;
 
-import platformer.animation.SpriteManager;
-import platformer.core.GameContext;
-import platformer.model.inventory.Inventory;
-import platformer.model.inventory.craft.BlacksmithRecipeManager;
-import platformer.model.inventory.craft.BlacksmithRecipeManager.SmithingRecipe;
-import platformer.model.inventory.craft.BlacksmithRecipeManager.SwordUpgradeTier;
-import platformer.model.inventory.database.ItemDatabase;
-import platformer.model.inventory.item.InventoryItem;
-import platformer.model.inventory.item.ItemData;
+import platformer.engine.animation.SpriteManager;
+import platformer.engine.core.GameContext;
+import platformer.gameplay.inventory.Inventory;
+import platformer.gameplay.inventory.craft.BlacksmithRecipeManager;
+import platformer.gameplay.inventory.craft.BlacksmithRecipeManager.SmithingRecipe;
+import platformer.gameplay.inventory.craft.BlacksmithRecipeManager.SwordUpgradeTier;
+import platformer.gameplay.inventory.database.ItemDatabase;
+import platformer.gameplay.inventory.item.InventoryItem;
+import platformer.gameplay.inventory.item.ItemData;
 import platformer.ui.buttons.ButtonType;
 import platformer.ui.buttons.MediumButton;
 import platformer.ui.buttons.SmallButton;
 import platformer.ui.buttons.UIButtonRenderer;
 import platformer.ui.overlays.controller.BlacksmithViewController;
-import platformer.utils.ImageUtils;
+import platformer.shared.utils.ImageUtils;
 
 import java.awt.*;
 import java.awt.event.KeyEvent;
@@ -24,11 +24,11 @@ import java.awt.image.BufferedImage;
 import java.util.*;
 import java.util.List;
 
-import static platformer.constants.AnimConstants.COIN_H;
-import static platformer.constants.AnimConstants.COIN_W;
-import static platformer.constants.Constants.*;
-import static platformer.constants.FilePaths.COIN_SHEET;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.AnimConstants.COIN_H;
+import static platformer.shared.constants.AnimConstants.COIN_W;
+import static platformer.shared.constants.Constants.*;
+import static platformer.shared.constants.FilePaths.COIN_SHEET;
+import static platformer.shared.constants.UI.*;
 
 /**
  * Renders the Blacksmith Forge overlay where the player can temper their sword and smelt/forge equipment with category filtering and sorting.

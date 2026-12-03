@@ -1,11 +1,11 @@
 package platformer.ui.overlays;
 
-import platformer.animation.SpriteManager;
-import platformer.core.Framework;
-import platformer.core.GameContext;
-import platformer.model.effects.TimeCycleManager;
-import platformer.model.gameObjects.ObjType;
-import platformer.model.levels.LevelManager.TotemNode;
+import platformer.engine.animation.SpriteManager;
+import platformer.engine.core.Framework;
+import platformer.engine.core.GameContext;
+import platformer.vfx.effects.TimeCycleManager;
+import platformer.world.gameObjects.ObjType;
+import platformer.world.levels.LevelManager.TotemNode;
 import platformer.ui.buttons.ButtonType;
 import platformer.ui.buttons.MediumButton;
 import platformer.ui.buttons.UIButtonRenderer;
@@ -20,8 +20,8 @@ import java.awt.image.BufferedImage;
 import java.util.Arrays;
 import java.util.List;
 
-import static platformer.constants.Constants.*;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.Constants.*;
+import static platformer.shared.constants.UI.*;
 
 /**
  * Renders the redesigned two-panel overlay for Save Totems.

@@ -1,11 +1,11 @@
 package platformer.ui.overlays;
 
-import platformer.animation.SpriteManager;
-import platformer.model.inventory.Inventory;
-import platformer.model.inventory.item.InventoryItem;
-import platformer.model.inventory.item.ItemData;
-import platformer.model.inventory.item.ShopItem;
-import platformer.state.types.GameState;
+import platformer.engine.animation.SpriteManager;
+import platformer.gameplay.inventory.Inventory;
+import platformer.gameplay.inventory.item.InventoryItem;
+import platformer.gameplay.inventory.item.ItemData;
+import platformer.gameplay.inventory.item.ShopItem;
+import platformer.engine.state.types.GameState;
 import platformer.ui.buttons.*;
 import platformer.ui.overlays.controller.ShopViewController;
 
@@ -18,11 +18,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import static platformer.constants.AnimConstants.COIN_H;
-import static platformer.constants.AnimConstants.COIN_W;
-import static platformer.constants.Constants.*;
-import static platformer.constants.FilePaths.COIN_SHEET;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.AnimConstants.COIN_H;
+import static platformer.shared.constants.AnimConstants.COIN_W;
+import static platformer.shared.constants.Constants.*;
+import static platformer.shared.constants.FilePaths.COIN_SHEET;
+import static platformer.shared.constants.UI.*;
 
 /**
  * Renders the Shop overlay with runic plaques, recessed item slots, a central Trade Inspector,

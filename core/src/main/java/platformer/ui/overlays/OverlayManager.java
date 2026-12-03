@@ -1,12 +1,12 @@
 package platformer.ui.overlays;
 
-import platformer.core.GameContext;
-import platformer.event.EventBus;
-import platformer.event.events.ui.GamePausedEvent;
-import platformer.event.events.ui.GameResumedEvent;
-import platformer.event.events.ui.OverlayChangeEvent;
-import platformer.state.types.GameState;
-import platformer.state.types.PlayingState;
+import platformer.engine.core.GameContext;
+import platformer.engine.event.EventBus;
+import platformer.engine.event.events.ui.GamePausedEvent;
+import platformer.engine.event.events.ui.GameResumedEvent;
+import platformer.engine.event.events.ui.OverlayChangeEvent;
+import platformer.engine.state.types.GameState;
+import platformer.engine.state.types.PlayingState;
 
 import java.awt.*;
 import java.awt.event.KeyEvent;

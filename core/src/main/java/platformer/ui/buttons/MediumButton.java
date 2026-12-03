@@ -1,13 +1,13 @@
 package platformer.ui.buttons;
 
-import platformer.animation.SpriteManager;
+import platformer.engine.animation.SpriteManager;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
 
-import static platformer.constants.AnimConstants.BTN_H;
-import static platformer.constants.AnimConstants.BTN_W;
-import static platformer.constants.FilePaths.RUNIC_RECT_BTN_SHEET;
+import static platformer.shared.constants.AnimConstants.BTN_H;
+import static platformer.shared.constants.AnimConstants.BTN_W;
+import static platformer.shared.constants.FilePaths.RUNIC_RECT_BTN_SHEET;
 
 /**
  * Represents a medium-sized button used for a variety of actions within UI overlays.

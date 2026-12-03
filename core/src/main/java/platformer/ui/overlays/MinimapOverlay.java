@@ -1,9 +1,9 @@
 package platformer.ui.overlays;
 
-import platformer.core.GameContext;
-import platformer.model.minimap.MinimapIconType;
-import platformer.model.minimap.MinimapManager;
-import platformer.model.minimap.MinimapManager.QuestMinimapMarker;
+import platformer.engine.core.GameContext;
+import platformer.world.minimap.MinimapIconType;
+import platformer.world.minimap.MinimapManager;
+import platformer.world.minimap.MinimapManager.QuestMinimapMarker;
 import platformer.ui.buttons.UIButtonRenderer;
 import platformer.ui.overlays.controller.MinimapViewController;
 import platformer.ui.overlays.render.MinimapRenderer;
@@ -18,8 +18,8 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 
-import static platformer.constants.Constants.*;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.Constants.*;
+import static platformer.shared.constants.UI.*;
 
 /**
  * MinimapOverlay class is an overlay that is displayed when the player selects the minimap option.

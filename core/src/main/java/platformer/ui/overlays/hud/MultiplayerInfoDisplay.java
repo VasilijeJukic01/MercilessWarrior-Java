@@ -1,7 +1,9 @@
 package platformer.ui.overlays.hud;
 
 import java.awt.*;
-import static platformer.constants.Constants.*;
+
+import static platformer.shared.constants.Constants.FONT_MEDIUM;
+import static platformer.shared.constants.Constants.SCALE;
 
 public class MultiplayerInfoDisplay {
 

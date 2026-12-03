@@ -1,19 +1,19 @@
 package platformer.ui.overlays;
 
-import platformer.audio.Audio;
-import platformer.controller.KeyboardController;
-import platformer.core.Framework;
-import platformer.event.EventBus;
-import platformer.event.events.ui.OverlayChangeEvent;
-import platformer.model.tutorial.TutorialTip;
-import platformer.state.types.GameState;
+import platformer.engine.audio.Audio;
+import platformer.engine.controller.KeyboardController;
+import platformer.engine.core.Framework;
+import platformer.engine.event.EventBus;
+import platformer.engine.event.events.ui.OverlayChangeEvent;
+import platformer.world.tutorial.TutorialTip;
+import platformer.engine.state.types.GameState;
 import platformer.ui.buttons.AbstractButton;
 import platformer.ui.buttons.ButtonType;
 import platformer.ui.buttons.SmallButton;
 import platformer.ui.buttons.UIButtonRenderer;
 import platformer.ui.options.ControlsPanel;
 import platformer.ui.options.GameSettingsPanel;
-import platformer.utils.ImageUtils;
+import platformer.shared.utils.ImageUtils;
 
 import java.awt.*;
 import java.awt.event.KeyEvent;
@@ -28,8 +28,8 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static platformer.constants.Constants.*;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.Constants.*;
+import static platformer.shared.constants.UI.*;
 
 /**
  * PauseOverlay class is an overlay that is displayed when the game is paused.

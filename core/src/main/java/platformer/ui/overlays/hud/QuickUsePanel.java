@@ -1,16 +1,16 @@
 package platformer.ui.overlays.hud;
 
-import platformer.model.entities.player.Player;
-import platformer.model.inventory.Inventory;
-import platformer.model.inventory.item.InventoryItem;
-import platformer.model.inventory.item.ItemData;
+import platformer.gameplay.entities.player.Player;
+import platformer.gameplay.inventory.Inventory;
+import platformer.gameplay.inventory.item.InventoryItem;
+import platformer.gameplay.inventory.item.ItemData;
 import platformer.ui.buttons.UIButtonRenderer;
 
 import java.awt.*;
 import java.util.Objects;
 import java.util.Optional;
 
-import static platformer.constants.Constants.*;
+import static platformer.shared.constants.Constants.*;
 
 /**
  * Renders the styled runic quick-use potion slots in the bottom-left corner of the HUD.

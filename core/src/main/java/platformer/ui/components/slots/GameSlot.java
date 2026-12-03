@@ -1,12 +1,12 @@
 package platformer.ui.components.slots;
 
-import platformer.core.Account;
+import platformer.engine.core.Account;
 import platformer.ui.buttons.UIButtonRenderer;
 
 import java.awt.*;
 
-import static platformer.constants.Constants.*;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.Constants.*;
+import static platformer.shared.constants.UI.*;
 
 /**
  * Represents a styled runic save slot card for either a cloud save or a local save slot.

@@ -1,19 +1,19 @@
 package platformer.ui.overlays;
 
-import platformer.animation.Anim;
-import platformer.animation.SpriteManager;
-import platformer.core.config.BalanceManager;
-import platformer.model.inventory.Inventory;
-import platformer.model.inventory.InventoryBonus;
-import platformer.model.inventory.item.InventoryItem;
-import platformer.model.inventory.item.ItemData;
-import platformer.state.types.GameState;
+import platformer.engine.animation.Anim;
+import platformer.engine.animation.SpriteManager;
+import platformer.engine.core.config.BalanceManager;
+import platformer.gameplay.inventory.Inventory;
+import platformer.gameplay.inventory.InventoryBonus;
+import platformer.gameplay.inventory.item.InventoryItem;
+import platformer.gameplay.inventory.item.ItemData;
+import platformer.engine.state.types.GameState;
 import platformer.ui.buttons.*;
 import platformer.ui.components.ItemComparisonTooltip;
 import platformer.ui.dnd.DragAndDropManager;
 import platformer.ui.dnd.DragSourceType;
 import platformer.ui.overlays.controller.InventoryViewController;
-import platformer.utils.ImageUtils;
+import platformer.shared.utils.ImageUtils;
 
 import java.awt.*;
 import java.awt.event.KeyEvent;
@@ -23,9 +23,9 @@ import java.awt.image.BufferedImage;
 import java.util.*;
 import java.util.List;
 
-import static platformer.constants.Constants.*;
-import static platformer.constants.FilePaths.*;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.Constants.*;
+import static platformer.shared.constants.FilePaths.EQUIPMENT_PLACEHOLDERS_PATH;
+import static platformer.shared.constants.UI.*;
 
 /**
  * Renders the player's Inventory overlay with runic plaques, interactive Quick-Use potion slots, equipment slots, stat summary, and item inspector.
