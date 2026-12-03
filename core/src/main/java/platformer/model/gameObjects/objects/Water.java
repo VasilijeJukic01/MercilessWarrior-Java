@@ -9,6 +9,7 @@ import platformer.model.gameObjects.GameObject;
 import platformer.model.gameObjects.Interactable;
 import platformer.model.gameObjects.ObjType;
 import platformer.model.gameObjects.RenderLayer;
+import platformer.model.levels.BiomeManager;
 import platformer.utils.ImageUtils;
 
 import java.awt.*;
@@ -23,7 +24,8 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import static platformer.constants.Constants.*;
 
 /**
- * Procedural 2D water pool that triggers a deep U-crater and outward-rolling waves on every jump-off, surface crossing, and floor landing inside the pool.
+ * Procedural 2D water pool that triggers a deep U-crater and outward-rolling waves on every jump-off,
+ * surface crossing, and floor landing inside the pool, styled by the active biome's water palette.
  */
 public class Water extends GameObject implements Interactable {
 
@@ -32,13 +34,6 @@ public class Water extends GameObject implements Interactable {
     // Depth of the U-crater when jumping / landing in the water
     private static final double SPLASH_DEPTH = 12.0 * SCALE;
     private static final int SAMPLE_SPACING = Math.max(2, (int) (2.0 * SCALE));
-
-    // Palette
-    private static final Color BACK_WAVE_COLOR = new Color(20, 105, 130, 115);
-    private static final Color WATER_TOP_COLOR = new Color(42, 180, 205, 155);
-    private static final Color WATER_MID_COLOR = new Color(18, 95, 125, 195);
-    private static final Color WATER_BOTTOM_COLOR = new Color(6, 24, 38, 235);
-    private static final Color BUBBLE_COLOR = new Color(190, 248, 255, 95);
 
     private static class WavePulse {
         final double startX;
@@ -87,6 +82,7 @@ public class Water extends GameObject implements Interactable {
     private int wadeTick = 0;
     private int slashCooldown = 0;
 
+    private BiomeManager.WaterPalette palette = BiomeManager.DEFAULT_WATER_PALETTE;
     private EffectManager effectManager;
     private final Random rand = new Random();
 
@@ -104,7 +100,7 @@ public class Water extends GameObject implements Interactable {
         this.renderX = new double[numSamples];
         this.renderY = new double[numSamples];
 
-        int bubbleCount = Math.max(5, tilesWide * 2);
+        int bubbleCount = Math.max(3, tilesWide);
         this.bubbleX = new double[bubbleCount];
         this.bubbleY = new double[bubbleCount];
         this.bubbleSpeed = new double[bubbleCount];
@@ -124,8 +120,8 @@ public class Water extends GameObject implements Interactable {
         double minY = hitBox.y + 6 * SCALE;
         double maxY = yPos + poolHeight - 8 * SCALE;
         bubbleY[i] = randomY ? (minY + rand.nextDouble() * Math.max(4, maxY - minY)) : maxY;
-        bubbleSpeed[i] = (0.10 + rand.nextDouble() * 0.14) * SCALE;
-        bubbleSize[i] = Math.max(2, (int) ((1.5 + rand.nextDouble() * 1.8) * SCALE));
+        bubbleSpeed[i] = (0.09 + rand.nextDouble() * 0.12) * SCALE;
+        bubbleSize[i] = Math.max(2, (int) ((1.2 + rand.nextDouble() * 1.4) * SCALE));
     }
 
     public void setEffectManager(EffectManager effectManager) {
@@ -239,7 +235,7 @@ public class Water extends GameObject implements Interactable {
     }
 
     /**
-     * Spawns a highly visible U-crater at worldX and two smooth wave crests that roll.
+     * Spawns a U-crater at worldX and outward-rolling wave crests across the pool surface.
      */
     public void plunge(double worldX, double intensity, boolean withParticles) {
         double localX = Math.max(8 * SCALE, Math.min(poolWidth - 8 * SCALE, worldX - xPos));
@@ -402,7 +398,7 @@ public class Water extends GameObject implements Interactable {
 
         // Secondary parallax background wave layer
         Path2D.Double backWavePath = buildBackWavePath(0, bufW, baseSurfaceY, bufH, stepX);
-        bG2d.setColor(BACK_WAVE_COLOR);
+        bG2d.setColor(palette.backWave());
         bG2d.fill(backWavePath);
 
         // Smooth front water body path
@@ -414,8 +410,8 @@ public class Water extends GameObject implements Interactable {
 
         LinearGradientPaint bodyPaint = new LinearGradientPaint(
                 0f, (float) Math.max(0, minSurfaceY - 2 * SCALE), 0f, (float) bufH,
-                new float[]{0.0f, 0.55f, 1.0f},
-                new Color[]{WATER_TOP_COLOR, WATER_MID_COLOR, WATER_BOTTOM_COLOR}
+                new float[]{0.0f, 0.45f, 1.0f},
+                new Color[]{palette.top(), palette.mid(), palette.bottom()}
         );
         bG2d.setPaint(bodyPaint);
         bG2d.fill(waterBody);
@@ -425,8 +421,7 @@ public class Water extends GameObject implements Interactable {
         renderCausticRays(bG2d, 0, bufW, minSurfaceY, bufH);
         renderFeatheredSurfaceShimmer(bG2d, surfaceCurve);
 
-        // Rising underwater micro-bubbles
-        bG2d.setColor(BUBBLE_COLOR);
+        bG2d.setColor(palette.bubble());
         for (int i = 0; i < bubbleX.length; i++) {
             int bx = (int) (bubbleX[i] - xPos + padLeft);
             int by = (int) (bubbleY[i] - yPos + topHeadroom);
@@ -438,7 +433,7 @@ public class Water extends GameObject implements Interactable {
         LinearGradientPaint crestPaint = new LinearGradientPaint(
                 0f, 0f, (float) bufW, 0f,
                 new float[]{0.0f, 0.08f, 0.92f, 1.0f},
-                new Color[]{new Color(195, 248, 255, 10), new Color(215, 252, 255, 185), new Color(215, 252, 255, 185), new Color(195, 248, 255, 10)}
+                new Color[]{palette.crestEdge(), palette.crestMid(), palette.crestMid(), palette.crestEdge()}
         );
         bG2d.setPaint(crestPaint);
         bG2d.setStroke(new BasicStroke(1.2f * SCALE, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
@@ -449,7 +444,7 @@ public class Water extends GameObject implements Interactable {
     }
 
     /**
-     * Feathers the left, right, and bottom edges of the water buffer using DstIn alpha masking so the pool blends into the dark interior of the surrounding grass/rock tiles with zero hard seams.
+     * Feathers the left, right, and bottom edges of the water buffer using DstIn alpha masking so the pool blends into the surrounding grass and rock tiles with zero hard seams.
      */
     private void applyAlphaFeatherMask(Graphics2D bG2d, int bufW, int bufH) {
         bG2d.setComposite(AlphaComposite.DstIn);
@@ -490,10 +485,10 @@ public class Water extends GameObject implements Interactable {
     }
 
     private void renderFeatheredSurfaceShimmer(Graphics2D g2d, Path2D.Double surfaceCurve) {
-        g2d.setColor(new Color(120, 235, 250, 24));
+        g2d.setColor(palette.shimmerOuter());
         g2d.setStroke(new BasicStroke(9.0f * SCALE, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND));
         g2d.draw(surfaceCurve);
-        g2d.setColor(new Color(150, 245, 255, 32));
+        g2d.setColor(palette.shimmerInner());
         g2d.setStroke(new BasicStroke(4.5f * SCALE, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND));
         g2d.draw(surfaceCurve);
     }
@@ -550,10 +545,7 @@ public class Water extends GameObject implements Interactable {
             ray.lineTo(rx - botW * 0.5 - slant, topY + rayHeight);
             ray.closePath();
 
-            GradientPaint rayPaint = new GradientPaint(
-                    0, (float) topY, new Color(150, 245, 255, 30),
-                    0, (float) (topY + rayHeight), new Color(60, 190, 220, 0)
-            );
+            GradientPaint rayPaint = new GradientPaint(0, (float) topY, palette.causticTop(), 0, (float) (topY + rayHeight), palette.causticBottom());
             g2d.setPaint(rayPaint);
             g2d.fill(ray);
         }
@@ -562,6 +554,10 @@ public class Water extends GameObject implements Interactable {
     @Override
     public void configure(GameContext context) {
         setEffectManager(context.getEffectManager());
+        if (context.getLevelManager() != null) {
+            this.palette = BiomeManager.getInstance().resolveWaterPalette(context.getLevelManager().getCurrentRoomData());
+            this.bufferDirty = true;
+        }
     }
 
     @Override

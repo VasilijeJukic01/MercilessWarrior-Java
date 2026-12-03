@@ -23,12 +23,36 @@ import java.util.Map;
 import static platformer.constants.FilePaths.BIOMES_PATH;
 
 /**
- * Loads biome definitions from /meta/biomes.json and resolves tilesets, music, ambience, tint,
- * and weather profiles with optional per-room overrides from {@link RoomData}.
+ * Loads biome definitions from /meta/biomes.json and resolves tilesets, music, ambience,
+ * ambient tints, water palettes, and weather profiles with optional per-room overrides from {@link RoomData}.
  */
 public class BiomeManager {
 
     private static volatile BiomeManager instance;
+
+    /**
+     * Immutable color set driving procedural {@link platformer.model.gameObjects.objects.Water} pools for a biome.
+     */
+    public record WaterPalette(
+            Color backWave,
+            Color top,
+            Color mid,
+            Color bottom,
+            Color crestEdge,
+            Color crestMid,
+            Color shimmerOuter,
+            Color shimmerInner,
+            Color causticTop,
+            Color causticBottom,
+            Color bubble
+    ) {}
+
+    public static final WaterPalette DEFAULT_WATER_PALETTE = buildWaterPalette(
+            new Color(30, 138, 136),
+            new Color(14, 84, 90),
+            new Color(4, 27, 34),
+            new Color(156, 242, 234)
+    );
 
     @Getter
     public static class BiomeDefinition {
@@ -37,24 +61,41 @@ public class BiomeManager {
         private String ambience = "FOREST";
         private String ambientTint = "#018278";
         private int ambientTintAlpha = 60;
+        private String waterTopColor;
+        private String waterMidColor;
+        private String waterBottomColor;
+        private String waterCrestColor;
         private boolean stormMode = false;
         private boolean dynamicWeather = true;
         private String forcedWeather;
         private Map<String, Double> weatherWeights;
 
         private transient Color cachedTint;
+        private transient WaterPalette cachedWaterPalette;
 
         public Color getTintColor() {
             if (ambientTintAlpha <= 0 || ambientTint == null || ambientTint.isBlank()) return null;
             if (cachedTint == null) {
-                try {
-                    Color base = Color.decode(ambientTint.trim());
-                    cachedTint = new Color(base.getRed(), base.getGreen(), base.getBlue(), Math.min(255, ambientTintAlpha));
-                } catch (NumberFormatException ignored) {
-                    cachedTint = new Color(1, 130, 120, 60);
-                }
+                Color base = decodeHex(ambientTint, new Color(1, 130, 120));
+                cachedTint = new Color(base.getRed(), base.getGreen(), base.getBlue(), Math.min(255, ambientTintAlpha));
             }
             return cachedTint;
+        }
+
+        public WaterPalette getWaterPalette() {
+            if (cachedWaterPalette == null) {
+                if (waterTopColor == null && waterMidColor == null && waterBottomColor == null && waterCrestColor == null) {
+                    cachedWaterPalette = DEFAULT_WATER_PALETTE;
+                }
+                else {
+                    Color top = decodeHex(waterTopColor, new Color(30, 138, 136));
+                    Color mid = decodeHex(waterMidColor, new Color(14, 84, 90));
+                    Color bottom = decodeHex(waterBottomColor, new Color(4, 27, 34));
+                    Color crest = decodeHex(waterCrestColor, new Color(156, 242, 234));
+                    cachedWaterPalette = buildWaterPalette(top, mid, bottom, crest);
+                }
+            }
+            return cachedWaterPalette;
         }
     }
 
@@ -72,6 +113,31 @@ public class BiomeManager {
             }
         }
         return instance;
+    }
+
+    private static WaterPalette buildWaterPalette(Color topRgb, Color midRgb, Color bottomRgb, Color crestRgb) {
+        return new WaterPalette(
+                new Color(midRgb.getRed(), midRgb.getGreen(), midRgb.getBlue(), 85),
+                new Color(topRgb.getRed(), topRgb.getGreen(), topRgb.getBlue(), 110),
+                new Color(midRgb.getRed(), midRgb.getGreen(), midRgb.getBlue(), 160),
+                new Color(bottomRgb.getRed(), bottomRgb.getGreen(), bottomRgb.getBlue(), 215),
+                new Color(crestRgb.getRed(), crestRgb.getGreen(), crestRgb.getBlue(), 10),
+                new Color(crestRgb.getRed(), crestRgb.getGreen(), crestRgb.getBlue(), 175),
+                new Color(crestRgb.getRed(), crestRgb.getGreen(), crestRgb.getBlue(), 18),
+                new Color(crestRgb.getRed(), crestRgb.getGreen(), crestRgb.getBlue(), 28),
+                new Color(crestRgb.getRed(), crestRgb.getGreen(), crestRgb.getBlue(), 24),
+                new Color(topRgb.getRed(), topRgb.getGreen(), topRgb.getBlue(), 0),
+                new Color(crestRgb.getRed(), crestRgb.getGreen(), crestRgb.getBlue(), 55)
+        );
+    }
+
+    private static Color decodeHex(String hex, Color fallback) {
+        if (hex == null || hex.isBlank()) return fallback;
+        try {
+            return Color.decode(hex.trim());
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
     }
 
     private void loadBiomes() {
@@ -135,6 +201,13 @@ public class BiomeManager {
 
     public Color resolveAmbientTint(RoomData data) {
         return getBiome(data != null ? data.getBiome() : null).getTintColor();
+    }
+
+    /**
+     * Resolves the biome's procedural water color palette for the given room.
+     */
+    public WaterPalette resolveWaterPalette(RoomData data) {
+        return getBiome(data != null ? data.getBiome() : null).getWaterPalette();
     }
 
     public boolean isStormMode(RoomData data) {

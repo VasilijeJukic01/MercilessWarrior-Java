@@ -338,7 +338,7 @@ public class LevelManager {
                     DecorationMetadata decoMeta = getDecorationMetadata(deco.getResolvedTileset(), deco.getId());
                     if (decoMeta == null || decoMeta.getSway() == null) continue;
                     String sway = decoMeta.getSway().toUpperCase();
-                    if (!sway.equals("BOTTOM") && !sway.equals("BOTTOM_SLOW") && !sway.equals("TOP_FRINGE")) continue;
+                    if (!sway.equals("BOTTOM") && !sway.equals("BOTTOM_CURTAIN") && !sway.equals("BOTTOM_SLOW") && !sway.equals("TOP_FRINGE") && !sway.equals("TOP_FRINGE_CURTAIN")) continue;
 
                     int offsetX = (int) (decoMeta.getXOffset() / 2.0 * SCALE) + (int) (deco.getOffsetX() / 2.0 * SCALE);
                     int offsetY = (int) (decoMeta.getYOffset() / 2.0 * SCALE) + (int) (deco.getOffsetY() / 2.0 * SCALE);

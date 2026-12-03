@@ -11,4 +11,9 @@ public class TilesetMetadata {
     private int tileSizeInSprite;
     private int tileCount;
 
+    private Boolean interiorFillEnabled;
+    private String interiorFillPath;
+    private String interiorBaseColor;
+    private String interiorAccentColor;
+
 }
