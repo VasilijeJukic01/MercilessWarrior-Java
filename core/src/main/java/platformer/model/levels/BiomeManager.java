@@ -23,8 +23,8 @@ import java.util.Map;
 import static platformer.constants.FilePaths.BIOMES_PATH;
 
 /**
- * Loads biome definitions from /meta/biomes.json and resolves music, ambience, tint, and weather profiles
- * with optional per-room overrides from {@link RoomData}.
+ * Loads biome definitions from /meta/biomes.json and resolves tilesets, music, ambience, tint,
+ * and weather profiles with optional per-room overrides from {@link RoomData}.
  */
 public class BiomeManager {
 
@@ -32,6 +32,7 @@ public class BiomeManager {
 
     @Getter
     public static class BiomeDefinition {
+        private String tileset = "Forest";
         private String song = "FOREST_1";
         private String ambience = "FOREST";
         private String ambientTint = "#018278";
@@ -91,6 +92,24 @@ public class BiomeManager {
     public BiomeDefinition getBiome(String biomeId) {
         if (biomeId == null || biomeId.isBlank()) return biomes.getOrDefault("FOREST", defaultBiome);
         return biomes.getOrDefault(biomeId.toUpperCase(), biomes.getOrDefault("FOREST", defaultBiome));
+    }
+
+    /**
+     * Resolves the terrain tileset name for a room, preserving Invisible and custom room overrides
+     * while letting the biome's configured tileset override the default Forest tileset.
+     */
+    public String resolveTileset(RoomData data) {
+        String roomTileset = (data != null) ? data.getTileset() : null;
+        if ("Invisible".equalsIgnoreCase(roomTileset)) return "Invisible";
+
+        if (roomTileset != null && !roomTileset.isBlank() && !"Forest".equalsIgnoreCase(roomTileset)) {
+            return roomTileset;
+        }
+        String biomeTileset = getBiome(data != null ? data.getBiome() : null).getTileset();
+        if (biomeTileset != null && !biomeTileset.isBlank()) {
+            return biomeTileset;
+        }
+        return (data != null) ? data.getEffectiveTileset() : "Forest";
     }
 
     public Song resolveSong(RoomData data) {

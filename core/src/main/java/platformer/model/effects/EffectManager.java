@@ -20,7 +20,6 @@ import java.util.List;
 import static platformer.constants.AnimConstants.*;
 import static platformer.constants.Constants.*;
 import static platformer.constants.FilePaths.PARTICLE_SHEET;
-import static platformer.constants.FilePaths.SMOKE_SHEET;
 
 /**
  * Manages combat particles, slash arcs, floating combat text, and time/weather-responsive ambient world particles.
@@ -42,7 +41,6 @@ public class EffectManager {
 
     // Ambient Effects
     private AmbientParticle[] ambientParticles;
-    private SmokeParticle[] smokeParticles;
     private WindParticle[] windParticles;
     private FallingLeafParticle[] fallingLeafParticles;
     private SunbeamParticle[] sunbeamParticles;
@@ -56,13 +54,11 @@ public class EffectManager {
     private boolean stormPeakMode = false;
     private double stormIntensity = 1.0;
 
-    private BufferedImage[] smokeParticleFrames;
     private final Map<Integer, BufferedImage[]> dustParticleCache = new HashMap<>();
 
     public EffectManager() {
         this.ambientParticleFactory = new AmbientParticleFactory();
         this.ambientParticles = new AmbientParticle[0];
-        this.smokeParticles = new SmokeParticle[0];
         this.windParticles = new WindParticle[0];
         this.fallingLeafParticles = new FallingLeafParticle[0];
         this.sunbeamParticles = new SunbeamParticle[0];
@@ -77,7 +73,6 @@ public class EffectManager {
      * Pre-loads and caches all image assets required for ambient particles.
      */
     public void preloadAmbientParticleAssets() {
-        this.smokeParticleFrames = SpriteManager.getInstance().loadFromSprite(SMOKE_SHEET, 1, 0, SMOKE_W, SMOKE_H, 0, SMOKE_W, SMOKE_H);
         for (int baseSize = 5; baseSize < 15; baseSize++) {
             int s = (int) (baseSize * SCALE);
             dustParticleCache.computeIfAbsent(s, sz ->
@@ -101,15 +96,6 @@ public class EffectManager {
             fireflies[i] = new AmbientParticle(ambientParticleType, size, xPos, yPos);
         }
         return fireflies;
-    }
-
-    private SmokeParticle[] loadSmokeParticles() {
-        int smokeCount = PARTICLES_CAP / 2;
-        SmokeParticle[] smoke = new SmokeParticle[smokeCount];
-        for (int i = 0; i < smoke.length; i++) {
-            smoke[i] = new SmokeParticle(smokeParticleFrames);
-        }
-        return smoke;
     }
 
     private WindParticle[] loadWindParticles(int levelWidth, int levelHeight) {
@@ -141,7 +127,6 @@ public class EffectManager {
 
     public void reinitializeAmbientParticles(int levelWidth, int levelHeight) {
         this.ambientParticles = loadDustParticles();
-        this.smokeParticles = loadSmokeParticles();
         this.windParticles = loadWindParticles(levelWidth, levelHeight);
         this.fallingLeafParticles = loadFallingLeafParticles(levelWidth, levelHeight);
         this.sunbeamParticles = loadSunbeamParticles(levelWidth, levelHeight);
@@ -228,7 +213,6 @@ public class EffectManager {
         float rain = (wm != null) ? wm.getRainIntensity() : 0.0f;
         float cloud = (wm != null) ? wm.getCloudCover() : 0.0f;
 
-        Arrays.stream(smokeParticles).forEach(SmokeParticle::update);
         if (stormPeakMode) {
             Arrays.stream(ambientParticles).forEach(AmbientParticle::update);
             Arrays.stream(windParticles).forEach(p -> p.update(stormIntensity));
@@ -345,7 +329,6 @@ public class EffectManager {
     public void renderAmbientEffects(Graphics g, int xLevelOffset, int yLevelOffset) {
         if (!ambientEffectsActive) return;
         Graphics2D g2d = (Graphics2D) g;
-        Arrays.stream(smokeParticles).forEach(p -> p.render(g2d));
 
         WeatherManager wm = (context != null) ? context.getWeatherManager() : null;
         float rain = (wm != null) ? wm.getRainIntensity() : 0.0f;

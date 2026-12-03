@@ -152,6 +152,7 @@ public class GameWorld {
         renderBackground(xLevelOffset, yLevelOffset, g);
 
         effectManager.renderAmbientEffects(g, xLevelOffset, yLevelOffset);
+        weatherManager.renderBackground(g, xLevelOffset, yLevelOffset);
         rainManager.render(g);
         levelManager.renderBackgroundLayers(g, xLevelOffset, yLevelOffset);
         objectManager.render(g, xLevelOffset, yLevelOffset);
@@ -168,7 +169,7 @@ public class GameWorld {
         lightManager.renderPostProcessing(g);
         effectManager.renderAmbientEffectsAbove(g, xLevelOffset, yLevelOffset);
         decorationEffectManager.render(g, xLevelOffset, yLevelOffset);
-        weatherManager.render(g, xLevelOffset, yLevelOffset);
+        weatherManager.renderForeground(g, xLevelOffset, yLevelOffset);
         if (!isDarkPhase) projectileManager.render(g, xLevelOffset, yLevelOffset);
         spellManager.render(g, xLevelOffset, yLevelOffset);
         effectManager.renderForegroundEffects(g, xLevelOffset, yLevelOffset);

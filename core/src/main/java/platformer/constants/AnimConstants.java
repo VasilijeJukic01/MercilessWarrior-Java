@@ -25,11 +25,7 @@ public final class AnimConstants {
 
     // Sprite dimension
     public static final int PLAYER_W = 144, PLAYER_H = 80;
-    public static final int SKELETON_W = 220, SKELETON_H = 160;
-    public static final int GHOUL_W = 220, GHOUL_H = 160;
     public static final int KNIGHT_W = 220, KNIGHT_H = 160;
-    public static final int WRAITH_W = 800, WRAITH_H = 800;
-    public static final int SW_W = 128, SW_H = 115;
     public static final int RORIC_W = 288, RORIC_H = 128;
 
     public static final int ANITA_FOLLOWER_W = 288;
@@ -37,7 +33,6 @@ public final class AnimConstants {
 
     public static final int POTION_W = 12, POTION_H = 16;
     public static final int CONTAINER_W = 40, CONTAINER_H = 30;
-    public static final int SPIKES_W = 110, SPIKES_H = 62;
     public static final int AT_W = 96, AT_H = 32;
     public static final int SHOP_W = 600, SHOP_H = 490;
     public static final int COIN_W = 16, COIN_H = 16;
@@ -62,7 +57,6 @@ public final class AnimConstants {
     public static final int CELESTIAL_PROJECTILE_W = 16, CELESTIAL_PROJECTILE_H = 16;
 
     public static final int PARTICLE_W = 181, PARTICLE_H = 181;
-    public static final int SMOKE_W = 713, SMOKE_H = 300;
     public static final int RORIC_AURA_W = 32, RORIC_AURA_H = 32;
 
     public static final int BTN_W = 700, BTN_H = 230;

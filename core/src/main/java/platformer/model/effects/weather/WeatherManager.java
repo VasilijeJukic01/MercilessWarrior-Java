@@ -83,15 +83,36 @@ public class WeatherManager {
     }
 
     /**
-     * Renders ceiling rain drips and dynamic atmospheric fog layers when outdoor weather is active.
+     * Renders the distant atmospheric mist layer behind level terrain and decorations.
      */
-    public void render(Graphics g, int xLevelOffset, int yLevelOffset) {
+    public void renderBackground(Graphics g, int xLevelOffset, int yLevelOffset) {
+        if (outdoorWeatherSuppressed) return;
+        float bgDensity = getBackgroundMistDensity();
+        if (bgDensity > 0.01f) {
+            fogRenderer.renderBackground(g, xLevelOffset, yLevelOffset, bgDensity);
+        }
+    }
+
+    /**
+     * Renders ceiling rain drips and foreground fog layers in front of terrain and decorations.
+     */
+    public void renderForeground(Graphics g, int xLevelOffset, int yLevelOffset) {
         if (outdoorWeatherSuppressed) return;
         ceilingDripRenderer.render(g, xLevelOffset, yLevelOffset);
         float effectiveFog = getEffectiveFogDensity();
         if (effectiveFog > 0.01f) {
-            fogRenderer.render(g, xLevelOffset, yLevelOffset, effectiveFog);
+            fogRenderer.renderForeground(g, xLevelOffset, yLevelOffset, effectiveFog);
         }
+    }
+
+    /**
+     * Returns mist density for the far background pass, maintaining a subtle living valley haze
+     * even in clear outdoor weather and thickening during dawn mist, rain, or fog.
+     */
+    public float getBackgroundMistDensity() {
+        if (outdoorWeatherSuppressed) return 0.0f;
+        float ambientDepthHaze = 0.55f;
+        return Math.max(ambientDepthHaze, getEffectiveFogDensity());
     }
 
     /**

@@ -393,7 +393,13 @@ public class LevelManager {
 
     private void renderTerrain(Graphics g, int xLevelOffset, int yLevelOffset, boolean behind) {
         Level level = currentLevel;
-        BufferedImage[] currentTileset = tilesetSprites.get(level.getTilesetName());
+        String resolvedTileset = BiomeManager.getInstance().resolveTileset(level.getRoomData());
+        if ("Invisible".equalsIgnoreCase(resolvedTileset)) return;
+
+        BufferedImage[] currentTileset = tilesetSprites.get(resolvedTileset);
+        if (currentTileset == null) {
+            currentTileset = tilesetSprites.get(level.getTilesetName());
+        }
         if (currentTileset == null) return;
 
         int xStart = Math.max(0, xLevelOffset / TILES_SIZE);

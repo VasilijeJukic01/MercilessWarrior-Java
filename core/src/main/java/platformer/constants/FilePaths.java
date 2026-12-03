@@ -104,7 +104,6 @@ public final class FilePaths {
     // Effects
     public static final String CUTSCENES_PATH = "/cutscenes/cutscenes.json";
     public static final String PARTICLE_SHEET = "/images/particles/ParticleSprite.png";
-    public static final String SMOKE_SHEET = "/images/particles/Smoke.png";
     public static final String RORIC_AURA_SHEET = "/images/particles/RoricAuraEffect.png";
     public static final String LIGHT_METADATA = "/light/decoration_lights.json";
     public static final String DECORATION_EFFECTS_PATH = "/effects/decoration_effects.json";

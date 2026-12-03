@@ -10,7 +10,8 @@ import static platformer.constants.Constants.GAME_WIDTH;
 import static platformer.constants.Constants.SCALE;
 
 /**
- * Renders layered, counter-drifting domain-warped FBM mist sheets driven by normalized fog density and wind intensity.
+ * Renders layered, counter-drifting domain-warped FBM mist sheets split across a far background pass
+ * (behind terrain) and a near foreground pass (in front of terrain and decorations).
  */
 public class FogRenderer {
 
@@ -27,9 +28,9 @@ public class FogRenderer {
     private double fogPulsePhase = 0.0;
 
     public FogRenderer() {
-        this.fogSheetA = bakeDomainWarpedFogSheet(FOG_TEX_W, FOG_TEX_H, 1337, false, new Color(36, 96, 102), new Color(135, 208, 205));
-        this.fogSheetB = bakeDomainWarpedFogSheet(FOG_TEX_W, FOG_TEX_H, 7919, false, new Color(48, 118, 122), new Color(165, 225, 220));
-        this.fogGroundBlanket = bakeDomainWarpedFogSheet(FOG_TEX_W, FOG_TEX_H, 4211, true, new Color(55, 132, 134), new Color(185, 238, 232));
+        this.fogSheetA = bakeDomainWarpedFogSheet(FOG_TEX_W, FOG_TEX_H, 1337, false, new Color(150, 198, 202), new Color(232, 248, 250));
+        this.fogSheetB = bakeDomainWarpedFogSheet(FOG_TEX_W, FOG_TEX_H, 7919, false, new Color(62, 132, 136), new Color(180, 232, 228));
+        this.fogGroundBlanket = bakeDomainWarpedFogSheet(FOG_TEX_W, FOG_TEX_H, 4211, true, new Color(75, 152, 154), new Color(205, 245, 242));
     }
 
     /**
@@ -39,24 +40,58 @@ public class FogRenderer {
      */
     public void update(float windIntensity) {
         double windMult = 1.0 + Math.max(0.0f, windIntensity) * 1.65;
-        fogScrollA += 0.024 * SCALE * windMult;
-        fogScrollB -= 0.036 * SCALE * (0.75 + windMult * 0.45);
-        fogScrollC += 0.048 * SCALE * windMult;
-        fogPulsePhase += 0.0012;
+        fogScrollA += 0.032 * SCALE * windMult;
+        fogScrollB -= 0.044 * SCALE * (0.75 + windMult * 0.45);
+        fogScrollC += 0.056 * SCALE * windMult;
+        fogPulsePhase += 0.0014;
         if (fogPulsePhase > Math.PI * 200.0) {
             fogPulsePhase -= Math.PI * 200.0;
         }
     }
 
     /**
-     * Renders three overlapping, parallax-scrolled fog sheets across the viewport.
+     * Renders two counter-drifting distant mist layers behind terrain, biome tint, and decorations.
      *
      * @param g            The graphics context.
      * @param xLevelOffset Horizontal camera offset in world pixels.
      * @param yLevelOffset Vertical camera offset in world pixels.
-     * @param fogDensity   Normalized fog density in [0.0, 1.0+] controlling opacity.
+     * @param fogDensity   Normalized background mist density.
      */
-    public void render(Graphics g, int xLevelOffset, int yLevelOffset, float fogDensity) {
+    public void renderBackground(Graphics g, int xLevelOffset, int yLevelOffset, float fogDensity) {
+        if (fogDensity <= 0.01f) return;
+
+        Graphics2D g2d = (Graphics2D) g.create();
+        g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+
+        float breath = (float) (0.92 + 0.08 * Math.sin(fogPulsePhase));
+        float strength = Math.min(1.50f, fogDensity * breath);
+
+        int tileW1 = (int) (420 * SCALE);
+        int tileH1 = (int) (230 * SCALE);
+        drawTiledFogSheet(g2d, fogSheetA, xLevelOffset * 0.34 + fogScrollA, yLevelOffset * 0.28, tileW1, tileH1, Math.min(0.84f, 0.72f * strength));
+
+        int blanketW = (int) (460 * SCALE);
+        int blanketH = (int) (GAME_HEIGHT * 0.78);
+        int blanketY = GAME_HEIGHT - blanketH + (int) (Math.sin(fogPulsePhase * 1.1) * 8 * SCALE);
+        float horizonAlpha = Math.min(0.76f, 0.56f * strength);
+        g2d.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, horizonAlpha));
+        int startX = -Math.floorMod((int) Math.round(xLevelOffset * 0.52 - fogScrollB * 0.8), blanketW);
+        for (int dx = startX; dx < GAME_WIDTH; dx += blanketW) {
+            g2d.drawImage(fogGroundBlanket, dx, blanketY, blanketW, blanketH, null);
+        }
+
+        g2d.dispose();
+    }
+
+    /**
+     * Renders the mid-ground drifting mist sheet and low ground blanket in front of terrain and decorations.
+     *
+     * @param g            The graphics context.
+     * @param xLevelOffset Horizontal camera offset in world pixels.
+     * @param yLevelOffset Vertical camera offset in world pixels.
+     * @param fogDensity   Normalized foreground fog density.
+     */
+    public void renderForeground(Graphics g, int xLevelOffset, int yLevelOffset, float fogDensity) {
         if (fogDensity <= 0.01f) return;
 
         Graphics2D g2d = (Graphics2D) g.create();
@@ -65,19 +100,15 @@ public class FogRenderer {
         float breath = (float) (0.92 + 0.08 * Math.sin(fogPulsePhase));
         float strength = Math.min(1.65f, fogDensity * breath);
 
-        int tileW1 = (int) (360 * SCALE);
-        int tileH1 = (int) (210 * SCALE);
-        drawTiledFogSheet(g2d, fogSheetA, xLevelOffset * 0.42 + fogScrollA, yLevelOffset * 0.35, tileW1, tileH1, Math.min(0.78f, 0.38f * strength));
-
         int tileW2 = (int) (440 * SCALE);
         int tileH2 = (int) (240 * SCALE);
         double bobY = Math.sin(fogPulsePhase * 1.3) * (10 * SCALE);
-        drawTiledFogSheet(g2d, fogSheetB, xLevelOffset * 0.72 + fogScrollB, yLevelOffset * 0.65 + bobY, tileW2, tileH2, Math.min(0.82f, 0.42f * strength));
+        drawTiledFogSheet(g2d, fogSheetB, xLevelOffset * 0.72 + fogScrollB, yLevelOffset * 0.65 + bobY, tileW2, tileH2, Math.min(0.80f, 0.44f * strength));
 
         int blanketW = (int) (400 * SCALE);
         int blanketH = (int) (GAME_HEIGHT * 0.72);
         int blanketY = GAME_HEIGHT - blanketH + (int) (Math.cos(fogPulsePhase) * 6 * SCALE);
-        float blanketAlpha = Math.min(0.88f, 0.48f * strength);
+        float blanketAlpha = Math.min(0.86f, 0.50f * strength);
         g2d.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, blanketAlpha));
         int startX = -Math.floorMod((int) Math.round(xLevelOffset * 0.96 + fogScrollC), blanketW);
         for (int dx = startX; dx < GAME_WIDTH; dx += blanketW) {
@@ -115,9 +146,9 @@ public class FogRenderer {
                 double qy = periodicFbm(nx + 0.37, ny + 0.61, 3, 2, 3, seed + 101);
                 double f = periodicFbm(nx + 0.28 * qx, ny + 0.28 * qy, 4, 3, 4, seed + 257);
 
-                double contrast = Math.max(0.0, Math.min(1.0, (f - 0.26) / 0.62));
+                double contrast = Math.max(0.0, Math.min(1.0, (f - 0.22) / 0.56));
                 double smoothDensity = contrast * contrast * (3.0 - 2.0 * contrast) * vWeight;
-                int alpha = (int) Math.round(smoothDensity * 215);
+                int alpha = (int) Math.round(smoothDensity * 235);
                 if (alpha <= 2) continue;
 
                 int r = (int) (shadowCol.getRed() + (highlightCol.getRed() - shadowCol.getRed()) * contrast);
