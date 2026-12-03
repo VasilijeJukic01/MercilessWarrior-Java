@@ -5,11 +5,11 @@ import platformer.engine.core.Framework;
 import platformer.engine.core.GameContext;
 import platformer.platform.debug.logger.Logger;
 import platformer.platform.debug.logger.Message;
-import platformer.engine.event.events.BossDefeatedEvent;
-import platformer.engine.event.events.EnemyDefeatedEvent;
-import platformer.engine.event.events.FightInitiatedEvent;
+import platformer.engine.event.events.combat.BossDefeatedEvent;
+import platformer.engine.event.events.combat.EnemyDefeatedEvent;
+import platformer.engine.event.events.combat.FightInitiatedEvent;
 import platformer.gameplay.entities.enemies.EnemyType;
-import platformer.world.gameObjects.GameObject;
+import platformer.world.objects.GameObject;
 
 public class GameFlowEventHandler {
 

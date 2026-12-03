@@ -9,13 +9,13 @@ import platformer.shared.constants.UI;
 import platformer.engine.core.Framework;
 import platformer.engine.core.GameContext;
 import platformer.engine.event.EventBus;
-import platformer.engine.event.events.multiplayer.ChatMessageReceivedEvent;
+import platformer.engine.event.events.system.ChatMessageReceivedEvent;
 import platformer.gameplay.entities.player.Player;
 import platformer.gameplay.entities.player.PlayerAction;
 import platformer.platform.service.multiplayer.MultiplayerManager;
 import platformer.platform.service.multiplayer.requests.*;
 import platformer.engine.state.types.GameState;
-import platformer.ui.overlays.hud.MultiplayerInfoDisplay;
+import platformer.ui.hud.MultiplayerInfoDisplay;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;

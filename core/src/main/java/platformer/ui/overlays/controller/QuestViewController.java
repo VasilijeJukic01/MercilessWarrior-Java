@@ -6,7 +6,7 @@ import platformer.engine.event.events.ui.OverlayChangeEvent;
 import platformer.ui.components.slots.QuestSlot;
 import platformer.ui.buttons.AbstractButton;
 import platformer.ui.buttons.ButtonType;
-import platformer.ui.overlays.QuestOverlay;
+import platformer.ui.overlays.screens.QuestOverlay;
 
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;

@@ -6,7 +6,7 @@ import platformer.engine.event.EventBus;
 import platformer.engine.event.events.effects.ScreenShakeEvent;
 import platformer.gameplay.entities.Direction;
 import platformer.gameplay.entities.player.Player;
-import platformer.world.gameObjects.ObjectManager;
+import platformer.world.objects.ObjectManager;
 import platformer.gameplay.projectiles.Projectile;
 import platformer.engine.physics.CollisionDetector;
 

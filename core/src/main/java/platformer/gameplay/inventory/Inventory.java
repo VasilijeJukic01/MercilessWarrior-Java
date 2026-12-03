@@ -3,7 +3,7 @@ package platformer.gameplay.inventory;
 import platformer.platform.debug.logger.Logger;
 import platformer.platform.debug.logger.Message;
 import platformer.engine.event.EventBus;
-import platformer.engine.event.events.PreSaveEvent;
+import platformer.engine.event.events.system.PreSaveEvent;
 import platformer.gameplay.entities.player.Player;
 import platformer.gameplay.inventory.handlers.BackpackHandler;
 import platformer.gameplay.inventory.handlers.EquipmentHandler;

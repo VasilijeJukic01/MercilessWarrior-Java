@@ -8,7 +8,7 @@ import platformer.engine.core.GameContext;
 import platformer.platform.debug.logger.Logger;
 import platformer.platform.debug.logger.Message;
 import platformer.engine.event.EventBus;
-import platformer.engine.event.events.PerkUnlockedEvent;
+import platformer.engine.event.events.progression.PerkUnlockedEvent;
 
 import java.io.InputStreamReader;
 import java.lang.reflect.Type;

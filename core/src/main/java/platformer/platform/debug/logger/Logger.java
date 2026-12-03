@@ -1,7 +1,7 @@
 package platformer.platform.debug.logger;
 
 import platformer.engine.event.EventBus;
-import platformer.engine.event.events.logger.LogEvent;
+import platformer.engine.event.events.system.LogEvent;
 
 /**
  * The central entry point for all logging operations in the application.

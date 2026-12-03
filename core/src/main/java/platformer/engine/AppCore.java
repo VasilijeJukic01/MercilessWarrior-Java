@@ -6,7 +6,7 @@ import platformer.engine.audio.Audio;
 import platformer.engine.core.Framework;
 import platformer.engine.core.config.GameLaunchConfig;
 import platformer.engine.core.loading.LoadingProgressTracker;
-import platformer.vfx.effects.particles.SunbeamParticle;
+import platformer.vfx.particles.ambient.SunbeamParticle;
 
 import java.util.concurrent.CompletableFuture;
 

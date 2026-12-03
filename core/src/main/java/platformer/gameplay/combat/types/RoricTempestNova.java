@@ -9,7 +9,7 @@ import platformer.platform.debug.logger.Message;
 import platformer.engine.event.EventBus;
 import platformer.engine.event.events.effects.HitStopEvent;
 import platformer.gameplay.combat.CombatSequence;
-import platformer.vfx.effects.particles.DustType;
+import platformer.vfx.particles.dust.DustType;
 import platformer.gameplay.entities.Cooldown;
 import platformer.gameplay.entities.Direction;
 import platformer.gameplay.entities.enemies.boss.Roric;

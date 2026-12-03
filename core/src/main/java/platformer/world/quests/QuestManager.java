@@ -9,10 +9,10 @@ import platformer.engine.core.GameContext;
 import platformer.platform.debug.logger.Logger;
 import platformer.platform.debug.logger.Message;
 import platformer.engine.event.EventBus;
-import platformer.engine.event.events.PreSaveEvent;
+import platformer.engine.event.events.system.PreSaveEvent;
 import platformer.gameplay.entities.player.Player;
-import platformer.world.gameObjects.npc.Npc;
-import platformer.world.gameObjects.npc.NpcType;
+import platformer.world.objects.npc.Npc;
+import platformer.world.objects.npc.NpcType;
 import platformer.ui.components.slots.QuestSlot;
 
 import java.io.IOException;

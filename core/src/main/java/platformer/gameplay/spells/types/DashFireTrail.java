@@ -2,7 +2,7 @@ package platformer.gameplay.spells.types;
 
 import platformer.engine.animation.Anim;
 import platformer.engine.core.GameContext;
-import platformer.vfx.effects.particles.DustType;
+import platformer.vfx.particles.dust.DustType;
 import platformer.gameplay.entities.enemies.Enemy;
 import platformer.gameplay.entities.player.Player;
 import platformer.gameplay.entities.player.PlayerAction;

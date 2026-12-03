@@ -8,7 +8,7 @@ import platformer.gameplay.inventory.item.InventoryItem;
 import platformer.engine.state.types.GameState;
 import platformer.ui.buttons.AbstractButton;
 import platformer.ui.buttons.ButtonType;
-import platformer.ui.overlays.CraftingOverlay;
+import platformer.ui.overlays.screens.CraftingOverlay;
 
 import javax.swing.*;
 import java.awt.event.KeyEvent;

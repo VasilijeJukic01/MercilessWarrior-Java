@@ -1,9 +1,10 @@
 package platformer.engine.core;
 
+import platformer.engine.core.config.Settings;
 import platformer.engine.state.State;
 import platformer.engine.state.StateManager;
 import platformer.engine.state.StateType;
-import platformer.ui.AudioOptions;
+import platformer.ui.options.AudioOptions;
 import platformer.ui.overlays.OverlayLayer;
 import platformer.engine.view.GameFrame;
 

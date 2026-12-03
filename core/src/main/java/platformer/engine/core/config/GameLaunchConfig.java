@@ -1,7 +1,5 @@
 package platformer.engine.core.config;
 
-import platformer.engine.core.mode.GameMode;
-
 import java.util.Optional;
 
 public record GameLaunchConfig(

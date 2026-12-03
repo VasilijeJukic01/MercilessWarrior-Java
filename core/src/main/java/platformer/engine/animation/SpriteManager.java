@@ -4,8 +4,8 @@ import platformer.engine.core.loading.LoadingProgressTracker;
 import platformer.gameplay.entities.enemies.EnemyType;
 import platformer.gameplay.entities.enemies.loader.EnemyDefinition;
 import platformer.gameplay.entities.enemies.loader.EnemyRegistry;
-import platformer.world.gameObjects.ObjType;
-import platformer.world.gameObjects.npc.NpcType;
+import platformer.world.objects.ObjType;
+import platformer.world.objects.npc.NpcType;
 import platformer.shared.utils.CollectionUtils;
 import platformer.shared.utils.ImageUtils;
 

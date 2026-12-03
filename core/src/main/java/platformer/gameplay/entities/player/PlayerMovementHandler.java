@@ -2,13 +2,13 @@ package platformer.gameplay.entities.player;
 
 import platformer.engine.animation.Anim;
 import platformer.engine.core.GameContext;
-import platformer.vfx.effects.EffectManager;
-import platformer.vfx.effects.particles.DustType;
+import platformer.vfx.EffectManager;
+import platformer.vfx.particles.dust.DustType;
 import platformer.gameplay.entities.Direction;
 import platformer.gameplay.entities.enemies.Enemy;
 import platformer.gameplay.entities.enemies.EnemyManager;
-import platformer.world.gameObjects.ObjectManager;
-import platformer.world.gameObjects.objects.traps.CrumblingPlatform;
+import platformer.world.objects.ObjectManager;
+import platformer.world.objects.traps.CrumblingPlatform;
 import platformer.world.levels.Level;
 import platformer.world.levels.LevelManager;
 import platformer.world.levels.LvlTriggerType;

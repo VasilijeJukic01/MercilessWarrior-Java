@@ -6,14 +6,14 @@ import platformer.engine.core.GameContext;
 import platformer.engine.event.EventBus;
 import platformer.engine.event.events.ui.OverlayChangeEvent;
 import platformer.gameplay.entities.player.Player;
-import platformer.world.gameObjects.Interactable;
-import platformer.world.gameObjects.objects.Container;
-import platformer.world.gameObjects.objects.Loot;
+import platformer.world.objects.Interactable;
+import platformer.world.objects.environment.Container;
+import platformer.world.objects.interactables.Loot;
 import platformer.gameplay.inventory.Inventory;
 import platformer.gameplay.inventory.item.InventoryItem;
 import platformer.gameplay.inventory.item.ItemData;
 import platformer.ui.buttons.AbstractButton;
-import platformer.ui.overlays.LootingOverlay;
+import platformer.ui.overlays.screens.LootingOverlay;
 
 import javax.swing.*;
 import java.awt.*;
@@ -26,7 +26,7 @@ import java.util.List;
 
 import static platformer.shared.constants.Constants.ITEM_TEXT_COLOR;
 import static platformer.shared.constants.UI.SLOT_SIZE;
-import static platformer.ui.overlays.LootingOverlay.*;
+import static platformer.ui.overlays.screens.LootingOverlay.*;
 
 /**
  * Handles user interaction, selection clamping, and item transfer for the Looting overlay.

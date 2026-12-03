@@ -9,7 +9,7 @@ import platformer.engine.animation.AssetManager;
 import platformer.engine.audio.types.Ambience;
 import platformer.engine.audio.types.Song;
 import platformer.engine.audio.types.Sound;
-import platformer.engine.core.Settings;
+import platformer.engine.core.config.Settings;
 import platformer.engine.core.loading.LoadingProgressTracker;
 import platformer.platform.debug.logger.Logger;
 import platformer.platform.debug.logger.Message;

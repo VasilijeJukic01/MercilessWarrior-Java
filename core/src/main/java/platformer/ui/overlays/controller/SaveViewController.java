@@ -8,7 +8,7 @@ import platformer.world.levels.LevelManager.TotemNode;
 import platformer.ui.buttons.AbstractButton;
 import platformer.ui.buttons.MediumButton;
 import platformer.ui.components.slots.GameSlot;
-import platformer.ui.overlays.SaveGameOverlay;
+import platformer.ui.overlays.screens.SaveGameOverlay;
 import platformer.ui.transition.TransitionDirection;
 
 import javax.swing.*;
@@ -19,7 +19,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import static platformer.shared.constants.UI.GAME_SLOT_CAP;
-import static platformer.ui.overlays.SaveGameOverlay.*;
+import static platformer.ui.overlays.screens.SaveGameOverlay.*;
 
 /**
  * Controller for the Save Totem overlay.

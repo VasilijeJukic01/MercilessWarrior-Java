@@ -2,7 +2,6 @@ package platformer.ui.options;
 
 import platformer.engine.core.Framework;
 import platformer.engine.core.Game;
-import platformer.ui.AudioOptions;
 import platformer.ui.buttons.AbstractButton;
 import platformer.ui.buttons.ButtonType;
 import platformer.ui.buttons.SmallButton;

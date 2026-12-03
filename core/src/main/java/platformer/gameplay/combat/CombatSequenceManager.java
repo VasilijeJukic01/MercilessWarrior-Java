@@ -1,8 +1,8 @@
 package platformer.gameplay.combat;
 
 import platformer.engine.core.GameContext;
-import platformer.engine.event.events.ClashRequestedEvent;
-import platformer.engine.event.events.roric.RoricBarrageRequestedEvent;
+import platformer.engine.event.events.combat.ClashRequestedEvent;
+import platformer.engine.event.events.boss.roric.RoricBarrageRequestedEvent;
 import platformer.gameplay.combat.types.RoricArrowBarrage;
 import platformer.gameplay.combat.types.RoricGaleTether;
 import platformer.gameplay.combat.types.RoricTempestNova;

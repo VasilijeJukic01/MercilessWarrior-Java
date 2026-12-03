@@ -7,6 +7,7 @@ import platformer.engine.event.events.ui.GameResumedEvent;
 import platformer.engine.event.events.ui.OverlayChangeEvent;
 import platformer.engine.state.types.GameState;
 import platformer.engine.state.types.PlayingState;
+import platformer.ui.overlays.screens.*;
 
 import java.awt.*;
 import java.awt.event.KeyEvent;

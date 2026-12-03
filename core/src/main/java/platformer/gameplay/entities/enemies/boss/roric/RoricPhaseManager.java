@@ -2,7 +2,7 @@ package platformer.gameplay.entities.enemies.boss.roric;
 
 import platformer.platform.debug.DebugSettings;
 import platformer.engine.event.EventBus;
-import platformer.engine.event.events.roric.RoricPhaseChangeEvent;
+import platformer.engine.event.events.boss.roric.RoricPhaseChangeEvent;
 import platformer.gameplay.entities.enemies.boss.Roric;
 
 import java.util.List;

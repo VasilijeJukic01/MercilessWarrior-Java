@@ -15,7 +15,7 @@ import platformer.gameplay.inventory.item.ItemData;
 import platformer.world.quests.QuestObjectiveType;
 import platformer.ui.buttons.AbstractButton;
 import platformer.ui.buttons.ButtonType;
-import platformer.ui.overlays.BlacksmithOverlay;
+import platformer.ui.overlays.screens.BlacksmithOverlay;
 
 import javax.swing.*;
 import java.awt.*;
@@ -28,7 +28,7 @@ import java.util.List;
 import java.util.Map;
 
 import static platformer.shared.constants.UI.SLOT_SIZE;
-import static platformer.ui.overlays.BlacksmithOverlay.*;
+import static platformer.ui.overlays.screens.BlacksmithOverlay.*;
 
 /**
  * Handles user interaction for the Blacksmith Forge (Weapon Tempering & Equipment Smithing).

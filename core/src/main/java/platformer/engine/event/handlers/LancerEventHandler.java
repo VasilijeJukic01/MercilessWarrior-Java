@@ -2,15 +2,15 @@ package platformer.engine.event.handlers;
 
 import platformer.engine.core.GameContext;
 import platformer.engine.event.EventBus;
-import platformer.engine.event.events.EnemyDefeatedEvent;
+import platformer.engine.event.events.combat.EnemyDefeatedEvent;
 import platformer.engine.event.events.effects.HitStopEvent;
 import platformer.engine.event.events.effects.ScreenShakeEvent;
-import platformer.engine.event.events.lancer.LancerAuraEvent;
-import platformer.engine.event.events.lancer.LancerDashSlashEvent;
-import platformer.engine.event.events.lancer.LancerTeleportEvent;
-import platformer.vfx.effects.EffectManager;
-import platformer.vfx.effects.ScreenEffectsManager;
-import platformer.vfx.effects.particles.DustType;
+import platformer.engine.event.events.boss.lancer.LancerAuraEvent;
+import platformer.engine.event.events.boss.lancer.LancerDashSlashEvent;
+import platformer.engine.event.events.boss.lancer.LancerTeleportEvent;
+import platformer.vfx.EffectManager;
+import platformer.vfx.ScreenEffectsManager;
+import platformer.vfx.particles.dust.DustType;
 import platformer.gameplay.entities.enemies.EnemyType;
 import platformer.gameplay.entities.enemies.boss.Lancer;
 

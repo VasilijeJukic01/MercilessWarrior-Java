@@ -5,7 +5,7 @@ import platformer.engine.core.config.BalanceManager;
 import platformer.platform.debug.DebugSettings;
 import platformer.gameplay.entities.Direction;
 import platformer.gameplay.entities.player.Player;
-import platformer.world.gameObjects.ObjectManager;
+import platformer.world.objects.ObjectManager;
 import platformer.engine.physics.CollisionDetector;
 import platformer.engine.physics.DamageSource;
 

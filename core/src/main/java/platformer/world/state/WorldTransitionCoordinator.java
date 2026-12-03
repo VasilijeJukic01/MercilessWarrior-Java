@@ -9,12 +9,12 @@ import platformer.platform.debug.logger.Logger;
 import platformer.platform.debug.logger.Message;
 import platformer.gameplay.entities.player.Player;
 import platformer.gameplay.entities.player.PlayerAction;
-import platformer.world.gameObjects.npc.Npc;
-import platformer.world.gameObjects.npc.NpcType;
+import platformer.world.objects.npc.Npc;
+import platformer.world.objects.npc.NpcType;
 import platformer.world.levels.BiomeManager;
 import platformer.world.levels.Level;
 import platformer.world.levels.LvlTriggerType;
-import platformer.world.levels.info.RoomData;
+import platformer.world.levels.metadata.RoomData;
 import platformer.engine.physics.CollisionDetector;
 
 import java.awt.*;

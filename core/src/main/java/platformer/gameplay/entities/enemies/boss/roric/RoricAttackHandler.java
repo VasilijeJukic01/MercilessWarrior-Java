@@ -2,10 +2,10 @@ package platformer.gameplay.entities.enemies.boss.roric;
 
 import platformer.engine.animation.Anim;
 import platformer.engine.event.EventBus;
-import platformer.engine.event.events.roric.RoricBarrageRequestedEvent;
-import platformer.engine.event.events.roric.RoricCloneEvent;
-import platformer.engine.event.events.roric.RoricEffectEvent;
-import platformer.engine.event.events.roric.RoricTeleportEvent;
+import platformer.engine.event.events.boss.roric.RoricBarrageRequestedEvent;
+import platformer.engine.event.events.boss.roric.RoricCloneEvent;
+import platformer.engine.event.events.boss.roric.RoricEffectEvent;
+import platformer.engine.event.events.boss.roric.RoricTeleportEvent;
 import platformer.gameplay.entities.Direction;
 import platformer.gameplay.entities.enemies.EnemyManager;
 import platformer.gameplay.entities.enemies.boss.Roric;

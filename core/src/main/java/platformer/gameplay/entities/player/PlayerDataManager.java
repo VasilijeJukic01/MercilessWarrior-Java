@@ -3,9 +3,9 @@ package platformer.gameplay.entities.player;
 import platformer.engine.core.Account;
 import platformer.engine.core.Framework;
 import platformer.engine.core.config.BalanceManager;
-import platformer.vfx.effects.TimeCycleManager;
+import platformer.vfx.TimeCycleManager;
 import platformer.world.minimap.MinimapManager;
-import platformer.ui.overlays.hud.UserInterface;
+import platformer.ui.hud.UserInterface;
 
 import static platformer.shared.constants.Constants.XP_CAP;
 

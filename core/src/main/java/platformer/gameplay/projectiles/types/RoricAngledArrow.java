@@ -4,7 +4,7 @@ import platformer.engine.animation.SpriteManager;
 import platformer.platform.debug.DebugSettings;
 import platformer.gameplay.entities.Direction;
 import platformer.gameplay.entities.player.Player;
-import platformer.world.gameObjects.ObjectManager;
+import platformer.world.objects.ObjectManager;
 import platformer.gameplay.projectiles.PRType;
 import platformer.gameplay.projectiles.Projectile;
 

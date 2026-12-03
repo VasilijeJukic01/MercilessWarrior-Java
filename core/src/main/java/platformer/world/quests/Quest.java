@@ -4,7 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import platformer.world.gameObjects.npc.NpcType;
+import platformer.world.objects.npc.NpcType;
 
 import java.util.List;
 import java.util.Map;

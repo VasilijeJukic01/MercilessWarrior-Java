@@ -1,8 +1,8 @@
 package platformer.engine.event.handlers;
 
 import platformer.engine.core.GameContext;
-import platformer.engine.event.events.JumpPadLaunchedEvent;
-import platformer.vfx.effects.particles.DustType;
+import platformer.engine.event.events.world.JumpPadLaunchedEvent;
+import platformer.vfx.particles.dust.DustType;
 
 import java.awt.*;
 

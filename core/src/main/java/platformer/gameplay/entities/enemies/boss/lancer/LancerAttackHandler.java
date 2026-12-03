@@ -2,7 +2,7 @@ package platformer.gameplay.entities.enemies.boss.lancer;
 
 import platformer.engine.animation.Anim;
 import platformer.engine.event.EventBus;
-import platformer.engine.event.events.lancer.LancerTeleportEvent;
+import platformer.engine.event.events.boss.lancer.LancerTeleportEvent;
 import platformer.gameplay.entities.Direction;
 import platformer.gameplay.entities.enemies.boss.Lancer;
 import platformer.gameplay.entities.player.Player;

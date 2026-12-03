@@ -6,9 +6,9 @@ import platformer.engine.core.GameContext;
 import platformer.engine.core.config.BalanceManager;
 import platformer.engine.event.EventBus;
 import platformer.engine.event.events.effects.HitStopEvent;
-import platformer.vfx.effects.EffectManager;
-import platformer.vfx.effects.ScreenEffectsManager;
-import platformer.vfx.effects.particles.DustType;
+import platformer.vfx.EffectManager;
+import platformer.vfx.ScreenEffectsManager;
+import platformer.vfx.particles.dust.DustType;
 import platformer.gameplay.inventory.item.ItemRarity;
 import platformer.engine.view.Camera;
 

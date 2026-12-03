@@ -8,8 +8,8 @@ import platformer.ui.buttons.AbstractButton;
 import platformer.ui.buttons.ButtonType;
 import platformer.ui.dnd.DragAndDropManager;
 import platformer.ui.dnd.DragSourceType;
-import platformer.ui.overlays.InventoryOverlay;
-import platformer.ui.overlays.hud.QuickUsePanel;
+import platformer.ui.overlays.screens.InventoryOverlay;
+import platformer.ui.hud.QuickUsePanel;
 
 import javax.swing.*;
 import java.awt.*;

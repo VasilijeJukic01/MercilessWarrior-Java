@@ -4,10 +4,10 @@ import platformer.engine.animation.SpriteManager;
 import platformer.engine.audio.Audio;
 import platformer.engine.audio.types.Sound;
 import platformer.engine.core.GameContext;
-import platformer.vfx.effects.particles.DustType;
+import platformer.vfx.particles.dust.DustType;
 import platformer.gameplay.entities.player.Player;
 import platformer.gameplay.entities.player.PlayerAction;
-import platformer.world.gameObjects.ObjectManager;
+import platformer.world.objects.ObjectManager;
 import platformer.gameplay.projectiles.PRType;
 import platformer.gameplay.projectiles.Projectile;
 

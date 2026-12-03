@@ -2,7 +2,7 @@ package platformer.world.levels;
 
 import lombok.Getter;
 import lombok.Setter;
-import platformer.world.levels.info.RoomData;
+import platformer.world.levels.metadata.RoomData;
 
 /**
  * Runtime instance of a decoration placed in a {@link Level}, carrying its immutable placement data with per-instance interactive state (cut stubble and foliage bend).

@@ -7,7 +7,7 @@ import platformer.engine.AppCore;
 import platformer.engine.core.TokenStorage;
 import platformer.engine.core.config.GameLaunchConfig;
 import platformer.engine.core.loading.LoadingProgressTracker;
-import platformer.engine.core.mode.GameMode;
+import platformer.engine.core.config.GameMode;
 import platformer.platform.launcher.view.LoadingView;
 import platformer.platform.service.rest.client.GameServiceClient;
 

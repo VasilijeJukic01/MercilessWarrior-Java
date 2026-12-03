@@ -2,7 +2,7 @@ package platformer.gameplay.entities.follower;
 
 import platformer.engine.audio.Audio;
 import platformer.engine.audio.types.Sound;
-import platformer.world.gameObjects.npc.NpcType;
+import platformer.world.objects.npc.NpcType;
 
 import java.util.EnumMap;
 import java.util.Map;

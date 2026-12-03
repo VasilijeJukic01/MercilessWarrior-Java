@@ -3,16 +3,16 @@ package platformer.gameplay.entities.enemies.boss.roric;
 import platformer.engine.animation.Anim;
 import platformer.engine.animation.SpriteManager;
 import platformer.engine.event.EventBus;
-import platformer.engine.event.events.roric.RoricCloneEvent;
+import platformer.engine.event.events.boss.roric.RoricCloneEvent;
 import platformer.gameplay.entities.Direction;
 import platformer.gameplay.entities.enemies.EnemyManager;
 import platformer.gameplay.entities.enemies.boss.Roric;
 import platformer.gameplay.entities.player.Player;
-import platformer.world.gameObjects.ObjectManager;
+import platformer.world.objects.ObjectManager;
 import platformer.gameplay.projectiles.ProjectileFactory;
 import platformer.gameplay.projectiles.types.RoricArrow;
 import platformer.gameplay.spells.SpellManager;
-import platformer.ui.overlays.hud.BossInterface;
+import platformer.ui.hud.BossInterface;
 
 import java.awt.*;
 

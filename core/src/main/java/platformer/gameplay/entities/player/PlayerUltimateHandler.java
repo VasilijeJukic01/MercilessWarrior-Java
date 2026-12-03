@@ -8,7 +8,7 @@ import platformer.engine.core.GameContext;
 import platformer.engine.core.config.BalanceManager;
 import platformer.engine.event.EventBus;
 import platformer.engine.event.events.effects.HitStopEvent;
-import platformer.vfx.effects.particles.DustType;
+import platformer.vfx.particles.dust.DustType;
 import platformer.gameplay.entities.enemies.Enemy;
 import platformer.engine.physics.CollisionDetector;
 import platformer.ui.buttons.UIButtonRenderer;

@@ -4,7 +4,7 @@ import platformer.engine.audio.Audio;
 import platformer.engine.core.GameContext;
 import platformer.engine.event.EventBus;
 import platformer.engine.event.events.effects.HitStopEvent;
-import platformer.vfx.effects.particles.DustType;
+import platformer.vfx.particles.dust.DustType;
 import platformer.gameplay.entities.Cooldown;
 import platformer.gameplay.entities.player.Player;
 import platformer.gameplay.entities.player.PlayerAction;

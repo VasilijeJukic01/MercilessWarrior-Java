@@ -1,6 +1,6 @@
 package platformer.gameplay.entities.follower;
 
-import platformer.world.gameObjects.ObjectManager;
+import platformer.world.objects.ObjectManager;
 import platformer.engine.physics.CollisionDetector;
 
 import java.awt.geom.Rectangle2D;

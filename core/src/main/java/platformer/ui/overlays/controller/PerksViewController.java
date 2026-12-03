@@ -7,7 +7,7 @@ import platformer.engine.event.EventBus;
 import platformer.engine.event.events.ui.OverlayChangeEvent;
 import platformer.gameplay.perks.Perk;
 import platformer.ui.buttons.AbstractButton;
-import platformer.ui.overlays.PerksOverlay;
+import platformer.ui.overlays.screens.PerksOverlay;
 
 import javax.swing.*;
 import java.awt.*;

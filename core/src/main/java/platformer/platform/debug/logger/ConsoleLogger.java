@@ -1,7 +1,7 @@
 package platformer.platform.debug.logger;
 
 import platformer.engine.event.EventBus;
-import platformer.engine.event.events.logger.LogEvent;
+import platformer.engine.event.events.system.LogEvent;
 
 import java.time.LocalDate;
 import java.time.LocalTime;

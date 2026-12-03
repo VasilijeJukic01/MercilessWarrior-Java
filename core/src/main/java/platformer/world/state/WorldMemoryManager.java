@@ -5,16 +5,16 @@ import platformer.engine.core.GameContext;
 import platformer.platform.debug.logger.Logger;
 import platformer.platform.debug.logger.Message;
 import platformer.engine.event.EventBus;
-import platformer.engine.event.events.EnemyDefeatedEvent;
-import platformer.engine.event.events.ObjectStatePersistedEvent;
-import platformer.engine.event.events.PreSaveEvent;
-import platformer.engine.event.events.TotemDiscoveredEvent;
+import platformer.engine.event.events.combat.EnemyDefeatedEvent;
+import platformer.engine.event.events.world.ObjectStatePersistedEvent;
+import platformer.engine.event.events.system.PreSaveEvent;
+import platformer.engine.event.events.world.TotemDiscoveredEvent;
 import platformer.gameplay.entities.enemies.Enemy;
 import platformer.gameplay.entities.enemies.EnemyType;
-import platformer.world.gameObjects.GameObject;
-import platformer.world.gameObjects.npc.NpcType;
+import platformer.world.objects.GameObject;
+import platformer.world.objects.npc.NpcType;
 import platformer.world.levels.Level;
-import platformer.world.levels.info.RoomData;
+import platformer.world.levels.metadata.RoomData;
 
 import java.util.*;
 

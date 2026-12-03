@@ -8,9 +8,9 @@ import platformer.engine.audio.types.Ambience;
 import platformer.engine.audio.types.Song;
 import platformer.platform.debug.logger.Logger;
 import platformer.platform.debug.logger.Message;
-import platformer.vfx.effects.weather.WeatherType;
-import platformer.world.gameObjects.objects.Water;
-import platformer.world.levels.info.RoomData;
+import platformer.vfx.weather.WeatherType;
+import platformer.world.objects.environment.Water;
+import platformer.world.levels.metadata.RoomData;
 
 import java.awt.*;
 import java.io.InputStream;

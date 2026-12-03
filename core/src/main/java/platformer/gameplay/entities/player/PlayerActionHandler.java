@@ -7,8 +7,8 @@ import platformer.platform.debug.logger.Logger;
 import platformer.platform.debug.logger.Message;
 import platformer.gameplay.entities.Cooldown;
 import platformer.gameplay.entities.Direction;
-import platformer.vfx.effects.EffectManager;
-import platformer.vfx.effects.particles.DustType;
+import platformer.vfx.EffectManager;
+import platformer.vfx.particles.dust.DustType;
 
 import java.awt.geom.Rectangle2D;
 

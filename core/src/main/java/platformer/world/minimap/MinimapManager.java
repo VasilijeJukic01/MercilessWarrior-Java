@@ -5,7 +5,7 @@ import platformer.platform.debug.logger.Logger;
 import platformer.platform.debug.logger.Message;
 import platformer.world.levels.Level;
 import platformer.world.levels.LevelManager;
-import platformer.world.levels.info.RoomData;
+import platformer.world.levels.metadata.RoomData;
 import platformer.world.levels.metadata.MinimapIconMetadata;
 import platformer.world.levels.metadata.RoomNodeMetadata;
 import platformer.world.levels.metadata.WorldMapMetadata;

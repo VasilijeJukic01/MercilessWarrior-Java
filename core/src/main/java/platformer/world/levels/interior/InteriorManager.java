@@ -4,10 +4,10 @@ import platformer.engine.animation.AssetManager;
 import platformer.engine.core.GameContext;
 import platformer.platform.debug.logger.Logger;
 import platformer.platform.debug.logger.Message;
-import platformer.world.gameObjects.ObjType;
+import platformer.world.objects.ObjType;
 import platformer.world.levels.Level;
 import platformer.world.levels.LvlTriggerType;
-import platformer.world.levels.info.RoomData;
+import platformer.world.levels.metadata.RoomData;
 import platformer.ui.transition.TransitionDirection;
 
 import java.awt.*;
