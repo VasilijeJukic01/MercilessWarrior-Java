@@ -34,6 +34,8 @@ import static platformer.constants.FilePaths.DECORATION_EFFECTS_PATH;
  */
 public class DecorationEffectManager {
 
+    private final ForestWildlifeSimulator wildlifeSimulator = new ForestWildlifeSimulator();
+
     private static final int MAX_ACTIVE_PARTICLES = 260;
     private static final int CULL_MARGIN_PX = scale(96);
 
@@ -229,8 +231,7 @@ public class DecorationEffectManager {
         if (level == null) return;
 
         String currentLevelId = context.getLevelManager().getCurrentLevelId();
-        boolean isRestored = context.getWorldMemoryManager() != null
-                && context.getWorldMemoryManager().hasFlag("RESTORED_" + currentLevelId);
+        boolean isRestored = context.getWorldMemoryManager() != null && context.getWorldMemoryManager().hasFlag("RESTORED_" + currentLevelId);
 
         for (PlacedDecoration deco : level.getDecorations()) {
             DecorationMetadata decoMeta = context.getLevelManager().getDecorationMetadata(deco.getResolvedTileset(), deco.getId());
@@ -290,6 +291,7 @@ public class DecorationEffectManager {
                 activeEmitters.add(new ActiveEmitter(worldX, worldY, w, h, List.of(spec), 1.0, true));
             }
         }
+        wildlifeSimulator.rebuildForLevel(context);
     }
 
     /**
@@ -359,6 +361,7 @@ public class DecorationEffectManager {
                 particles.remove(i);
             }
         }
+        wildlifeSimulator.update(context);
     }
 
     private void spawnParticle(ActiveEmitter emitter, DecorationEffectSpec spec, DecorationEffectType type) {
@@ -559,7 +562,11 @@ public class DecorationEffectManager {
      * Renders pre-baked volumetric light shafts and all active ambient particles on top of the lighting layer.
      */
     public void render(Graphics g, int xLevelOffset, int yLevelOffset) {
-        if (!active || (particles.isEmpty() && activeLightShafts.isEmpty())) return;
+        if (!active) return;
+        if (context != null) {
+            wildlifeSimulator.render(g, xLevelOffset, yLevelOffset, context.getTimeCycleManager());
+        }
+        if (particles.isEmpty() && activeLightShafts.isEmpty()) return;
 
         Graphics2D g2d = (Graphics2D) g.create();
         g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);

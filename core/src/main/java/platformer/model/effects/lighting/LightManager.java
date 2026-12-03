@@ -2,6 +2,7 @@ package platformer.model.effects.lighting;
 
 import platformer.core.GameContext;
 import platformer.model.effects.TimeCycleManager;
+import platformer.model.effects.weather.WeatherManager;
 import platformer.model.entities.enemies.Enemy;
 import platformer.model.gameObjects.GameObject;
 import platformer.model.gameObjects.objects.*;
@@ -341,6 +342,25 @@ public class LightManager {
             tint = nightTint;
             tintAlpha = nightTintAlpha;
             darknessAlpha = nightDarkness;
+        }
+
+        WeatherManager wm = (context != null) ? context.getWeatherManager() : null;
+        if (wm != null && !wm.isOutdoorWeatherSuppressed()) {
+            float cloudCover = wm.getCloudCover();
+            float fog = wm.getFogDensity();
+            float daylight = timeManager.getDaylightFactor();
+
+            if (cloudCover > 0.01f) {
+                Color overcastTint = new Color(68, 88, 112);
+                tint = interpolateColor(tint, overcastTint, Math.min(0.65f, cloudCover * (0.28f + 0.37f * daylight)));
+                tintAlpha = Math.min(115, tintAlpha + Math.round(cloudCover * 32.0f * (0.35f + 0.65f * daylight)));
+                darknessAlpha = Math.min(228, darknessAlpha + Math.round(cloudCover * (12.0f + 40.0f * daylight)));
+            }
+            if (fog > 0.05f) {
+                Color fogTint = new Color(135, 178, 178);
+                tint = interpolateColor(tint, fogTint, Math.min(0.45f, fog * 0.42f));
+                tintAlpha = Math.min(105, tintAlpha + Math.round(fog * 18.0f * (0.4f + 0.6f * daylight)));
+            }
         }
 
         this.timeCycleTintColor = new Color(tint.getRed(), tint.getGreen(), tint.getBlue(), tintAlpha);

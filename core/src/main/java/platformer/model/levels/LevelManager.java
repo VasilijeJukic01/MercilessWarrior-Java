@@ -272,6 +272,9 @@ public class LevelManager {
         RoomData data = variantLevel.getRoomData();
         boolean particles = data.getAmbientParticlesEnabled() == null || data.getAmbientParticlesEnabled();
         context.getEffectManager().setAmbientEffectsActive(particles);
+        if (context.getWeatherManager() != null) {
+            context.getWeatherManager().onRoomChanged(data, false, false);
+        }
     }
 
     public void checkDecorationCut(Rectangle2D.Double attackBox) {
@@ -370,7 +373,16 @@ public class LevelManager {
     }
 
     public void updateDecorationSway() {
-        decorationRenderer.updateSway();
+        float wind = 0.12f;
+        if (context != null) {
+            if (isInArena() && context.getRainManager() != null) {
+                wind = Math.min(1.0f, (float) Math.max(0.25, context.getRainManager().getStormIntensity() / 2.6));
+            }
+            else if (context.getWeatherManager() != null) {
+                wind = context.getWeatherManager().getWindIntensity();
+            }
+        }
+        decorationRenderer.updateSway(wind);
     }
 
     // Render
@@ -536,6 +548,47 @@ public class LevelManager {
     public void resetAllCachedLevels() {
         for (Level level : levels.values()) {
             level.gatherData();
+        }
+    }
+
+    /**
+     * Pushes an outward radial wind bend through all swayable grass, bushes, and flowers within radiusPx.
+     */
+    public void triggerFoliageShockwave(double worldX, double worldY, double radiusPx, double strength) {
+        Level level = currentLevel;
+        if (level == null || radiusPx <= 0) return;
+
+        int minTx = Math.max(0, (int) ((worldX - radiusPx) / TILES_SIZE) - 1);
+        int maxTx = Math.min(level.getLevelTilesWidth() - 1, (int) ((worldX + radiusPx) / TILES_SIZE) + 1);
+        int minTy = Math.max(0, (int) ((worldY - radiusPx) / TILES_SIZE) - 1);
+        int maxTy = Math.min(level.getLevelTilesHeight() - 1, (int) ((worldY + radiusPx) / TILES_SIZE) + 1);
+
+        for (int tx = minTx; tx <= maxTx; tx++) {
+            for (int ty = minTy; ty <= maxTy; ty++) {
+                List<PlacedDecoration> list = level.getDecorationsAt(tx, ty);
+                if (list.isEmpty()) continue;
+
+                for (PlacedDecoration deco : list) {
+                    if (deco.isCut()) continue;
+                    DecorationMetadata meta = getDecorationMetadata(deco.getResolvedTileset(), deco.getId());
+                    if (meta == null || meta.getSway() == null) continue;
+
+                    double decoCenterX = (tx + 0.5) * TILES_SIZE;
+                    double decoCenterY = (ty + 0.5) * TILES_SIZE;
+                    double dx = decoCenterX - worldX;
+                    double dy = decoCenterY - worldY;
+                    double dist = Math.hypot(dx, dy);
+                    if (dist > radiusPx) continue;
+
+                    double falloff = 1.0 - (dist / radiusPx);
+                    double dir = (Math.abs(dx) < 2.0) ? (Math.random() < 0.5 ? -1.0 : 1.0) : Math.signum(dx);
+                    double heightFactor = Math.min(1.0, (double) TILES_SIZE / Math.max(1.0, (meta.getHei() / 2.0) * SCALE));
+                    double impulse = dir * strength * falloff * heightFactor;
+
+                    double newBend = Math.max(-0.42, Math.min(0.42, deco.getBend() + impulse));
+                    level.registerActiveBend(deco, newBend);
+                }
+            }
         }
     }
 

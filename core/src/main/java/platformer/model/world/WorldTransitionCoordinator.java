@@ -41,6 +41,7 @@ public class WorldTransitionCoordinator {
         Level level = context.getLevelManager().getCurrentLevel();
         Point spawnPoint = context.getLevelManager().getTotemSpawnPoint(savedSpawnId);
         bindLevel(level, spawnPoint, true, true, false, false, false);
+        context.getWeatherManager().snapToTarget();
         context.getLightManager().snapToTimeCycle(context.getTimeCycleManager());
         context.getEffectManager().updateTimeOfDay(context.getTimeCycleManager());
     }
@@ -49,11 +50,13 @@ public class WorldTransitionCoordinator {
      * Transitions through a world-map room exit trigger.
      */
     public void enterRoom(String targetLevelId, LvlTriggerType targetSpawn, Integer spawnX, Integer spawnY) {
+        context.getInteriorManager().clearInteriorState();
         context.getPlayer().removeAction(PlayerAction.LEVEL_TRANSITION);
         context.getLevelManager().loadLevelById(targetLevelId);
         Level level = context.getLevelManager().getCurrentLevel();
         Point spawnPoint = level.getPlayerSpawn(targetSpawn, spawnX, spawnY);
-        bindLevel(level, spawnPoint, false, true, false, false, false);
+        boolean trackMinimap = context.getLevelManager().getConfiguredMinimapPosition(targetLevelId) != null;
+        bindLevel(level, spawnPoint, false, trackMinimap, false, false, false);
         Logger.getInstance().notify("Loaded level: " + targetLevelId + " at " + targetSpawn, Message.NOTIFICATION);
     }
 
@@ -71,7 +74,7 @@ public class WorldTransitionCoordinator {
     }
 
     /**
-     * Advances time, fully heals the player, and respawns regular enemies in the current room.
+     * Advances time, rolls fresh weather, fully heals the player, and respawns regular enemies in the current room.
      */
     public void restInCurrentRoom() {
         Player player = context.getPlayer();
@@ -80,6 +83,7 @@ public class WorldTransitionCoordinator {
         context.getGameState().flushAWTEventQueue();
 
         context.getTimeCycleManager().advanceTime(0.45);
+        context.getWeatherManager().onTimeRested();
         context.getLightManager().snapToTimeCycle(context.getTimeCycleManager());
         context.getEffectManager().updateTimeOfDay(context.getTimeCycleManager());
 
@@ -172,6 +176,8 @@ public class WorldTransitionCoordinator {
         Point safeFollowerSpawn = new Point((int) player.getHitBox().x, (int) player.getHitBox().y);
         syncFollower(safeFollowerSpawn, isArena);
         player.getPlayerDataManager().getUserInterface().setInterior(hideCombatHud);
+
+        context.getWeatherManager().onRoomChanged(level.getRoomData(), isInterior, isArena);
 
         if (isInterior) {
             context.getEffectManager().setAmbientEffectsActive(false);

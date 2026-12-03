@@ -14,7 +14,9 @@ import platformer.model.entities.player.Player;
 import platformer.model.entities.player.PlayerAction;
 import platformer.model.gameObjects.GameObject;
 import platformer.model.gameObjects.objects.Herb;
+import platformer.model.levels.LvlTriggerType;
 import platformer.state.types.PlayingState;
+import platformer.ui.transition.TransitionDirection;
 
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
@@ -205,6 +207,9 @@ public class GameStateController {
             if (destination.equals("exit")) {
                 context.getInteriorManager().returnToMainMap();
             }
+            else if (destination.startsWith("room:")) {
+                enterRoomThroughDoor(destination.substring("room:".length()));
+            }
             else context.getInteriorManager().loadInterior(destination);
         }
         else if (Objects.equals(id, "Loot") || Objects.equals(id, "Container")) {
@@ -226,6 +231,23 @@ public class GameStateController {
             }
         }
         else activateDialogue(id);
+    }
+
+    private void enterRoomThroughDoor(String target) {
+        String[] parts = target.split(":");
+        String levelId = parts[0].trim();
+        LvlTriggerType spawnType = LvlTriggerType.SPAWN_A;
+        if (parts.length > 1) {
+            try {
+                spawnType = LvlTriggerType.valueOf(parts[1].trim().toUpperCase());
+            } catch (IllegalArgumentException ignored) {}
+        }
+
+        LvlTriggerType finalSpawn = spawnType;
+        context.getGameState().getTransitionManager().startTransition(
+                TransitionDirection.FROM_BOTTOM,
+                () -> context.getWorldTransitionCoordinator().enterRoom(levelId, finalSpawn, null, null)
+        );
     }
 
     private void activateDialogue(String id) {

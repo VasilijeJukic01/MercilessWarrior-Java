@@ -37,13 +37,13 @@ public class RainParticle {
     }
 
     /**
-     * Updates the raindrop's position using the current storm intensity and horizontal wind drift.
+     * Updates the raindrop's position using the current intensity and horizontal wind drift.
      *
-     * @param intensity Current storm intensity multiplier (1.0 = steady rain, 3.0 = hurricane).
-     * @param windX     Horizontal velocity imparted by storm wind.
+     * @param intensity Current rain intensity multiplier.
+     * @param windX     Horizontal velocity imparted by wind.
      */
     public void update(double intensity, double windX) {
-        double speedScale = 0.75 + (intensity * 0.38);
+        double speedScale = 0.65 + (intensity * 0.38);
         x += windX * depth;
         y += baseYSpeed * speedScale;
 
@@ -60,14 +60,17 @@ public class RainParticle {
 
     /**
      * Renders the raindrop aligned with its actual velocity vector.
-     *
-     * @param g2d       The graphics context.
-     * @param intensity Current storm intensity multiplier.
-     * @param windX     Current horizontal wind velocity.
      */
     public void render(Graphics2D g2d, double intensity, double windX) {
-        double lenScale = 0.85 + intensity * 0.28;
-        double vy = baseYSpeed * (0.75 + intensity * 0.38);
+        render(g2d, intensity, windX, intensity >= 1.8);
+    }
+
+    /**
+     * Renders the raindrop aligned with its velocity vector with optional emerald storm tinting.
+     */
+    public void render(Graphics2D g2d, double intensity, double windX, boolean emeraldTint) {
+        double lenScale = 0.72 + intensity * 0.28;
+        double vy = baseYSpeed * (0.65 + intensity * 0.38);
         double vx = windX * depth;
         double speed = Math.hypot(vx, vy);
         if (speed < 0.001) return;
@@ -75,7 +78,7 @@ public class RainParticle {
         double dx = (vx / speed) * (baseLength * lenScale);
         double dy = (vy / speed) * (baseLength * lenScale);
 
-        g2d.setColor(intensity >= 1.8 ? stormColor : normalColor);
+        g2d.setColor(emeraldTint ? stormColor : normalColor);
         g2d.drawLine((int) x, (int) y, (int) (x + dx), (int) (y + dy));
     }
 

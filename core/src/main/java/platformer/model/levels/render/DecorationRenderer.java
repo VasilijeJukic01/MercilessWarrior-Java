@@ -17,7 +17,7 @@ import java.util.Map;
 import static platformer.constants.Constants.*;
 
 /**
- * Handles rendering of list-based level decorations, pre-baked high-res spatial transforms, and procedural wind sway.
+ * Handles rendering of list-based level decorations, pre-baked high-res spatial transforms, and wind-driven procedural sway.
  */
 public class DecorationRenderer {
 
@@ -32,6 +32,7 @@ public class DecorationRenderer {
     };
     private final BufferedImage underGlowTexture;
     private double swayTime = 0.0;
+    private float windIntensity = 0.12f;
 
     public DecorationRenderer(LevelObjectManager levelObjectManager) {
         this.levelObjectManager = levelObjectManager;
@@ -91,7 +92,18 @@ public class DecorationRenderer {
     }
 
     public void updateSway() {
-        swayTime += 0.010;
+        updateSway(0.12f);
+    }
+
+    /**
+     * Advances sway animation time and stores the active normalized wind intensity.
+     *
+     * @param windIntensity Normalized wind intensity in [0.0, 1.0].
+     */
+    public void updateSway(float windIntensity) {
+        this.windIntensity = Math.max(0.0f, Math.min(1.0f, windIntensity));
+        double speedMult = 0.85 + this.windIntensity * 2.15;
+        swayTime += 0.010 * speedMult;
         if (swayTime > Math.PI * 2000.0) {
             swayTime -= Math.PI * 2000.0;
         }
@@ -205,35 +217,35 @@ public class DecorationRenderer {
 
         switch (swayType.toUpperCase()) {
             case "BOTTOM" -> {
-                double sway = calculateOrganicSway(tileX, tileY, baseTime, 0.075) + extraBend;
+                double sway = clampShear(calculateOrganicSway(tileX, tileY, baseTime, 0.075, true, true) + extraBend, 0.44);
                 g2d.translate(0, hei / 2.0);
                 g2d.shear(sway, 0);
                 g2d.drawImage(model, -wid / 2, -hei, wid, hei, null);
             }
             case "BOTTOM_SLOW" -> {
-                double sway = calculateOrganicSway(tileX, tileY, baseTime * 0.50, 0.026) + (extraBend * 0.45);
+                double sway = clampShear(calculateOrganicSway(tileX, tileY, baseTime * 0.50, 0.026, true, true) + (extraBend * 0.45), 0.18);
                 g2d.translate(0, hei / 2.0);
                 g2d.shear(sway, 0);
                 g2d.drawImage(model, -wid / 2, -hei, wid, hei, null);
             }
-            case "TREE_CANOPY" -> drawSplitTopSway(g2d, model, wid, hei, tileX, tileY, baseTime * 0.50, 0.032, 0.58, 0.0);
+            case "TREE_CANOPY" -> drawSplitTopSway(g2d, model, wid, hei, tileX, tileY, baseTime * 0.50, 0.032, 0.58, 0.0, 0.20);
             case "TOP" -> {
-                double sway = calculateOrganicSway(tileX, tileY, baseTime * 0.65, 0.042) + extraBend;
+                double sway = clampShear(calculateOrganicSway(tileX, tileY, baseTime * 0.65, 0.042, true, false) + extraBend, 0.28);
                 g2d.translate(0, -hei / 2.0);
                 g2d.shear(sway, 0);
                 g2d.drawImage(model, -wid / 2, 0, wid, hei, null);
             }
             case "UNDER_FRINGE" -> drawUnderGrassFringe(g2d, model, decoMeta.getId(), wid, hei, tileX, tileY, baseTime);
-            case "TOP_FRINGE" -> drawSplitTopSway(g2d, model, wid, hei, tileX, tileY, baseTime * 0.85, 0.068, 0.62, extraBend);
+            case "TOP_FRINGE" -> drawSplitTopSway(g2d, model, wid, hei, tileX, tileY, baseTime * 0.85, 0.068, 0.62, extraBend, 0.40);
             case "WALL_LEFT" -> drawWallFringe(g2d, model, wid, hei, tileX, tileY, baseTime);
             default -> g2d.drawImage(model, -wid / 2, -hei / 2, wid, hei, null);
         }
     }
 
     /**
-     * Keeps the lower anchored portion completely rigid and still, while gently swaying only the upper foliage/canopy portion above the split line.
+     * Keeps the lower anchored portion rigid while swaying the upper foliage or canopy above the split line.
      */
-    private void drawSplitTopSway(Graphics2D g2d, BufferedImage model, int wid, int hei, int tileX, int tileY, double time, double amplitude, double topRatio, double extraBend) {
+    private void drawSplitTopSway(Graphics2D g2d, BufferedImage model, int wid, int hei, int tileX, int tileY, double time, double amplitude, double topRatio, double extraBend, double maxShear) {
         int srcW = model.getWidth();
         int srcH = model.getHeight();
         int splitSrcY = (int) Math.round(srcH * topRatio);
@@ -242,7 +254,7 @@ public class DecorationRenderer {
 
         g2d.drawImage(model, -wid / 2, splitDstY, wid / 2, hei / 2, 0, splitSrcY, srcW, srcH, null);
 
-        double sway = calculateOrganicSway(tileX, tileY, time, amplitude) + extraBend;
+        double sway = clampShear(calculateOrganicSway(tileX, tileY, time, amplitude, true, true) + extraBend, maxShear);
         AffineTransform oldTransform = g2d.getTransform();
         g2d.translate(0, splitDstY);
         g2d.shear(sway, 0);
@@ -251,7 +263,7 @@ public class DecorationRenderer {
     }
 
     /**
-     * Keeps the upper 45% (soil and embedded ceiling edge) anchored still, while gently swaying the lower 55% hanging fringe.
+     * Keeps the upper 45% (soil and embedded ceiling edge) anchored still, while swaying the lower 55% hanging fringe.
      */
     private void drawUnderGrassFringe(Graphics2D g2d, BufferedImage model, String id, int wid, int hei, int tileX, int tileY, double baseTime) {
         int srcW = model.getWidth();
@@ -262,7 +274,7 @@ public class DecorationRenderer {
 
         g2d.drawImage(model, -wid / 2, -hei / 2, wid / 2, splitDstY, 0, 0, srcW, splitSrcY, null);
 
-        double sway = calculateOrganicSway(tileX, tileY, baseTime * 0.62, 0.058);
+        double sway = clampShear(calculateOrganicSway(tileX, tileY, baseTime * 0.62, 0.058, true, false), 0.34);
         AffineTransform oldTransform = g2d.getTransform();
         g2d.translate(0, splitDstY);
         g2d.shear(sway, 0);
@@ -283,7 +295,7 @@ public class DecorationRenderer {
     }
 
     /**
-     * Keeps the wall-attached bark/stone edge completely rigid and static, while gently bobbing only the protruding vines, ferns, or blossoms in the breeze.
+     * Keeps the wall-attached bark/stone edge static while bobbing protruding vines, ferns, or blossoms.
      */
     private void drawWallFringe(Graphics2D g2d, BufferedImage model, int wid, int hei, int tileX, int tileY, double baseTime) {
         int srcW = model.getWidth();
@@ -294,7 +306,7 @@ public class DecorationRenderer {
 
         g2d.drawImage(model, -wid / 2, -hei / 2, splitDstX, hei / 2, 0, 0, splitSrcX, srcH, null);
 
-        double sway = calculateOrganicSway(tileX, tileY, baseTime * 0.55, 0.032);
+        double sway = clampShear(calculateOrganicSway(tileX, tileY, baseTime * 0.55, 0.032, false, true), 0.16);
         AffineTransform oldTransform = g2d.getTransform();
         g2d.translate(splitDstX, 0);
         g2d.shear(0, sway);
@@ -303,9 +315,9 @@ public class DecorationRenderer {
     }
 
     /**
-     * Generates a randomized, organic wind sway for a specific tile coordinate using a deterministic spatial hash and dual-harmonic sine waves.
+     * Generates wind-responsive organic sway combining dual-harmonic waves, traveling gusts, and directional wind lean.
      */
-    private double calculateOrganicSway(int tileX, int tileY, double baseTime, double baseAmplitude) {
+    private double calculateOrganicSway(int tileX, int tileY, double baseTime, double baseAmplitude, boolean leanWithWind, boolean upward) {
         int hash = (tileX * 73856093) ^ (tileY * 19349663);
         double rand1 = ((hash & 0xFFFF) / 65535.0);
         double rand2 = (((hash >> 8) & 0xFFFF) / 65535.0);
@@ -314,9 +326,31 @@ public class DecorationRenderer {
         double speed = 0.70 + rand1 * 0.60;
         double phase = rand2 * Math.PI * 2.0;
         double ampScale = 0.75 + rand3 * 0.45;
+        double windAmpMult = 0.85 + windIntensity * 1.95;
 
         double primaryWave = Math.sin(baseTime * speed + phase);
         double gustWave = Math.sin(baseTime * (speed * 1.65) + phase * 0.5);
-        return (primaryWave * 0.7 + gustWave * 0.3) * (baseAmplitude * ampScale);
+
+        double travelingPhase = (baseTime * 0.42) + (tileX * 0.11);
+        double rawGust = Math.sin(travelingPhase);
+        double dirSign = leanWithWind ? (upward ? 1.0 : -1.0) : -1.0;
+        double gustThreshold = 0.55 - windIntensity * 0.15;
+        double rollingGust = 0.0;
+        if (rawGust > gustThreshold) {
+            double norm = (rawGust - gustThreshold) / Math.max(0.05, 1.0 - gustThreshold);
+            rollingGust = dirSign * norm * norm * (baseAmplitude * (1.25 + windIntensity * 2.15));
+        }
+
+        double steadyLean = 0.0;
+        if (leanWithWind && windIntensity > 0.18f) {
+            double leanStrength = (windIntensity - 0.18) / 0.82;
+            steadyLean = dirSign * leanStrength * baseAmplitude * 2.10;
+        }
+
+        return (primaryWave * 0.7 + gustWave * 0.3) * (baseAmplitude * ampScale * windAmpMult) + rollingGust + steadyLean;
+    }
+
+    private double clampShear(double value, double maxAbs) {
+        return Math.max(-maxAbs, Math.min(maxAbs, value));
     }
 }

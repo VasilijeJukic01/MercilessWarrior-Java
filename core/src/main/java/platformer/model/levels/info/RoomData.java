@@ -53,6 +53,8 @@ public class RoomData {
     private String music;
     private String ambience;
     private Boolean stormMode;
+    private Boolean weatherEnabled;
+    private String forcedWeather;
 
     /**
      * Row-major [y][x] collidable terrain grid. {@code -1} = empty air, {@code >= 0} = tile sprite index.

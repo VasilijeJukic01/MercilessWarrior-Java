@@ -16,8 +16,7 @@ import java.awt.*;
 import java.util.Arrays;
 import java.util.Random;
 
-import static platformer.constants.Constants.SCALE;
-import static platformer.constants.Constants.scale;
+import static platformer.constants.Constants.*;
 
 /**
  * Manages all visual, audio, particle, and status-effect feedback related to the Player.
@@ -169,6 +168,9 @@ public class PlayerFeedbackHandler {
         effectManager.spawnDustParticles(clashWorldX, clashWorldY, 12, DustType.CRITICAL_HIT, -player.getFlipSign(), null);
         if (!player.isInAir()) {
             effectManager.spawnDustParticles(player.getHitBox().getCenterX(), player.getHitBox().getMaxY(), 6, DustType.PARRY_SKID, player.getFlipSign(), player);
+        }
+        if (context.getLevelManager() != null) {
+            context.getLevelManager().triggerFoliageShockwave(clashWorldX, player.getHitBox().getMaxY(), TILES_SIZE * 3.2, 0.36);
         }
         effectManager.spawnDamageNumber("PARRY!", clashWorldX, player.getHitBox().y - (6.0 * SCALE), PARRY_GOLD);
     }

@@ -11,6 +11,7 @@ import platformer.model.effects.ScreenEffectsManager;
 import platformer.model.effects.TimeCycleManager;
 import platformer.model.effects.decorations.DecorationEffectManager;
 import platformer.model.effects.lighting.LightManager;
+import platformer.model.effects.weather.WeatherManager;
 import platformer.model.entities.enemies.EnemyManager;
 import platformer.model.entities.player.Player;
 import platformer.model.gameObjects.ObjectManager;
@@ -62,5 +63,6 @@ public final class GameContext {
     private CutsceneManager cutsceneManager;
     private CombatSequenceManager combatSequenceManager;
     private DecorationEffectManager decorationEffectManager;
+    private WeatherManager weatherManager;
     private Player player;
 }

@@ -413,6 +413,11 @@ public class PlayerCombatHandler {
                 float swingPeak = transformed ? 0.70f : (activeComboIndex >= 2 ? 0.72f : 0.42f);
                 lightManager.triggerCombatLightPulse(lightX, arcOriginY, swingRadius, swingLightCol, activeComboIndex >= 2 ? 16 : 12, swingPeak);
             }
+            if (levelManager != null) {
+                double waveRadius = (activeComboIndex >= 2) ? (TILES_SIZE * 2.8) : (TILES_SIZE * 1.8);
+                double waveStrength = (activeComboIndex >= 2) ? 0.32 : 0.16;
+                levelManager.triggerFoliageShockwave(arcOriginX, player.getHitBox().getMaxY(), waveRadius, waveStrength);
+            }
         }
 
         Rectangle2D.Double attackBox = player.getAttackBox();

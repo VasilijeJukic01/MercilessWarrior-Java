@@ -298,6 +298,9 @@ public class PlayerMovementHandler {
 
                 boolean isHit = player.checkAction(PlayerAction.HIT);
                 if (!isHit) {
+                    if (levelManager != null) {
+                        levelManager.triggerFoliageShockwave(hitBox.getCenterX(), hitBox.getMaxY(), TILES_SIZE * 2.2, 0.24);
+                    }
                     effectManager.spawnDustParticles(hitBox.x + hitBox.width / 2, hitBox.y + hitBox.height, LAND_DUST_BURST, DustType.IMPACT, player.getFlipSign(), player);
                 }
             }

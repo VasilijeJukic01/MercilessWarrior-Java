@@ -7,7 +7,7 @@ import java.util.Random;
 import static platformer.constants.Constants.SCALE;
 
 /**
- * Procedural ambient falling leaf particle for daytime forest atmosphere.
+ * Procedural ambient falling leaf particle for forest atmosphere, reacting dynamically to wind intensity.
  */
 public class FallingLeafParticle {
 
@@ -61,22 +61,34 @@ public class FallingLeafParticle {
     }
 
     public void update() {
-        baseX += xWindDrift;
-        swayPhase += swaySpeed;
-        tumblePhase += tumbleSpeed;
+        update(0.12f);
+    }
+
+    /**
+     * Advances the leaf position and tumble phase, sweeping horizontally faster as wind intensity rises.
+     *
+     * @param windIntensity Normalized wind intensity in [0.0, 1.0].
+     */
+    public void update(float windIntensity) {
+        double wind = Math.max(0.0, windIntensity);
+        double horizontalSpeed = -(xWindDrift * (0.4 + wind * 5.2));
+        baseX += horizontalSpeed;
+        swayPhase += swaySpeed * (1.0 + wind * 1.4);
+        tumblePhase += tumbleSpeed * (1.0 + wind * 1.8);
 
         double swayOffset = Math.sin(swayPhase) * swayAmplitude;
         double verticalLift = Math.abs(Math.cos(swayPhase)) * (0.08 * SCALE);
 
         x = baseX + swayOffset;
-        y += Math.max(0.05 * SCALE, ySpeed - verticalLift);
+        y += Math.max(0.05 * SCALE, ySpeed * (1.0 + wind * 0.35) - verticalLift);
 
-        if (baseX > levelWidth + 100) baseX = -50;
+        if (baseX < -100) baseX = levelWidth + 50;
+        else if (baseX > levelWidth + 100) baseX = -50;
         if (y > levelHeight + 50) reset(false);
     }
 
-    public void render(Graphics2D g2d, int xLevelOffset, int yLevelOffset, float dayVisibility) {
-        float finalAlpha = baseAlpha * dayVisibility;
+    public void render(Graphics2D g2d, int xLevelOffset, int yLevelOffset, float visibility) {
+        float finalAlpha = baseAlpha * visibility;
         if (finalAlpha <= 0.02f) return;
 
         double renderX = this.x - (xLevelOffset * parallaxFactor);
@@ -87,7 +99,7 @@ public class FallingLeafParticle {
         gLeaf.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.min(1.0f, finalAlpha)));
         gLeaf.setColor(this.color);
 
-        double tiltAngle = Math.cos(swayPhase) * 0.55 + 0.25;
+        double tiltAngle = Math.cos(swayPhase) * 0.55 - 0.25;
         double tumbleScale = Math.max(0.25, Math.abs(Math.sin(tumblePhase)));
         double halfLen = length / 2.0;
         double halfWid = (width / 2.0) * tumbleScale;

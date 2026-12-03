@@ -108,6 +108,7 @@ public final class FilePaths {
     public static final String RORIC_AURA_SHEET = "/images/particles/RoricAuraEffect.png";
     public static final String LIGHT_METADATA = "/light/decoration_lights.json";
     public static final String DECORATION_EFFECTS_PATH = "/effects/decoration_effects.json";
+    public static final String WILDLIFE_SPRITES_PATH = "/effects/wildlife_sprites.json";
 
     // Buttons
     public static final String RUNIC_RECT_BTN_SHEET = "/images/buttons/RunicRectButton.png";

@@ -1,6 +1,8 @@
 package platformer.model.effects;
 
+import platformer.core.GameContext;
 import platformer.model.effects.particles.RainParticle;
+import platformer.model.effects.weather.WeatherManager;
 
 import java.awt.*;
 import java.awt.geom.AffineTransform;
@@ -12,7 +14,7 @@ import static platformer.constants.Constants.GAME_WIDTH;
 import static platformer.constants.Constants.SCALE;
 
 /**
- * Manages atmospheric rain, escalating storm wind ribbons.
+ * Manages atmospheric rain, dry-wind gale ribbons, and Roric's scripted emerald storm overrides.
  */
 public class RainManager {
 
@@ -40,6 +42,8 @@ public class RainManager {
         boolean isGoldSpark;
     }
 
+    private GameContext context;
+
     private final RainParticle[] rainParticles;
     private final WindGaleStreak[] galeStreaks;
     private final EmeraldRain[] stormMotes;
@@ -51,12 +55,15 @@ public class RainManager {
     private final Stroke finaleRibbonOuter = new BasicStroke(3.6f * SCALE, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
     private final Stroke finaleRibbonCore = new BasicStroke(1.4f * SCALE, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
 
-    private boolean isRaining = false;
+    private boolean scriptedOverride = false;
     private boolean emeraldFinaleMode = false;
     private float finaleBlend = 0.0f;
     private double currentIntensity = 1.0;
     private double targetIntensity = 1.0;
     private double gustPhase = 0.0;
+
+    private float weatherRain = 0.0f;
+    private float weatherWind = 0.0f;
 
     public RainManager() {
         this.rainParticles = new RainParticle[MAX_RAIN_PARTICLES];
@@ -73,6 +80,10 @@ public class RainManager {
             stormMotes[i] = new EmeraldRain();
             resetStormMote(stormMotes[i], true);
         }
+    }
+
+    public void wire(GameContext context) {
+        this.context = context;
     }
 
     private void resetGaleStreak(WindGaleStreak streak, boolean randomX) {
@@ -102,22 +113,35 @@ public class RainManager {
     }
 
     public void update() {
-        if (!isRaining) return;
+        syncFromWeatherManager();
 
-        currentIntensity += (targetIntensity - currentIntensity) * 0.015;
+        boolean rainActive = isRainActive();
+        boolean galesActive = isGaleActive();
+        if (!rainActive && !galesActive && finaleBlend <= 0.01f) return;
+
+        if (scriptedOverride) {
+            currentIntensity += (targetIntensity - currentIntensity) * 0.015;
+        }
+        else {
+            currentIntensity = 0.45 + weatherRain * 1.55;
+        }
+
         if (emeraldFinaleMode) finaleBlend = Math.min(1.0f, finaleBlend + 0.008f);
         else finaleBlend = Math.max(0.0f, finaleBlend - 0.015f);
 
         gustPhase += 0.028;
         double windX = computeWindVelocityX();
-        int activeCount = getActiveRainCount();
-        for (int i = 0; i < activeCount; i++) {
-            rainParticles[i].update(currentIntensity, windX);
+
+        if (rainActive) {
+            int activeCount = getActiveRainCount();
+            for (int i = 0; i < activeCount; i++) {
+                rainParticles[i].update(currentIntensity, windX);
+            }
         }
 
-        if (currentIntensity > 1.25 || finaleBlend > 0.02f) {
+        if (galesActive || finaleBlend > 0.02f) {
             int activeGales = emeraldFinaleMode ? MAX_GALE_STREAKS : getActiveGaleCount();
-            double speedMult = (0.75 + currentIntensity * 0.35) * (1.0 + finaleBlend * 0.30);
+            double speedMult = scriptedOverride ? (0.75 + currentIntensity * 0.35) * (1.0 + finaleBlend * 0.30) : (0.60 + weatherWind * 0.75);
             for (int i = 0; i < activeGales; i++) {
                 WindGaleStreak s = galeStreaks[i];
                 s.x += s.speedX * speedMult;
@@ -142,36 +166,66 @@ public class RainManager {
         }
     }
 
+    private void syncFromWeatherManager() {
+        if (scriptedOverride) return;
+        WeatherManager wm = (context != null) ? context.getWeatherManager() : null;
+        if (wm == null) {
+            weatherRain = 0.0f;
+            weatherWind = 0.0f;
+            return;
+        }
+        weatherRain = wm.getRainIntensity();
+        weatherWind = wm.getWindIntensity();
+    }
+
     public void render(Graphics g) {
-        if (!isRaining) return;
+        boolean rainActive = isRainActive();
+        boolean galesActive = isGaleActive();
+        if (!rainActive && !galesActive && finaleBlend <= 0.01f) return;
 
         Graphics2D g2d = (Graphics2D) g.create();
-        double windX = computeWindVelocityX();
-        int activeCount = getActiveRainCount();
 
-        g2d.setStroke(thinRainStroke);
-        for (int i = 0; i < activeCount; i++) {
-            if (!rainParticles[i].isForeground()) {
-                rainParticles[i].render(g2d, currentIntensity, windX);
+        if (rainActive) {
+            double windX = computeWindVelocityX();
+            int activeCount = getActiveRainCount();
+            float rainAlpha = scriptedOverride ? 1.0f : Math.min(1.0f, weatherRain * 2.4f);
+            boolean useEmeraldTint = scriptedOverride && currentIntensity >= 1.8;
+
+            if (rainAlpha < 0.99f) {
+                g2d.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.max(0.02f, rainAlpha)));
             }
+
+            g2d.setStroke(thinRainStroke);
+            for (int i = 0; i < activeCount; i++) {
+                if (!rainParticles[i].isForeground()) {
+                    rainParticles[i].render(g2d, currentIntensity, windX, useEmeraldTint);
+                }
+            }
+
+            g2d.setStroke(thickRainStroke);
+            for (int i = 0; i < activeCount; i++) {
+                if (rainParticles[i].isForeground()) {
+                    rainParticles[i].render(g2d, currentIntensity, windX, useEmeraldTint);
+                }
+            }
+
+            g2d.setComposite(AlphaComposite.SrcOver);
         }
 
-        g2d.setStroke(thickRainStroke);
-        for (int i = 0; i < activeCount; i++) {
-            if (rainParticles[i].isForeground()) {
-                rainParticles[i].render(g2d, currentIntensity, windX);
-            }
-        }
-
-        if (currentIntensity > 1.25 || finaleBlend > 0.02f) renderGaleStreaks(g2d);
-        if (finaleBlend > 0.02f) renderEmeralRain(g2d);
+        if (galesActive || finaleBlend > 0.02f) renderGaleStreaks(g2d);
+        if (finaleBlend > 0.02f) renderEmeraldRain(g2d);
 
         g2d.dispose();
     }
 
     private void renderGaleStreaks(Graphics2D g2d) {
         g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        float intensityFactor = (float) Math.min(1.0, Math.max(finaleBlend, (currentIntensity - 1.25) / 1.4));
+        float intensityFactor;
+        if (scriptedOverride) {
+            intensityFactor = (float) Math.min(1.0, Math.max(finaleBlend, (currentIntensity - 1.25) / 1.4));
+        }
+        else intensityFactor = Math.max(0.0f, Math.min(0.62f, (weatherWind - 0.42f) * 0.95f));
+
         int activeGales = emeraldFinaleMode ? MAX_GALE_STREAKS : getActiveGaleCount();
 
         for (int i = 0; i < activeGales; i++) {
@@ -203,10 +257,12 @@ public class RainManager {
             }
             else {
                 g2d.setStroke(galeStroke);
-                if (s.emeraldTint || finaleBlend > 0.2f) {
+                if (scriptedOverride && (s.emeraldTint || finaleBlend > 0.2f)) {
                     g2d.setColor(new Color(95, 255, 180, alpha));
                 }
-                else g2d.setColor(new Color(220, 248, 255, alpha));
+                else {
+                    g2d.setColor(new Color(220, 240, 250, alpha));
+                }
                 int endX = (int) (s.x + s.length);
                 int endY = (int) (s.y - s.length * 0.10);
                 g2d.drawLine((int) s.x, (int) s.y, endX, endY);
@@ -214,7 +270,7 @@ public class RainManager {
         }
     }
 
-    private void renderEmeralRain(Graphics2D g2d) {
+    private void renderEmeraldRain(Graphics2D g2d) {
         g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
         for (EmeraldRain m : stormMotes) {
@@ -246,21 +302,44 @@ public class RainManager {
         }
     }
 
+    private boolean isRainActive() {
+        return scriptedOverride || weatherRain > 0.015f;
+    }
+
+    private boolean isGaleActive() {
+        if (scriptedOverride) return currentIntensity > 1.25;
+        return weatherWind > 0.45f;
+    }
+
     private double computeWindVelocityX() {
-        double baseSlant = -1.1 * SCALE;
-        double stormWind = -Math.max(0.0, currentIntensity - 0.8) * (2.6 * SCALE);
-        double gust = Math.sin(gustPhase) * (0.45 * SCALE * currentIntensity);
-        return baseSlant + stormWind + gust;
+        if (scriptedOverride) {
+            double baseSlant = -1.1 * SCALE;
+            double stormWind = -Math.max(0.0, currentIntensity - 0.8) * (2.6 * SCALE);
+            double gust = Math.sin(gustPhase) * (0.45 * SCALE * currentIntensity);
+            return baseSlant + stormWind + gust;
+        }
+        double baseSlant = -0.35 * SCALE;
+        double windPush = -weatherWind * (3.6 * SCALE);
+        double gust = Math.sin(gustPhase) * (0.40 * SCALE * (0.35 + weatherWind));
+        return baseSlant + windPush + gust;
     }
 
     private int getActiveRainCount() {
-        double norm = Math.max(0.4, Math.min(1.0, 0.45 + (currentIntensity * 0.22)));
-        return Math.min(MAX_RAIN_PARTICLES, (int) (MAX_RAIN_PARTICLES * norm));
+        if (scriptedOverride) {
+            double norm = Math.max(0.4, Math.min(1.0, 0.45 + (currentIntensity * 0.22)));
+            return Math.min(MAX_RAIN_PARTICLES, (int) (MAX_RAIN_PARTICLES * norm));
+        }
+        double norm = Math.max(0.08, Math.min(1.0, weatherRain));
+        return Math.min(MAX_RAIN_PARTICLES, (int) Math.round(MAX_RAIN_PARTICLES * norm));
     }
 
     private int getActiveGaleCount() {
-        double norm = Math.max(0.0, Math.min(1.0, (currentIntensity - 1.25) / 1.6));
-        return Math.min(MAX_GALE_STREAKS, (int) (MAX_GALE_STREAKS * norm));
+        if (scriptedOverride) {
+            double norm = Math.max(0.0, Math.min(1.0, (currentIntensity - 1.25) / 1.6));
+            return Math.min(MAX_GALE_STREAKS, (int) (MAX_GALE_STREAKS * norm));
+        }
+        double norm = Math.max(0.0, Math.min(1.0, (weatherWind - 0.45) / 0.55));
+        return Math.min(MAX_GALE_STREAKS, (int) Math.round(MAX_GALE_STREAKS * 0.65 * norm));
     }
 
     public void setEmeraldFinaleMode(boolean active) {
@@ -275,21 +354,29 @@ public class RainManager {
         return currentIntensity;
     }
 
+    /**
+     * Enables scripted boss-arena rain override (bypasses outdoor WeatherManager).
+     */
     public void startRaining() {
-        isRaining = true;
+        scriptedOverride = true;
     }
 
+    /**
+     * Releases scripted boss-arena rain override and returns control to WeatherManager.
+     */
     public void stopRaining() {
-        isRaining = false;
+        scriptedOverride = false;
         emeraldFinaleMode = false;
         finaleBlend = 0.0f;
     }
 
     public void reset() {
-        isRaining = false;
+        scriptedOverride = false;
         emeraldFinaleMode = false;
         finaleBlend = 0.0f;
         currentIntensity = 1.0;
         targetIntensity = 1.0;
+        weatherRain = 0.0f;
+        weatherWind = 0.0f;
     }
 }

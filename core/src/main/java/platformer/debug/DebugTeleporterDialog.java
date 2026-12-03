@@ -5,6 +5,8 @@ import platformer.core.GameContext;
 import platformer.debug.logger.Logger;
 import platformer.debug.logger.Message;
 import platformer.model.effects.TimeCycleManager;
+import platformer.model.effects.weather.WeatherManager;
+import platformer.model.effects.weather.WeatherType;
 import platformer.model.entities.enemies.Enemy;
 import platformer.model.entities.enemies.EnemyType;
 import platformer.model.entities.player.Player;
@@ -31,7 +33,7 @@ import static platformer.constants.Constants.TILES_SIZE;
 /**
  * Developer debug console and level teleporter opened via F5 when cheats are enabled.
  * Auto-discovers all rooms from world_map.json and interiors from InteriorManager, and provides one-click
- * time-of-day jumps, enemy spawning, flag toggling, item spawning, and combat testing utilities.
+ * time-of-day jumps, live weather switching, enemy spawning, flag toggling, item spawning, and combat testing utilities.
  */
 public class DebugTeleporterDialog extends JDialog {
 
@@ -68,6 +70,7 @@ public class DebugTeleporterDialog extends JDialog {
                     .toArray(EnemyType[]::new)
     );
     private final JSpinner spEnemyCount = new JSpinner(new SpinnerNumberModel(1, 1, 10, 1));
+    private final JCheckBox chkInstantWeather = new JCheckBox("Instant", true);
 
     private final DefaultListModel<String> flagsModel = new DefaultListModel<>();
     private final JList<String> flagsList = new JList<>(flagsModel);
@@ -93,7 +96,7 @@ public class DebugTeleporterDialog extends JDialog {
         this.context = context;
 
         setAlwaysOnTop(true);
-        setSize(800, 610);
+        setSize(820, 680);
         setLocationRelativeTo(null);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         getContentPane().setBackground(BG_DARK);
@@ -221,7 +224,6 @@ public class DebugTeleporterDialog extends JDialog {
         panel.setBackground(PANEL_DARK);
         panel.setBorder(new EmptyBorder(10, 10, 10, 10));
 
-        // Time of Day
         panel.add(createSectionHeader("TIME OF DAY"));
         JPanel timeGrid = new JPanel(new GridLayout(1, 4, 4, 4));
         timeGrid.setOpaque(false);
@@ -233,7 +235,29 @@ public class DebugTeleporterDialog extends JDialog {
         panel.add(timeGrid);
         panel.add(Box.createVerticalStrut(10));
 
-        // Quick Actions
+        JPanel weatherHeader = new JPanel(new BorderLayout());
+        weatherHeader.setOpaque(false);
+        weatherHeader.setMaximumSize(new Dimension(Integer.MAX_VALUE, 20));
+        weatherHeader.add(createSectionHeader("WEATHER"), BorderLayout.WEST);
+        chkInstantWeather.setOpaque(false);
+        chkInstantWeather.setForeground(TEXT_LIGHT);
+        chkInstantWeather.setFont(new Font("SansSerif", Font.PLAIN, 11));
+        chkInstantWeather.setFocusPainted(false);
+        weatherHeader.add(chkInstantWeather, BorderLayout.EAST);
+        panel.add(weatherHeader);
+
+        JPanel weatherGrid = new JPanel(new GridLayout(2, 3, 4, 4));
+        weatherGrid.setOpaque(false);
+        weatherGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 62));
+        weatherGrid.add(createWeatherButton("Sunny", WeatherType.SUNNY));
+        weatherGrid.add(createWeatherButton("Windy", WeatherType.WINDY));
+        weatherGrid.add(createWeatherButton("Foggy", WeatherType.FOGGY));
+        weatherGrid.add(createWeatherButton("Light Rain", WeatherType.LIGHT_RAIN));
+        weatherGrid.add(createWeatherButton("Heavy Rain", WeatherType.HEAVY_RAIN));
+        weatherGrid.add(createWeatherButton("Storm", WeatherType.STORM));
+        panel.add(weatherGrid);
+        panel.add(Box.createVerticalStrut(10));
+
         panel.add(createSectionHeader("QUICK ACTIONS"));
         JPanel actionGrid = new JPanel(new GridLayout(2, 2, 6, 6));
         actionGrid.setOpaque(false);
@@ -272,7 +296,6 @@ public class DebugTeleporterDialog extends JDialog {
         panel.add(actionGrid);
         panel.add(Box.createVerticalStrut(10));
 
-        // Spawn Enemy
         panel.add(createSectionHeader("SPAWN ENEMY AHEAD OF PLAYER"));
         JPanel enemyRow = new JPanel(new BorderLayout(4, 0));
         enemyRow.setOpaque(false);
@@ -295,7 +318,7 @@ public class DebugTeleporterDialog extends JDialog {
                     context.getEnemyManager().spawnEnemy(type, baseX + offsetX, baseY);
                 }
             });
-            Logger.getInstance().notify("[DEBUG] Spawned " + count + "x " + type.name(), Message.INFORMATION);
+            Logger.getInstance().notify("Spawned " + count + "x " + type.name(), Message.DEBUG);
         });
         enemyRow.add(cbEnemyType, BorderLayout.CENTER);
         JPanel enemyRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
@@ -307,7 +330,6 @@ public class DebugTeleporterDialog extends JDialog {
         panel.add(enemyRow);
         panel.add(Box.createVerticalStrut(10));
 
-        // Give Item
         panel.add(createSectionHeader("SPAWN ITEM (e.g. NIKOLAS_STOLEN_PACK)"));
         JPanel itemRow = new JPanel(new BorderLayout(4, 0));
         itemRow.setOpaque(false);
@@ -324,7 +346,7 @@ public class DebugTeleporterDialog extends JDialog {
                 return;
             }
             runOnGameSync(() -> context.getPlayer().getInventory().addItemToBackpack(new InventoryItem(itemId, amount)));
-            Logger.getInstance().notify("[DEBUG] Spawned " + amount + "x " + itemId, Message.INFORMATION);
+            Logger.getInstance().notify("Spawned " + amount + "x " + itemId, Message.DEBUG);
         });
         itemRow.add(tfItemId, BorderLayout.CENTER);
         JPanel itemRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
@@ -336,7 +358,6 @@ public class DebugTeleporterDialog extends JDialog {
         panel.add(itemRow);
         panel.add(Box.createVerticalStrut(10));
 
-        // World Flags
         panel.add(createSectionHeader("WORLD FLAGS"));
         JPanel flagRow = new JPanel(new BorderLayout(4, 0));
         flagRow.setOpaque(false);
@@ -400,6 +421,24 @@ public class DebugTeleporterDialog extends JDialog {
         return btn;
     }
 
+    private JButton createWeatherButton(String label, WeatherType weather) {
+        JButton btn = createStyledButton(label);
+        btn.addActionListener(e -> {
+            boolean instant = chkInstantWeather.isSelected();
+            runOnGameSync(() -> {
+                WeatherManager wm = context.getWeatherManager();
+                if (wm == null) return;
+                wm.setWeather(weather, instant);
+                if (instant) {
+                    context.getLightManager().snapToTimeCycle(context.getTimeCycleManager());
+                }
+            });
+            Logger.getInstance().notify("Weather set to " + weather.name() + (instant ? " (instant)" : " (transitioning)"), Message.DEBUG);
+            refreshStateLabels();
+        });
+        return btn;
+    }
+
     private void teleportToSelected() {
         TeleportTarget selected = targetList.getSelectedValue();
         if (selected == null) return;
@@ -444,7 +483,13 @@ public class DebugTeleporterDialog extends JDialog {
         String currentLoc = context.getInteriorManager().isInterior()
                 ? "INTERIOR: " + context.getInteriorManager().getCurrentInteriorId()
                 : (context.getLevelManager().isInArena() ? "ARENA: levelarena1" : "ROOM: " + context.getLevelManager().getCurrentLevelId());
-        lbCurrentRoom.setText("Current Location: " + currentLoc);
+
+        String weatherText = "";
+        WeatherManager wm = context.getWeatherManager();
+        if (wm != null) {
+            weatherText = wm.isOutdoorWeatherSuppressed() ? "  |  Weather: SUPPRESSED" : "  |  Weather: " + wm.getActiveTargetWeather().name();
+        }
+        lbCurrentRoom.setText("Location: " + currentLoc + weatherText);
 
         flagsModel.clear();
         List<String> sortedFlags = new ArrayList<>(context.getWorldMemoryManager().getAllFlags());

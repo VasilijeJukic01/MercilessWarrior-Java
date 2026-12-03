@@ -32,6 +32,7 @@ import platformer.model.effects.ScreenEffectsManager;
 import platformer.model.effects.TimeCycleManager;
 import platformer.model.effects.decorations.DecorationEffectManager;
 import platformer.model.effects.lighting.LightManager;
+import platformer.model.effects.weather.WeatherManager;
 import platformer.model.entities.enemies.EnemyManager;
 import platformer.model.gameObjects.ObjectManager;
 import platformer.model.levels.LevelManager;
@@ -96,6 +97,7 @@ public class GameInitializer {
         context.setScreenEffectsManager(screenEffectsManager);
         context.setWorldTransitionCoordinator(new WorldTransitionCoordinator());
         context.setDecorationEffectManager(new DecorationEffectManager());
+        context.setWeatherManager(new WeatherManager());
         context.setCombatSequenceManager(new CombatSequenceManager());
 
         // Dependency Injection
@@ -115,6 +117,9 @@ public class GameInitializer {
         context.getWorldTransitionCoordinator().wire(context);
         context.getDecorationEffectManager().wire(context);
         context.getCombatSequenceManager().wire(context);
+        context.getWeatherManager().wire(context);
+        context.getEffectManager().wire(context);
+        context.getRainManager().wire(context);
 
         ProjectileFactory.init(context.getProjectileManager());
         context.getEnemyManager().injectScreenEffectsManager(screenEffectsManager);

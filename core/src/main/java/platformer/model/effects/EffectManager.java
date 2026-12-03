@@ -2,13 +2,15 @@ package platformer.model.effects;
 
 import platformer.animation.SpriteManager;
 import platformer.core.Framework;
+import platformer.core.GameContext;
 import platformer.core.Settings;
 import platformer.model.effects.combat.CombatSlashEffect;
 import platformer.model.effects.particles.*;
-import platformer.model.entities.Entity;
-import platformer.model.entities.player.Player;
 import platformer.model.effects.text.DamageNumber;
 import platformer.model.effects.text.ItemPickupText;
+import platformer.model.effects.weather.WeatherManager;
+import platformer.model.entities.Entity;
+import platformer.model.entities.player.Player;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -20,7 +22,12 @@ import static platformer.constants.Constants.*;
 import static platformer.constants.FilePaths.PARTICLE_SHEET;
 import static platformer.constants.FilePaths.SMOKE_SHEET;
 
+/**
+ * Manages combat particles, slash arcs, floating combat text, and time/weather-responsive ambient world particles.
+ */
 public class EffectManager {
+
+    private GameContext context;
 
     private final List<DustParticle> foregroundParticles = new ArrayList<>();
     private final List<DustParticle> backgroundParticles = new ArrayList<>();
@@ -62,6 +69,10 @@ public class EffectManager {
         preloadAmbientParticleAssets();
     }
 
+    public void wire(GameContext context) {
+        this.context = context;
+    }
+
     /**
      * Pre-loads and caches all image assets required for ambient particles.
      */
@@ -75,12 +86,6 @@ public class EffectManager {
         }
     }
 
-    /**
-     * This method creates and initializes the particles used in the game.
-     * It uses the Flyweight pattern to manage the particles, which helps to save memory.
-     * The ParticleFactory is used to create and manage the Particle objects.
-     * @return An array of Particle objects.
-     */
     private AmbientParticle[] loadDustParticles() {
         AmbientParticle[] fireflies = new AmbientParticle[PARTICLES_CAP];
         for (int i = 0; i < fireflies.length; i++) {
@@ -208,9 +213,6 @@ public class EffectManager {
 
     /**
      * Clears all active foreground particles of a specific type associated with a target entity.
-     *
-     * @param target The entity to clear particles for.
-     * @param type The DustType of the particles to clear.
      */
     public void clearParticlesByType(Entity target, DustType type) {
         foregroundParticles.removeIf(p -> p.getTarget() == target && p.getType() == type);
@@ -219,21 +221,34 @@ public class EffectManager {
     // Core
     public void update() {
         updateCombatEffectsOnly();
-        if (ambientEffectsActive) {
-            Arrays.stream(smokeParticles).forEach(SmokeParticle::update);
-            if (stormPeakMode) {
+        if (!ambientEffectsActive) return;
+
+        WeatherManager wm = (context != null) ? context.getWeatherManager() : null;
+        float wind = (wm != null) ? wm.getWindIntensity() : 0.12f;
+        float rain = (wm != null) ? wm.getRainIntensity() : 0.0f;
+        float cloud = (wm != null) ? wm.getCloudCover() : 0.0f;
+
+        Arrays.stream(smokeParticles).forEach(SmokeParticle::update);
+        if (stormPeakMode) {
+            Arrays.stream(ambientParticles).forEach(AmbientParticle::update);
+            Arrays.stream(windParticles).forEach(p -> p.update(stormIntensity));
+        }
+        else {
+            float fireflyVis = nightFactor * Math.max(0.0f, 1.0f - rain * 0.85f);
+            if (fireflyVis > 0.02f) {
                 Arrays.stream(ambientParticles).forEach(AmbientParticle::update);
-                Arrays.stream(windParticles).forEach(p -> p.update(stormIntensity));
             }
-            else {
-                if (nightFactor > 0.02f) {
-                    Arrays.stream(ambientParticles).forEach(AmbientParticle::update);
-                    Arrays.stream(windParticles).forEach(WindParticle::update);
-                }
-                if (dayFactor > 0.02f) {
-                    Arrays.stream(fallingLeafParticles).forEach(FallingLeafParticle::update);
-                    Arrays.stream(sunbeamParticles).forEach(SunbeamParticle::update);
-                }
+            if (nightFactor > 0.02f) {
+                double windMult = 1.0 + wind * 0.85;
+                Arrays.stream(windParticles).forEach(p -> p.update(windMult));
+            }
+            float leafVis = getLeafVisibility(wind, rain);
+            if (leafVis > 0.02f) {
+                Arrays.stream(fallingLeafParticles).forEach(p -> p.update(wind));
+            }
+            float sunbeamVis = getSunbeamVisibility(cloud);
+            if (sunbeamVis > 0.02f) {
+                Arrays.stream(sunbeamParticles).forEach(SunbeamParticle::update);
             }
         }
     }
@@ -289,6 +304,15 @@ public class EffectManager {
         this.nightFactor = timeCycleManager.getNightFactor();
     }
 
+    private float getSunbeamVisibility(float cloudCover) {
+        return dayFactor * Math.max(0.0f, 1.0f - cloudCover * 0.92f);
+    }
+
+    private float getLeafVisibility(float windIntensity, float rainIntensity) {
+        float base = Math.max(dayFactor, windIntensity * 0.70f);
+        return base * Math.max(0.28f, 1.0f - rainIntensity * 0.55f);
+    }
+
     public void renderAmbientEffectsAbove(Graphics g, int xLevelOffset, int yLevelOffset) {
         if (!ambientEffectsActive) return;
         Graphics2D g2d = (Graphics2D) g;
@@ -296,10 +320,25 @@ public class EffectManager {
             Arrays.stream(windParticles).forEach(p -> p.render(g2d, xLevelOffset, yLevelOffset, 1.0f));
             return;
         }
-        if (nightFactor > 0.02f) Arrays.stream(windParticles).forEach(p -> p.render(g2d, xLevelOffset, yLevelOffset, nightFactor));
-        if (dayFactor > 0.02f) {
-            Arrays.stream(sunbeamParticles).forEach(p -> p.render(g2d, xLevelOffset, yLevelOffset, dayFactor));
-            Arrays.stream(fallingLeafParticles).forEach(p -> p.render(g2d, xLevelOffset, yLevelOffset, dayFactor));
+
+        WeatherManager wm = (context != null) ? context.getWeatherManager() : null;
+        float wind = (wm != null) ? wm.getWindIntensity() : 0.12f;
+        float rain = (wm != null) ? wm.getRainIntensity() : 0.0f;
+        float cloud = (wm != null) ? wm.getCloudCover() : 0.0f;
+
+        if (nightFactor > 0.02f) {
+            float nightMoteVis = nightFactor * Math.max(0.25f, 1.0f - rain * 0.65f);
+            Arrays.stream(windParticles).forEach(p -> p.render(g2d, xLevelOffset, yLevelOffset, nightMoteVis));
+        }
+
+        float sunbeamVis = getSunbeamVisibility(cloud);
+        if (sunbeamVis > 0.02f) {
+            Arrays.stream(sunbeamParticles).forEach(p -> p.render(g2d, xLevelOffset, yLevelOffset, sunbeamVis));
+        }
+
+        float leafVis = getLeafVisibility(wind, rain);
+        if (leafVis > 0.02f) {
+            Arrays.stream(fallingLeafParticles).forEach(p -> p.render(g2d, xLevelOffset, yLevelOffset, leafVis));
         }
     }
 
@@ -307,7 +346,10 @@ public class EffectManager {
         if (!ambientEffectsActive) return;
         Graphics2D g2d = (Graphics2D) g;
         Arrays.stream(smokeParticles).forEach(p -> p.render(g2d));
-        float visibility = stormPeakMode ? 1.0f : nightFactor;
+
+        WeatherManager wm = (context != null) ? context.getWeatherManager() : null;
+        float rain = (wm != null) ? wm.getRainIntensity() : 0.0f;
+        float visibility = stormPeakMode ? 1.0f : nightFactor * Math.max(0.0f, 1.0f - rain * 0.85f);
         if (visibility > 0.02f) {
             Composite old = g2d.getComposite();
             g2d.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, visibility));

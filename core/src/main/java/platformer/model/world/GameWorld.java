@@ -9,6 +9,7 @@ import platformer.model.effects.RainManager;
 import platformer.model.effects.TimeCycleManager;
 import platformer.model.effects.decorations.DecorationEffectManager;
 import platformer.model.effects.lighting.LightManager;
+import platformer.model.effects.weather.WeatherManager;
 import platformer.model.entities.enemies.EnemyManager;
 import platformer.model.entities.player.Player;
 import platformer.model.entities.player.PlayerUltimateHandler;
@@ -42,6 +43,7 @@ public class GameWorld {
     private final SpellManager spellManager;
     private final EffectManager effectManager;
     private final RainManager rainManager;
+    private final WeatherManager weatherManager;
     private final TimeCycleManager timeCycleManager;
     private final LightManager lightManager;
     private final QuestManager questManager;
@@ -54,6 +56,7 @@ public class GameWorld {
         this.levelManager = context.getLevelManager();
         this.effectManager = context.getEffectManager();
         this.rainManager = context.getRainManager();
+        this.weatherManager = context.getWeatherManager();
         this.enemyManager = context.getEnemyManager();
         this.objectManager = context.getObjectManager();
         this.projectileManager = context.getProjectileManager();
@@ -78,6 +81,8 @@ public class GameWorld {
         this.objectManager.loadObjects(levelManager.getCurrentLevel());
         reinitializeParticles();
         this.decorationEffectManager.rebuildForCurrentLevel();
+        this.weatherManager.onRoomChanged(levelManager.getCurrentRoomData(), false, false);
+        this.weatherManager.snapToTarget();
     }
 
     public void reinitializeParticles() {
@@ -94,7 +99,6 @@ public class GameWorld {
         }
     }
 
-    // Core
     public void update() {
         if (gameClock != null) gameClock.tick();
         if (updateSpecial()) return;
@@ -104,6 +108,7 @@ public class GameWorld {
         objectManager.update(levelManager.getCurrentLevel().getLvlData(), player);
         projectileManager.update(levelManager.getCurrentLevel().getLvlData(), player);
         timeCycleManager.update();
+        weatherManager.update();
         lightManager.update(timeCycleManager);
         spellManager.update();
         effectManager.updateTimeOfDay(timeCycleManager);
@@ -135,6 +140,7 @@ public class GameWorld {
     }
 
     private void updateAmbientVisualsOnly() {
+        weatherManager.update();
         lightManager.update(timeCycleManager);
         effectManager.update();
         rainManager.update();
@@ -162,6 +168,7 @@ public class GameWorld {
         lightManager.renderPostProcessing(g);
         effectManager.renderAmbientEffectsAbove(g, xLevelOffset, yLevelOffset);
         decorationEffectManager.render(g, xLevelOffset, yLevelOffset);
+        weatherManager.render(g, xLevelOffset, yLevelOffset);
         if (!isDarkPhase) projectileManager.render(g, xLevelOffset, yLevelOffset);
         spellManager.render(g, xLevelOffset, yLevelOffset);
         effectManager.renderForegroundEffects(g, xLevelOffset, yLevelOffset);
@@ -216,7 +223,6 @@ public class GameWorld {
         }
     }
 
-    // Reset
     /**
      * Resets transient combat, particle, weather, and lighting state without touching persistent progression.
      */
@@ -226,6 +232,7 @@ public class GameWorld {
         effectManager.reset();
         lightManager.reset();
         rainManager.reset();
+        weatherManager.reset();
         timeCycleManager.reset();
         decorationEffectManager.reset();
         combatSequenceManager.reset();

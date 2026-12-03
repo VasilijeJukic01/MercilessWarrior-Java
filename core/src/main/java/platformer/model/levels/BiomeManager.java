@@ -8,6 +8,7 @@ import platformer.audio.types.Ambience;
 import platformer.audio.types.Song;
 import platformer.debug.logger.Logger;
 import platformer.debug.logger.Message;
+import platformer.model.effects.weather.WeatherType;
 import platformer.model.levels.info.RoomData;
 
 import java.awt.*;
@@ -15,13 +16,15 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
 import static platformer.constants.FilePaths.BIOMES_PATH;
 
 /**
- * Loads biome definitions from /meta/biomes.json and resolves music, ambience, tint, and weather with optional per-room overrides from {@link RoomData}.
+ * Loads biome definitions from /meta/biomes.json and resolves music, ambience, tint, and weather profiles
+ * with optional per-room overrides from {@link RoomData}.
  */
 public class BiomeManager {
 
@@ -34,6 +37,9 @@ public class BiomeManager {
         private String ambientTint = "#018278";
         private int ambientTintAlpha = 60;
         private boolean stormMode = false;
+        private boolean dynamicWeather = true;
+        private String forcedWeather;
+        private Map<String, Double> weatherWeights;
 
         private transient Color cachedTint;
 
@@ -115,5 +121,47 @@ public class BiomeManager {
     public boolean isStormMode(RoomData data) {
         if (data != null && data.getStormMode() != null) return data.getStormMode();
         return getBiome(data != null ? data.getBiome() : null).isStormMode();
+    }
+
+    /**
+     * Returns whether dynamic outdoor weather should run in the given room.
+     */
+    public boolean isDynamicWeatherEnabled(RoomData data) {
+        if (data != null && data.getWeatherEnabled() != null) return data.getWeatherEnabled();
+        if (data != null && data.isInteriorRoom()) return false;
+        return getBiome(data != null ? data.getBiome() : null).isDynamicWeather();
+    }
+
+    /**
+     * Resolves any room-level or biome-level forced {@link WeatherType} override, or {@code null} for dynamic weather.
+     */
+    public WeatherType resolveForcedWeather(RoomData data) {
+        if (data != null && data.getForcedWeather() != null && !data.getForcedWeather().isBlank()) {
+            return parseWeatherType(data.getForcedWeather());
+        }
+        if (isStormMode(data)) {
+            return WeatherType.STORM;
+        }
+        String biomeForced = getBiome(data != null ? data.getBiome() : null).getForcedWeather();
+        if (biomeForced != null && !biomeForced.isBlank()) {
+            return parseWeatherType(biomeForced);
+        }
+        return null;
+    }
+
+    /**
+     * Returns configured per-biome weather selection weights, or an empty map to use defaults.
+     */
+    public Map<String, Double> resolveWeatherWeights(RoomData data) {
+        Map<String, Double> weights = getBiome(data != null ? data.getBiome() : null).getWeatherWeights();
+        return weights != null ? weights : Collections.emptyMap();
+    }
+
+    private WeatherType parseWeatherType(String name) {
+        try {
+            return WeatherType.valueOf(name.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 }
