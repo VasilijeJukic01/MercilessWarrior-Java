@@ -93,8 +93,6 @@ public final class FilePaths {
 
     // UI
     public static final String MENU_LOGO = "/images/menu/Logo.png";
-    public static final String LANCER_BOSS_BAR = "/images/enemies/boss/LancerBar.png";
-    public static final String RORIC_BOSS_BAR = "/images/enemies/boss/RoricBar.png";
     public static final String PLAYER_HUD = "/images/PlayerHUD.png";
     public static final String PLAYER_PORTRAIT = "/images/PortraitHUD.png";
     public static final String TIME_CYCLE_ICONS = "/images/player/hud/TimeCycleSheet.png";
@@ -118,7 +116,6 @@ public final class FilePaths {
 
     // Quests
     public static final String QUESTS_PATH = "/quests/quests.json";
-    public static final String QUEST_COIN_PATH = "/images/quest/CoinIcon.png";
     public static final String QUEST_EXP_PATH = "/images/quest/ExpIcon.png";
 
     // Credits

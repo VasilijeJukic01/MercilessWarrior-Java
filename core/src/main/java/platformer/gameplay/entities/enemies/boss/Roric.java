@@ -25,7 +25,6 @@ import platformer.gameplay.entities.player.Player;
 import platformer.gameplay.entities.player.PlayerAction;
 import platformer.world.objects.ObjectManager;
 import platformer.gameplay.spells.SpellManager;
-import platformer.ui.hud.BossInterface;
 
 import java.awt.*;
 import java.awt.geom.Rectangle2D;
@@ -99,7 +98,7 @@ public class Roric extends Enemy {
 
     @Override
     public void update(int[][] levelData, GameContext context) {
-        update(levelData, context.getPlayer(), context.getSpellManager(), context.getEnemyManager(), context.getObjectManager(), context.getGameState().getBossInterface());
+        update(levelData, context.getPlayer(), context.getSpellManager(), context.getEnemyManager(), context.getObjectManager());
     }
 
     /**
@@ -112,9 +111,8 @@ public class Roric extends Enemy {
      * @param spellManager Manager for spell effects.
      * @param enemyManager Manager for enemy entities (used for spawning clones).
      * @param objectManager Manager for game objects (used for environmental interactions).
-     * @param bossInterface The UI component for the boss health bar.
      */
-    public void update(int[][] levelData, Player player, SpellManager spellManager, EnemyManager enemyManager, ObjectManager objectManager, BossInterface bossInterface) {
+    public void update(int[][] levelData, Player player, SpellManager spellManager, EnemyManager enemyManager, ObjectManager objectManager) {
         this.objectManager = objectManager;
         this.spellManager = spellManager;
         this.currentPlayerTarget = player;
@@ -138,7 +136,6 @@ public class Roric extends Enemy {
         updateMove(levelData, player, spellManager, enemyManager);
         updateAnimation();
         updateAttackBox();
-        updateBossInterface(bossInterface);
     }
 
     /**
@@ -259,13 +256,6 @@ public class Roric extends Enemy {
             attackBox.x = hitBox.x - attackBoxOffsetX;
         }
         attackBox.y = hitBox.y;
-    }
-
-    private void updateBossInterface(BossInterface bossInterface) {
-        if (bossInterface != null) {
-            if (!bossInterface.isActive() && start) bossInterface.injectBoss(this);
-            else if (bossInterface.isActive() && !start) bossInterface.reset();
-        }
     }
 
     /**

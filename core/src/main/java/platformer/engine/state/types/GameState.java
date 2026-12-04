@@ -28,7 +28,6 @@ import platformer.engine.state.State;
 import platformer.platform.storage.OfflineStorageStrategy;
 import platformer.platform.storage.StorageStrategy;
 import platformer.ui.overlays.OverlayManager;
-import platformer.ui.hud.BossInterface;
 import platformer.ui.transition.TransitionManager;
 import platformer.engine.view.Camera;
 
@@ -58,7 +57,6 @@ public class GameState extends AbstractState implements State {
     private final OverlayManager overlayManager;
 
     private PlayingState state;
-    private final BossInterface bossInterface;
 
     private boolean isMultiplayer;
     @Setter private boolean isRespawning;
@@ -74,7 +72,6 @@ public class GameState extends AbstractState implements State {
         super(game);
         this.screenEffectsManager = new ScreenEffectsManager(game);
         this.overlayManager = new OverlayManager(this);
-        this.bossInterface = new BossInterface();
         this.transitionManager = new TransitionManager();
         this.camera = new Camera(0, 0);
 
@@ -190,7 +187,6 @@ public class GameState extends AbstractState implements State {
     private void resetTransientUiAndHandlers() {
         state = null;
         isDarkPhase = false;
-        bossInterface.reset();
         overlayManager.reset();
         eventHandlers.forEach(EventHandler::reset);
         context.getCutsceneManager().reset();

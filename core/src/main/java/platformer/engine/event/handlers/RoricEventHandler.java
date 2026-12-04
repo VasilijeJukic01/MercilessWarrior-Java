@@ -336,7 +336,6 @@ public class RoricEventHandler implements EventHandler {
         context.getProjectileManager().reset();
         context.getSpellManager().reset();
         context.getEnemyManager().clearRoricClones();
-        context.getGameState().getBossInterface().reset();
 
         ogMusicVol = Audio.getInstance().getAudioPlayer().getMusicVolume();
         currSequence = SequenceState.BURST_HOLD;

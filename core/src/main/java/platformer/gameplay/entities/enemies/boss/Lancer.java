@@ -22,7 +22,6 @@ import platformer.gameplay.entities.player.Player;
 import platformer.world.objects.ObjectManager;
 import platformer.gameplay.projectiles.ProjectileFactory;
 import platformer.gameplay.spells.SpellManager;
-import platformer.ui.hud.BossInterface;
 
 import java.awt.*;
 import java.awt.geom.Point2D;
@@ -425,25 +424,21 @@ public class Lancer extends Enemy {
 
     @Override
     public void update(int[][] levelData, GameContext context) {
-        update(levelData, context.getPlayer(), context.getSpellManager(), context.getObjectManager(), context.getGameState().getBossInterface());
+        update(levelData, context.getPlayer(), context.getSpellManager(), context.getObjectManager());
     }
 
-    public void update(int[][] levelData, Player player, SpellManager spellManager, ObjectManager objectManager, BossInterface bossInterface) {
+    public void update(int[][] levelData, Player player, SpellManager spellManager, ObjectManager objectManager) {
         audioHandler.update();
         if (handleStunTick(levelData, gravity, collisionFallSpeed)) {
             if (freezeTick == 0) {
                 cooldown[Cooldown.ATTACK.ordinal()] = 6;
                 setEnemyAction(Anim.IDLE);
             }
-            if (!bossInterface.isActive() && start) bossInterface.injectBoss(this);
-            else if (bossInterface.isActive() && !start) bossInterface.reset();
             return;
         }
         updateMove(levelData, player, spellManager, objectManager);
         updateAnimation();
         updateAttackBox();
-        if (!bossInterface.isActive() && start) bossInterface.injectBoss(this);
-        else if (bossInterface.isActive() && !start) bossInterface.reset();
     }
 
     public void updateMove(int[][] levelData, Player player, SpellManager spellManager, ObjectManager objectManager) {

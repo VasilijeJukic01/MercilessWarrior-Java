@@ -12,7 +12,6 @@ import platformer.world.objects.ObjectManager;
 import platformer.gameplay.projectiles.ProjectileFactory;
 import platformer.gameplay.projectiles.types.RoricArrow;
 import platformer.gameplay.spells.SpellManager;
-import platformer.ui.hud.BossInterface;
 
 import java.awt.*;
 
@@ -39,7 +38,7 @@ public class RoricClone extends Roric {
     }
 
     @Override
-    public void update(int[][] levelData, Player player, SpellManager spellManager, EnemyManager enemyManager, ObjectManager objectManager, BossInterface bossInterface) {
+    public void update(int[][] levelData, Player player, SpellManager spellManager, EnemyManager enemyManager, ObjectManager objectManager) {
         if (!alive) return;
 
         if (sniperMode) {

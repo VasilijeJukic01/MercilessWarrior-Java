@@ -40,8 +40,6 @@ public final class UI {
     public static final int CRE_BUTTON_X = scale(790);
     public static final int CRE_BUTTON_Y = scale(10);
 
-    public static final Color OVERLAY_SPACE_COLOR = new Color(24, 36, 42, 220);
-
     // Load/Save Game UI
     public static final int LOAD_SAVE_BTN_X = scale(330);
     public static final int DELETE_SAVE_BTN_X = scale(394);
@@ -66,27 +64,7 @@ public final class UI {
     public static final int QUEST_SLOT_SPACING = scale(50);
     public static final int QUEST_SLOT_CAP = 4;
 
-    public static final int QUEST_TEXT_Y = scale(45);
-
-    public static final int QUEST_BTN_X = scale(214);
-    public static final int QUEST_BTN_Y = scale(352);
-    public static final int QUEST_BTN_PREV_X = scale(153);
-    public static final int QUEST_BTN_NEXT_X = scale(297);
-
-    public static final int QUEST_DESC_X = scale(400);
-    public static final int QUEST_DESC_Y = scale(120);
-
-    public static final Color QUEST_SLOT_PROGRESSIVE_BG_START = new Color(30, 40, 50, 230);
-    public static final Color QUEST_SLOT_PROGRESSIVE_BG_END = new Color(45, 60, 75, 230);
-    public static final Color QUEST_SLOT_REPEATABLE_BG_START = new Color(30, 60, 58, 230);
-    public static final Color QUEST_SLOT_REPEATABLE_BG_END = new Color(45, 85, 80, 230);
-    public static final Color QUEST_SLOT_COMPLETED_BG_START = new Color(40, 70, 40, 230);
-    public static final Color QUEST_SLOT_COMPLETED_BG_END = new Color(60, 100, 60, 230);
-    public static final Color QUEST_SELECTED_GLOW_COLOR = new Color(55, 235, 225, 200);
-
-    public static final Color QUEST_HEADER_COLOR = new Color(255, 255, 255);
     public static final Color QUEST_REWARD_XP_COLOR = new Color(170, 170, 255);
-    public static final Color QUEST_SEPARATOR_COLOR = new Color(100, 100, 100, 200);
 
     public static final int QUEST_ICON_SIZE = scale(20);
 
@@ -164,11 +142,6 @@ public final class UI {
     public static final int COOLDOWN_SLOT_Y = scale(80);
     public static final int COOLDOWN_SLOT_X = scale(707);
     public static final int COOLDOWN_SLOT_SPACING = scale(30);
-
-    public static final int BOSS_BAR_WID = scale(350);
-    public static final int BOSS_BAR_HEI = scale(40);
-    public static final int BOSS_BAR_X = scale(280);
-    public static final int BOSS_BAR_Y = scale(20);
 
     // Audio UI
     public static final int SFX_X = scale(525);
