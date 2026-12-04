@@ -3,13 +3,13 @@ package platformer.ui.overlays.screens;
 import platformer.engine.animation.SpriteManager;
 import platformer.engine.controller.KeyboardController;
 import platformer.engine.core.Framework;
+import platformer.ui.buttons.UIButtonRenderer;
 import platformer.ui.overlays.Overlay;
 import platformer.world.dialogue.Dialogue;
 import platformer.world.dialogue.question.Question;
 import platformer.world.objects.GameObject;
 import platformer.world.objects.npc.Npc;
 import platformer.world.objects.npc.NpcType;
-import platformer.ui.buttons.UIButtonRenderer;
 
 import java.awt.*;
 import java.awt.event.KeyEvent;
@@ -25,7 +25,8 @@ import static platformer.shared.constants.AnimConstants.DIALOGUE_ARR_ANIM_SPEED;
 import static platformer.shared.constants.Constants.*;
 
 /**
- * Renders the in-game dialogue overlay.
+ * Renders the in-game dialogue overlay with a recessed left-aligned speaker portrait,
+ * speaker nameplate, typewriter dialogue text, and action prompts.
  */
 public class DialogueOverlay implements Overlay<MouseEvent, KeyEvent, Graphics> {
 
@@ -34,8 +35,10 @@ public class DialogueOverlay implements Overlay<MouseEvent, KeyEvent, Graphics> 
     private static final int BOX_X = (GAME_WIDTH - BOX_WID) / 2;
     private static final int BOX_Y = scale(346);
 
-    private static final int PORTRAIT_SIZE = scale(52);
+    private static final int PORTRAIT_SIZE = scale(58);
     private static final int PORTRAIT_FRAME_PAD = scale(3);
+    private static final int PORTRAIT_FRAME_SIZE = PORTRAIT_SIZE + PORTRAIT_FRAME_PAD * 2;
+    private static final int PORTRAIT_MARGIN = (BOX_HEI - PORTRAIT_FRAME_SIZE) / 2;
 
     private static final Color PANEL_TOP = new Color(11, 19, 23, 238);
     private static final Color PANEL_BOTTOM = new Color(19, 32, 38, 244);
@@ -85,11 +88,30 @@ public class DialogueOverlay implements Overlay<MouseEvent, KeyEvent, Graphics> 
         Color accentColor = (speakerType != null && speakerType.getNameColor() != null) ? speakerType.getNameColor() : DEFAULT_ACCENT;
 
         renderMainPlaque(g2d, accentColor);
-        if (speakerType != null) renderSpeakerNameplate(g2d, speakerType.getName(), accentColor);
         if (currPortrait != null) renderPortraitFrame(g2d, accentColor);
+        if (speakerType != null) renderSpeakerNameplate(g2d, speakerType.getName(), accentColor);
         renderDialogueTextAndPrompts(g2d, accentColor);
 
         g2d.dispose();
+    }
+
+    private int getPortraitFrameX() {
+        return BOX_X + PORTRAIT_MARGIN;
+    }
+
+    private int getPortraitFrameY() {
+        return BOX_Y + PORTRAIT_MARGIN;
+    }
+
+    private int getContentLeftX() {
+        if (currPortrait != null) {
+            return getPortraitFrameX() + PORTRAIT_FRAME_SIZE + scale(12);
+        }
+        return BOX_X + scale(15);
+    }
+
+    private int getContentRightX() {
+        return BOX_X + BOX_WID - scale(14);
     }
 
     private void renderMainPlaque(Graphics2D g2d, Color accentColor) {
@@ -102,12 +124,13 @@ public class DialogueOverlay implements Overlay<MouseEvent, KeyEvent, Graphics> 
         g2d.setPaint(bg);
         g2d.fillRoundRect(BOX_X, BOX_Y, BOX_WID, BOX_HEI, arc, arc);
 
-        int glowR = scale(110);
+        int glowX = (getContentLeftX() + getContentRightX()) / 2;
+        int glowR = scale(115);
         RadialGradientPaint topGlow = new RadialGradientPaint(
-                new Point(BOX_X + BOX_WID / 3, BOX_Y + scale(10)),
+                new Point(glowX, BOX_Y + scale(10)),
                 glowR,
                 new float[]{0.0f, 1.0f},
-                new Color[]{new Color(accentColor.getRed(), accentColor.getGreen(), accentColor.getBlue(), 26), new Color(0, 0, 0, 0)}
+                new Color[]{new Color(accentColor.getRed(), accentColor.getGreen(), accentColor.getBlue(), 24), new Color(0, 0, 0, 0)}
         );
         g2d.setPaint(topGlow);
         g2d.fillRoundRect(BOX_X, BOX_Y, BOX_WID, BOX_HEI, arc, arc);
@@ -122,13 +145,14 @@ public class DialogueOverlay implements Overlay<MouseEvent, KeyEvent, Graphics> 
         g2d.drawRoundRect(BOX_X + inset, BOX_Y + inset, BOX_WID - inset * 2, BOX_HEI - inset * 2, arc - 2, arc - 2);
 
         int footerLineY = BOX_Y + BOX_HEI - scale(21);
-        int lineRight = (currPortrait != null) ? (getPortraitFrameX() - scale(10)) : (BOX_X + BOX_WID - scale(14));
+        int lineLeft = getContentLeftX();
+        int lineRight = getContentRightX();
         GradientPaint divider = new GradientPaint(
-                BOX_X + scale(14), footerLineY, new Color(accentColor.getRed(), accentColor.getGreen(), accentColor.getBlue(), 95),
-                lineRight, footerLineY, new Color(accentColor.getRed(), accentColor.getGreen(), accentColor.getBlue(), 10)
+                lineLeft, footerLineY, new Color(accentColor.getRed(), accentColor.getGreen(), accentColor.getBlue(), 95),
+                lineRight, footerLineY, new Color(accentColor.getRed(), accentColor.getGreen(), accentColor.getBlue(), 15)
         );
         g2d.setPaint(divider);
-        g2d.drawLine(BOX_X + scale(14), footerLineY, lineRight, footerLineY);
+        g2d.drawLine(lineLeft, footerLineY, lineRight, footerLineY);
 
         drawCornerBrackets(g2d, BOX_X, BOX_Y, BOX_WID, BOX_HEI, scale(7), new Color(185, 210, 215, 215));
     }
@@ -140,7 +164,7 @@ public class DialogueOverlay implements Overlay<MouseEvent, KeyEvent, Graphics> 
         int textW = fm.stringWidth(speakerName);
         int tabH = scale(18);
         int tabW = textW + scale(26);
-        int tabX = BOX_X + scale(12);
+        int tabX = BOX_X + PORTRAIT_MARGIN;
         int tabY = BOX_Y - tabH + scale(4);
         int arc = scale(5);
 
@@ -175,49 +199,40 @@ public class DialogueOverlay implements Overlay<MouseEvent, KeyEvent, Graphics> 
         g2d.drawString(speakerName, nameX, nameY);
     }
 
-    private int getPortraitFrameX() {
-        int frameSize = PORTRAIT_SIZE + PORTRAIT_FRAME_PAD * 2;
-        return BOX_X + BOX_WID - frameSize - scale(10);
-    }
-
     private void renderPortraitFrame(Graphics2D g2d, Color accentColor) {
-        int frameSize = PORTRAIT_SIZE + PORTRAIT_FRAME_PAD * 2;
         int fx = getPortraitFrameX();
-        int fy = BOX_Y - scale(10);
-        int arc = scale(7);
+        int fy = getPortraitFrameY();
+        int arc = scale(6);
 
-        g2d.setColor(new Color(0, 0, 0, 140));
-        g2d.fillRoundRect(fx + scale(2), fy + scale(2), frameSize, frameSize, arc, arc);
-
-        g2d.setColor(new Color(12, 20, 24, 248));
-        g2d.fillRoundRect(fx, fy, frameSize, frameSize, arc, arc);
+        g2d.setColor(new Color(8, 14, 18, 245));
+        g2d.fillRoundRect(fx, fy, PORTRAIT_FRAME_SIZE, PORTRAIT_FRAME_SIZE, arc, arc);
 
         int imgX = fx + PORTRAIT_FRAME_PAD;
         int imgY = fy + PORTRAIT_FRAME_PAD;
 
         Shape oldClip = g2d.getClip();
         g2d.setClip(new RoundRectangle2D.Double(imgX, imgY, PORTRAIT_SIZE, PORTRAIT_SIZE, arc - 2, arc - 2));
-        g2d.drawImage(currPortrait, imgX, imgY, PORTRAIT_SIZE, PORTRAIT_SIZE, null);
+        g2d.drawImage(currPortrait, imgX, imgY, imgX + PORTRAIT_SIZE, imgY + PORTRAIT_SIZE, currPortrait.getWidth(), 0, 0, currPortrait.getHeight(), null);
         g2d.setClip(oldClip);
 
-        g2d.setColor(new Color(accentColor.getRed(), accentColor.getGreen(), accentColor.getBlue(), 180));
-        g2d.setStroke(new BasicStroke(1.2f));
+        g2d.setColor(new Color(accentColor.getRed(), accentColor.getGreen(), accentColor.getBlue(), 165));
+        g2d.setStroke(new BasicStroke(1.1f));
         g2d.drawRoundRect(imgX, imgY, PORTRAIT_SIZE, PORTRAIT_SIZE, arc - 2, arc - 2);
 
         g2d.setColor(OUTER_BORDER);
-        g2d.setStroke(new BasicStroke(1.6f));
-        g2d.drawRoundRect(fx, fy, frameSize, frameSize, arc, arc);
+        g2d.setStroke(new BasicStroke(1.4f));
+        g2d.drawRoundRect(fx, fy, PORTRAIT_FRAME_SIZE, PORTRAIT_FRAME_SIZE, arc, arc);
 
-        drawCornerBrackets(g2d, fx, fy, frameSize, frameSize, scale(5), accentColor);
+        drawCornerBrackets(g2d, fx, fy, PORTRAIT_FRAME_SIZE, PORTRAIT_FRAME_SIZE, scale(5), accentColor);
     }
 
     private void renderDialogueTextAndPrompts(Graphics2D g2d, Color accentColor) {
         g2d.setFont(bodyFont);
         String dialogue = dialogues.get(dialogueIndex);
 
-        int textStartX = BOX_X + scale(15);
+        int textStartX = getContentLeftX();
         int textStartY = BOX_Y + scale(22);
-        int maxLineWidth = (currPortrait != null) ? (getPortraitFrameX() - textStartX - scale(12)) : (BOX_WID - scale(30));
+        int maxLineWidth = getContentRightX() - textStartX;
 
         if (changeText) {
             visibleText = createWrappedText(g2d, dialogue, maxLineWidth);
@@ -239,8 +254,12 @@ public class DialogueOverlay implements Overlay<MouseEvent, KeyEvent, Graphics> 
 
         if (currentLetterIndex >= dialogue.length()) {
             int promptY = BOX_Y + BOX_HEI - scale(7);
-            if (question != null && dialogueIndex == dialogues.size() - 1) renderQuestionPrompts(g2d, textStartX, promptY);
-            else renderContinuePrompt(g2d, textStartX, promptY, accentColor);
+            if (question != null && dialogueIndex == dialogues.size() - 1) {
+                renderQuestionPrompts(g2d, textStartX, promptY);
+            }
+            else {
+                renderContinuePrompt(g2d, textStartX, promptY, accentColor);
+            }
         }
     }
 
@@ -253,7 +272,7 @@ public class DialogueOverlay implements Overlay<MouseEvent, KeyEvent, Graphics> 
         g2d.setColor(new Color(165, 195, 200));
         g2d.drawString("Continue", nextX + scale(5), baselineY);
 
-        int arrowRightX = (currPortrait != null) ? (getPortraitFrameX() - scale(16)) : (BOX_X + BOX_WID - scale(18));
+        int arrowRightX = getContentRightX() - scale(5);
         int bounce = (int) Math.round(Math.sin(arrowAnimTick / (double) DIALOGUE_ARR_ANIM_SPEED) * scale(2.0));
         drawBouncingChevron(g2d, arrowRightX, baselineY - scale(3) + bounce, accentColor);
     }
@@ -362,6 +381,9 @@ public class DialogueOverlay implements Overlay<MouseEvent, KeyEvent, Graphics> 
         return text.toString();
     }
 
+    /**
+     * Completes the active typewriter animation immediately if still typing.
+     */
     public boolean skipLetterAnim() {
         if (currentLetterIndex < dialogues.get(dialogueIndex).length()) {
             currentLetterIndex = dialogues.get(dialogueIndex).length();
@@ -370,6 +392,9 @@ public class DialogueOverlay implements Overlay<MouseEvent, KeyEvent, Graphics> 
         return false;
     }
 
+    /**
+     * Advances to the next dialogue line, or completes the active animation first.
+     */
     public boolean next() {
         if (dialogues == null || dialogues.isEmpty()) return false;
         if (skipLetterAnim()) return true;
@@ -377,10 +402,7 @@ public class DialogueOverlay implements Overlay<MouseEvent, KeyEvent, Graphics> 
             onLastQuestion = true;
         }
         if (dialogueIndex >= dialogues.size() - 1) {
-            if (onLastQuestion) {
-                onLastQuestion = false;
-                return false;
-            }
+            onLastQuestion = false;
             return false;
         }
         dialogueIndex++;
@@ -401,6 +423,9 @@ public class DialogueOverlay implements Overlay<MouseEvent, KeyEvent, Graphics> 
         }
     }
 
+    /**
+     * Binds a dialogue sequence and its speaker/object source to the overlay.
+     */
     public void setDialogues(Dialogue dialogue, GameObject intersectionObject) {
         this.dialogues = dialogue.getLines();
         this.question = dialogue.getQuestion();

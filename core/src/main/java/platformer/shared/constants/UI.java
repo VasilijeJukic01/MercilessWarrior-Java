@@ -104,39 +104,35 @@ public final class UI {
     public static final int UPS_X = scale(50);
     public static final int UPS_Y = scale(20);
 
-    public static final int HEALTH_WID = 134;
-    public static final int STAMINA_WID = 134;
-    public static final int EXP_WID = 149;
+    public static final int HEALTH_WID = 122;
+    public static final int STAMINA_WID = 122;
+    public static final int EXP_WID = 122;
 
-    public static final int HUD_WID = scale(192);
-    public static final int HUD_HEI = scale(92);
+    public static final int HUD_WID = scale(187);
+    public static final int HUD_HEI = scale(59);
     public static final int HUD_X = scale(10);
-    public static final int HUD_Y = scale(15);
-    public static final int PORT_WID = scale(40);
-    public static final int PORT_HEI = scale(40);
-    public static final int PORT_X = scale(18);
-    public static final int PORT_Y = scale(22);
+    public static final int HUD_Y = scale(24);
 
-    public static final int TIME_CYCLE_ICON_WID = scale(25);
-    public static final int TIME_CYCLE_ICON_HEI = scale(24);
-    public static final int TIME_CYCLE_ICON_X = scale(41);
-    public static final int TIME_CYCLE_ICON_Y = scale(71);
+    public static final int PORT_WID = scale(45);
+    public static final int PORT_HEI = scale(45);
+    public static final int PORT_X = HUD_X + scale(7);
+    public static final int PORT_Y = HUD_Y + scale(7);
 
-    public static final int COINS_X = scale(90);
-    public static final int COINS_Y = scale(82);
-    public static final int LVL_X = scale(170);
-    public static final int LVL_Y = scale(67);
+    public static final int HP_X = HUD_X + scale(58);
+    public static final int HP_Y = HUD_Y + scale(7);
+    public static final int ST_X = HUD_X + scale(58);
+    public static final int ST_Y = HUD_Y + scale(21);
+    public static final int XP_X = HUD_X + scale(58);
+    public static final int XP_Y = HUD_Y + scale(33);
 
-    public static final int HP_X = scale(64.5);
-    public static final int HP_Y = scale(27);
-    public static final int ST_X = scale(64.5);
-    public static final int ST_Y = scale(44);
-    public static final int XP_X = scale(48.5);
-    public static final int XP_Y = scale(61);
+    public static final int HP_HEI = scale(11);
+    public static final int ST_HEI = scale(9);
+    public static final int XP_HEI = Math.max(2, scale(3.5));
 
-    public static final int HP_HEI = scale(12);
-    public static final int ST_HEI = scale(12);
-    public static final int XP_HEI = scale(7);
+    public static final int TIME_CYCLE_ICON_WID = scale(12);
+    public static final int TIME_CYCLE_ICON_HEI = scale(12);
+    public static final int TIME_CYCLE_ICON_X = HUD_X + scale(58);
+    public static final int TIME_CYCLE_ICON_Y = HUD_Y + scale(40);
 
     public static final int COOLDOWN_SLOT_SIZE = scale(22.5);
     public static final int COOLDOWN_SLOT_Y = scale(80);

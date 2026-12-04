@@ -93,8 +93,7 @@ public final class FilePaths {
 
     // UI
     public static final String MENU_LOGO = "/images/menu/Logo.png";
-    public static final String PLAYER_HUD = "/images/PlayerHUD.png";
-    public static final String PLAYER_PORTRAIT = "/images/PortraitHUD.png";
+    public static final String PLAYER_PORTRAIT = "/images/avatars/PLAYER.png";
     public static final String TIME_CYCLE_ICONS = "/images/player/hud/TimeCycleSheet.png";
 
     // Inventory / Shop
