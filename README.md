@@ -14,6 +14,9 @@
   <img src="https://img.shields.io/badge/Apache-Spark-orange.svg?style=for-the-badge&logo=apachespark" alt="Spark Badge">
 </p>
 
+> **Project Status — Public Portfolio Snapshot**  
+> This repository represents the **final open-source snapshot** of *Merciless Warrior*, preserved as a technical showcase of the custom Java 2D engine, level pipeline, and backend architecture. Active development for the full commercial single-player release has moved to a **private repository**.
+
 ## Table of Contents
 
 - [About The Project](#about-the-project)
@@ -63,7 +66,7 @@ This project is a personal journey into the depths of game creation, backend arc
 - **Open-World Structure & Fast Travel:** Explore a connected world with minimap. Visit sanctuaries that allow resting and fast-traveling between discovered locations.
 - **Companion Follower AI:** Fight alongside AI companions powered by a hybrid AI system.
 - **Challenging Boss Fights:** Test your skills against bosses featuring multi-phase state-machine AI.
-- **Interactive World & Cutscenes:** Talk to various NPCs with branching dialogue questions, embark on quests that permanently alter the world, and experience cutscenes.
+- **Interactive World, Puzzles & Overhauled UI:** Talk to NPCs through a refined dialogue overlay, solve environmental puzzles (including interactive braziers), track branching objectives in a redesigned Quest Log, and experience in-engine cutscenes.
 - **Dynamic Soundscapes:** Experience a soundscape powered by the **OpenAL** library for high-quality audio processing.
 - **Save & Load System:** Save your progress locally on your computer or in the cloud to continue your adventure from anywhere.
 - **Competitive Leaderboard:** Compete with other players and climb the ranks on the global leaderboard.
@@ -74,7 +77,8 @@ This project is a personal journey into the depths of game creation, backend arc
 - **Procedural 2D Water & Lava Pools:** Contiguous fluid tiles merge into unified pools driven by 1D wave physics, featuring impact craters, outward-rolling waves, subsurface magma veins, popping blisters.
 - **Dynamic Lighting & Day/Night Cycle:** Features a continuous 24-minute in-game day/night cycle that interpolates atmospheric color grading and combines dynamic entity light cutouts with colored environment lights.
 - **Physics-Driven Screen Effects:** Spring-damper camera shake (Hooke's law), FOV zoom-punches, rotational micro-roll, radial shockwaves, lightning strobes, and hit-stop freeze frames.
-- **Interactive Foliage & Weather:** Procedural wind sway on trees and grass, player-reactive grass bending and cutting, falling daytime leaves, night fireflies, and rain storms.
+- **Interactive Foliage, Dynamic Weather & Wildlife:** Procedural wind sway on trees and grass, player-reactive grass bending and cutting, dynamic weather systems, foreground atmospheric fog, ambient wildlife, falling daytime leaves, and night fireflies.
+- **Combat VFX & Modular Architecture:** Layered combat visual effects paired with a refactored, package-organized engine structure built to decouple gameplay entities, rendering, and world systems.
 
 ### Technical & Backend Features
 
@@ -300,7 +304,7 @@ Follow these steps to get a local copy up and running.
 
 1.  **Clone the repository:**
     ```sh
-    git clone https://github.com/VasilijeJukic01/MercilessWarrior-Java.git
+    git clone [https://github.com/VasilijeJukic01/MercilessWarrior-Java.git](https://github.com/VasilijeJukic01/MercilessWarrior-Java.git)
     cd MercilessWarrior-Java
     ```
 
@@ -326,6 +330,7 @@ Follow these steps to get a local copy up and running.
   - **Jovan P.**
   - **[Mehmedalija K.](https://rs.linkedin.com/in/mehmedalija-karisik)**
   - **Marija P.**
+  - **[Vukašin Đ.](https://rs.linkedin.com/in/vukasin-djuricic)**
 
 - **Asset Credits:**
   - **Art:** [Dreamir](https://dreamir.itch.io/), [Maaot](https://maaot.itch.io/), [brullov](https://brullov.itch.io/), [CreativeKind](https://creativekind.itch.io/)
@@ -333,4 +338,4 @@ Follow these steps to get a local copy up and running.
 
 ## License
 
-This project is licensed under the [AGPLv3 License](LICENSE).
+This public snapshot is licensed under the [AGPLv3 License](LICENSE). Future commercial builds developed privately are closed-source and not covered by this license.
