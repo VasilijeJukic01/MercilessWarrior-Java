@@ -1,22 +1,22 @@
 package platformer.ui.overlays.controller;
 
-import platformer.audio.Audio;
-import platformer.audio.types.Sound;
-import platformer.event.EventBus;
-import platformer.event.events.ItemPurchasedEvent;
-import platformer.event.events.ui.OverlayChangeEvent;
-import platformer.storage.StorageStrategy;
-import platformer.core.Framework;
-import platformer.core.Account;
-import platformer.model.entities.player.Player;
-import platformer.model.gameObjects.objects.Shop;
-import platformer.model.inventory.Inventory;
-import platformer.model.inventory.item.InventoryItem;
-import platformer.model.inventory.item.ItemData;
-import platformer.model.inventory.item.ShopItem;
-import platformer.state.types.GameState;
+import platformer.engine.audio.Audio;
+import platformer.engine.audio.types.Sound;
+import platformer.engine.event.EventBus;
+import platformer.engine.event.events.progression.ItemPurchasedEvent;
+import platformer.engine.event.events.ui.OverlayChangeEvent;
+import platformer.platform.storage.StorageStrategy;
+import platformer.engine.core.Framework;
+import platformer.engine.core.Account;
+import platformer.gameplay.entities.player.Player;
+import platformer.world.objects.interactables.Shop;
+import platformer.gameplay.inventory.Inventory;
+import platformer.gameplay.inventory.item.InventoryItem;
+import platformer.gameplay.inventory.item.ItemData;
+import platformer.gameplay.inventory.item.ShopItem;
+import platformer.engine.state.types.GameState;
 import platformer.ui.buttons.AbstractButton;
-import platformer.ui.overlays.ShopOverlay;
+import platformer.ui.overlays.screens.ShopOverlay;
 
 import javax.swing.*;
 import java.awt.*;
@@ -25,8 +25,8 @@ import java.awt.event.MouseEvent;
 import java.util.Arrays;
 import java.util.Optional;
 
-import static platformer.constants.Constants.*;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.Constants.*;
+import static platformer.shared.constants.UI.*;
 
 /**
  * Controller for managing the shop view in the game.

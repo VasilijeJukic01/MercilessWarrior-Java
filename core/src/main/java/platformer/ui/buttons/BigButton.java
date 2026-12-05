@@ -1,15 +1,15 @@
 package platformer.ui.buttons;
 
-import platformer.animation.SpriteManager;
+import platformer.engine.animation.SpriteManager;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
 
-import static platformer.constants.AnimConstants.BTN_H;
-import static platformer.constants.AnimConstants.BTN_W;
-import static platformer.constants.Constants.BIG_BTN_HEI;
-import static platformer.constants.Constants.BIG_BTN_WID;
-import static platformer.constants.FilePaths.RUNIC_RECT_BTN_SHEET;
+import static platformer.shared.constants.AnimConstants.BTN_H;
+import static platformer.shared.constants.AnimConstants.BTN_W;
+import static platformer.shared.constants.Constants.BIG_BTN_HEI;
+import static platformer.shared.constants.Constants.BIG_BTN_WID;
+import static platformer.shared.constants.FilePaths.RUNIC_RECT_BTN_SHEET;
 
 /**
  * Represents a large-sized button, typically used for primary actions in the main menu.

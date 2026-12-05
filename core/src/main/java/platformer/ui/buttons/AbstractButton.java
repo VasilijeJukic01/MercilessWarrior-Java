@@ -1,7 +1,7 @@
 package platformer.ui.buttons;
 
-import platformer.audio.Audio;
-import platformer.audio.types.Sound;
+import platformer.engine.audio.Audio;
+import platformer.engine.audio.types.Sound;
 
 import java.awt.*;
 

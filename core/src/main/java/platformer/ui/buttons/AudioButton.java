@@ -1,14 +1,14 @@
 package platformer.ui.buttons;
 
-import platformer.animation.SpriteManager;
+import platformer.engine.animation.SpriteManager;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
 
-import static platformer.constants.AnimConstants.SMALL_BTN_H;
-import static platformer.constants.AnimConstants.SMALL_BTN_W;
-import static platformer.constants.Constants.SOUND_BTN_SIZE;
-import static platformer.constants.FilePaths.RUNIC_SQUARE_BTN_SHEET;
+import static platformer.shared.constants.AnimConstants.SMALL_BTN_H;
+import static platformer.shared.constants.AnimConstants.SMALL_BTN_W;
+import static platformer.shared.constants.Constants.SOUND_BTN_SIZE;
+import static platformer.shared.constants.FilePaths.RUNIC_SQUARE_BTN_SHEET;
 
 /**
  * A specialized button for controlling audio settings (Music and SFX).

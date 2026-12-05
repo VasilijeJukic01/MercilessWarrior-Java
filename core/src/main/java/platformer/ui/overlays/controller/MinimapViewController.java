@@ -1,7 +1,7 @@
 package platformer.ui.overlays.controller;
 
-import platformer.model.minimap.MinimapIcon;
-import platformer.model.minimap.MinimapManager;
+import platformer.world.minimap.MinimapIcon;
+import platformer.world.minimap.MinimapManager;
 
 import java.awt.*;
 import java.awt.event.KeyEvent;
@@ -9,8 +9,8 @@ import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 
-import static platformer.constants.Constants.*;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.Constants.*;
+import static platformer.shared.constants.UI.*;
 
 /**
  * Handles the interactions and logic for the minimap overlay.

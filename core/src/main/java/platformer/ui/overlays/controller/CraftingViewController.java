@@ -1,14 +1,14 @@
 package platformer.ui.overlays.controller;
 
-import platformer.event.EventBus;
-import platformer.event.events.ui.OverlayChangeEvent;
-import platformer.model.inventory.craft.Recipe;
-import platformer.model.inventory.craft.RecipeManager;
-import platformer.model.inventory.item.InventoryItem;
-import platformer.state.types.GameState;
+import platformer.engine.event.EventBus;
+import platformer.engine.event.events.ui.OverlayChangeEvent;
+import platformer.gameplay.inventory.craft.Recipe;
+import platformer.gameplay.inventory.craft.RecipeManager;
+import platformer.gameplay.inventory.item.InventoryItem;
+import platformer.engine.state.types.GameState;
 import platformer.ui.buttons.AbstractButton;
 import platformer.ui.buttons.ButtonType;
-import platformer.ui.overlays.CraftingOverlay;
+import platformer.ui.overlays.screens.CraftingOverlay;
 
 import javax.swing.*;
 import java.awt.event.KeyEvent;
@@ -16,8 +16,8 @@ import java.awt.event.MouseEvent;
 import java.util.Arrays;
 import java.util.List;
 
-import static platformer.constants.Constants.*;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.Constants.*;
+import static platformer.shared.constants.UI.*;
 
 /**
  * Handles the logic for the Alchemy & Material Crafting Table overlay.

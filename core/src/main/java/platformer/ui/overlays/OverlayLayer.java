@@ -1,11 +1,12 @@
 package platformer.ui.overlays;
 
 import platformer.ui.buttons.UIButtonRenderer;
+import platformer.ui.overlays.render.MenuSceneRenderer;
 
 import java.awt.*;
 import java.awt.geom.Rectangle2D;
 
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.UI.*;
 
 /**
  * Responsible for rendering menu background scenes and runic modal overlay plaques.

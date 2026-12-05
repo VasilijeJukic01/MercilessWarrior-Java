@@ -1,15 +1,15 @@
 package platformer.ui.overlays.controller;
 
-import platformer.model.inventory.Inventory;
-import platformer.model.inventory.item.InventoryItem;
-import platformer.model.inventory.item.ItemData;
-import platformer.state.types.GameState;
+import platformer.gameplay.inventory.Inventory;
+import platformer.gameplay.inventory.item.InventoryItem;
+import platformer.gameplay.inventory.item.ItemData;
+import platformer.engine.state.types.GameState;
 import platformer.ui.buttons.AbstractButton;
 import platformer.ui.buttons.ButtonType;
 import platformer.ui.dnd.DragAndDropManager;
 import platformer.ui.dnd.DragSourceType;
-import platformer.ui.overlays.InventoryOverlay;
-import platformer.ui.overlays.hud.QuickUsePanel;
+import platformer.ui.overlays.screens.InventoryOverlay;
+import platformer.ui.hud.QuickUsePanel;
 
 import javax.swing.*;
 import java.awt.*;
@@ -17,8 +17,8 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.util.Arrays;
 
-import static platformer.constants.Constants.*;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.Constants.*;
+import static platformer.shared.constants.UI.*;
 
 /**
  * Handles the logic for the inventory overlay in the game.

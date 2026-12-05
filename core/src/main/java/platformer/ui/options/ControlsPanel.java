@@ -1,8 +1,8 @@
 package platformer.ui.options;
 
-import platformer.controller.KeyboardController;
-import platformer.core.Framework;
-import platformer.state.types.ControlsState;
+import platformer.engine.controller.KeyboardController;
+import platformer.engine.core.Framework;
+import platformer.engine.state.types.ControlsState;
 import platformer.ui.buttons.ButtonType;
 import platformer.ui.buttons.SmallButton;
 
@@ -12,9 +12,9 @@ import java.awt.event.MouseEvent;
 import java.util.*;
 import java.util.List;
 
-import static platformer.constants.Constants.FONT_MEDIUM;
-import static platformer.constants.Constants.SMALL_BTN_SIZE;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.Constants.FONT_MEDIUM;
+import static platformer.shared.constants.Constants.SMALL_BTN_SIZE;
+import static platformer.shared.constants.UI.*;
 
 /**
  * A panel responsible for displaying and navigating game controls.

@@ -1,8 +1,7 @@
 package platformer.ui.options;
 
-import platformer.core.Framework;
-import platformer.core.Game;
-import platformer.ui.AudioOptions;
+import platformer.engine.core.Framework;
+import platformer.engine.core.Game;
 import platformer.ui.buttons.AbstractButton;
 import platformer.ui.buttons.ButtonType;
 import platformer.ui.buttons.SmallButton;
@@ -11,8 +10,8 @@ import java.awt.*;
 import java.awt.event.MouseEvent;
 import java.util.Arrays;
 
-import static platformer.constants.Constants.*;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.Constants.*;
+import static platformer.shared.constants.UI.*;
 
 public class GameSettingsPanel {
 

@@ -1,16 +1,16 @@
 package platformer.ui.buttons;
 
-import platformer.animation.SpriteManager;
-import platformer.utils.ImageUtils;
+import platformer.engine.animation.SpriteManager;
+import platformer.shared.utils.ImageUtils;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
 
-import static platformer.constants.AnimConstants.SL_BTN_H;
-import static platformer.constants.AnimConstants.SL_BTN_W;
-import static platformer.constants.Constants.*;
-import static platformer.constants.FilePaths.SLIDER_IMG;
-import static platformer.constants.FilePaths.SLIDE_BTN_SHEET;
+import static platformer.shared.constants.AnimConstants.SL_BTN_H;
+import static platformer.shared.constants.AnimConstants.SL_BTN_W;
+import static platformer.shared.constants.Constants.*;
+import static platformer.shared.constants.FilePaths.SLIDER_IMG;
+import static platformer.shared.constants.FilePaths.SLIDE_BTN_SHEET;
 
 /**
  * A UI component representing a slider with a draggable button.

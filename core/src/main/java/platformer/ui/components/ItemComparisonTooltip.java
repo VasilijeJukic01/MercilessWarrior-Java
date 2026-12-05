@@ -1,7 +1,7 @@
 package platformer.ui.components;
 
-import platformer.model.inventory.item.InventoryItem;
-import platformer.model.inventory.item.ItemData;
+import platformer.gameplay.inventory.item.InventoryItem;
+import platformer.gameplay.inventory.item.ItemData;
 import platformer.ui.buttons.UIButtonRenderer;
 
 import java.awt.*;
@@ -9,8 +9,8 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-import static platformer.constants.Constants.*;
-import static platformer.constants.UI.*;
+import static platformer.shared.constants.Constants.*;
+import static platformer.shared.constants.UI.INV_TEXT_LABEL;
 
 /**
  * A UI component that displays a runic tooltip comparing the hovered backpack item with the currently equipped item.
